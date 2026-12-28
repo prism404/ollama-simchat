@@ -66,7 +66,8 @@ commencer une histoire avec un persona existant ou nouveau. L’histoire déjà 
 - Conserver les données ; utiliser des migrations non destructives si nécessaire.
 - Tester sur des bases temporaires ; distinguer simulations et essais avec Ollama.
 - Ne pas confondre le système de fichiers Codex avec la base locale de l'utilisatrice.
-- Récupérer les commits avec `git pull origin main` dans VS Code.
+- Récupérer les commits avec `u` + Entrée dans le terminal de `npm run app`
+  (ou `git pull origin main` pour un démarrage séparé).
 - Publier un environnement Codex ne déploie pas l'application et ne remplace pas un push Git.
 
 ## Documents de suivi

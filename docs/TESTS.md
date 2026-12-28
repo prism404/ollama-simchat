@@ -326,3 +326,10 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 - À vérifier sur Windows avec Ollama réel : ouvrir une histoire vide, cliquer sur Personnages ou Personas pendant l’attente, puis revenir à l’histoire. Le premier message doit apparaître uniquement dans celle-ci. Le navigateur Chromium n’était pas disponible dans l’environnement de validation ; le test d’interface ci-dessus utilise un DOM simulé.
 - Aucun changement de schéma ni de données existantes.
 - `format:check`, `typecheck`, `test:memory` (72/72) et `web:build` réussis.
+
+## Lanceur local et mise à jour — 29 décembre 2026
+
+- `npm run test:launcher` : dépôt Git temporaire avec origine locale, API réelle, Ollama et processus Vite simulés. Démarrage, surveillance des fichiers, refus du dépôt modifié, absence de redémarrage si déjà à jour, attente d'une requête lente avant l'avance rapide Git, redémarrage des services, conservation d'une ligne SQLite et intégrité, commandes `r` et `q`.
+- Essai complémentaire avec le vrai Vite et l'API sur une base temporaire : index web et requête API via le proxy accessibles, arrêt propre par `q`.
+- Aucune migration supplémentaire ni nouvelle dépendance. Utilisation sous Windows/Git Bash à confirmer sur le PC de l'utilisatrice.
+- `format:check`, `typecheck`, `test:memory` (72/72), `test:launcher` et `web:build` réussis.

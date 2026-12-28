@@ -986,6 +986,22 @@ export function createAppServer(
 
 if (import.meta.main) {
   const server = createAppServer();
+  // The local launcher requests a graceful stop before updating the project.
+  // Let any in-flight response finish before releasing the HTTP port.
+  if (process.send) {
+    let stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      server.close(() => {
+        if (process.connected) process.disconnect?.();
+      });
+    };
+    process.on("message", (message) => {
+      if (message === "simchat:shutdown") stop();
+    });
+    process.on("disconnect", stop);
+  }
   server.listen(PORT, HOST, () => {
     console.log(`API disponible sur http://${HOST}:${PORT}`);
     console.log(`Test : http://${HOST}:${PORT}/api/health`);

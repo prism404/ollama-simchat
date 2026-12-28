@@ -233,24 +233,46 @@ l'historique, discuter en streaming et gérer les souvenirs (sources, acceptatio
 correction, refus et historique). Elle affiche aussi l'état d'Ollama. Les nouvelles
 saisies passent en JSON UTF-8 ; les anciens messages ne sont jamais réécrits.
 
-Après `git pull origin main`, arrêter l'ancienne API puis lancer :
+Après récupération du projet, arrêter une dernière fois les anciens serveurs
+s'ils tournent séparément, puis lancer depuis Git Bash ou PowerShell :
 
 ```sh
 npm install
-npm run db:init
-npm start
+npm run app
 ```
 
-Dans **un second terminal**, depuis le même dossier :
+Le lanceur initialise ou migre la base existante, démarre l'API et Vite dans le
+même terminal et surveille les fichiers du backend. Vite actualise l'interface
+lors des modifications locales. Laisser Ollama démarré séparément.
+
+Ouvrir `http://127.0.0.1:5173` dans le navigateur local. Dans le terminal
+du lanceur, utiliser les commandes suivantes, suivies d'Entrée :
+
+- `u` : récupérer les nouveaux commits de `origin/main`, sans arrêter les
+  serveurs manuellement. Le lanceur attend les requêtes API en cours avant de
+  redémarrer les services, réinstalle les dépendances si nécessaire et applique
+  les migrations. Si Git est déjà à jour, les serveurs ne redémarrent pas.
+- `r` : relancer les deux services, sans récupérer de commits.
+- `q` : arrêter proprement les services et quitter.
+
+La mise à jour ne se lance pas toute seule : cela permet de choisir le moment
+où l'application change de version. Elle est réservée à une branche `main`
+propre et à une avance rapide (fast-forward) ; elle ne force jamais Git ni
+ne supprime les modifications locales. Les fichiers de données ignorés par Git
+ne sont pas modifiés par la récupération des commits. Si le lanceur lui-même
+est modifié, sa nouvelle version sera active au prochain `npm run app`.
+
+Les anciennes commandes restent disponibles pour un démarrage séparé :
 
 ```sh
+npm run db:init
+npm run dev
+# Dans un autre terminal :
 npm run web
 ```
 
-Ouvrir `http://127.0.0.1:5173` dans le navigateur local. Garder les deux terminaux
-ouverts et démarrer Ollama avec le modèle configuré pour les générations.
 L'interface transmet `/api` à l'API locale sur le port 3000. Si l'API utilise un
-autre port, définir `SIMCHAT_API_URL` avant `npm run web`. Le serveur web reste
+autre port, définir `SIMCHAT_API_URL` avant le démarrage. Le serveur web reste
 lié à l'ordinateur local et n'est pas un déploiement public.
 
 Aucune donnée de démonstration n'est créée automatiquement. Les conversations existantes restent accessibles ; l’onglet Personnages permet

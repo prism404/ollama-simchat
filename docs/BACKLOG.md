@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- F41 : lanceur local unique, surveillance du backend et actualisation Vite ; mise à jour Git à la demande par `u`, redémarrage après les requêtes en cours, protection des modifications locales et migrations au démarrage.
+
 - F40 : navigation disponible pendant le chargement de l’historique et l’ouverture automatique ; texte, erreurs et rechargement isolés par conversation. Une seule ouverture à la fois, sans écriture de chat concurrente.
 
 - F39 : ouverture automatique d’une conversation vide par le personnage, fondée sur les fiches et la scène ; streaming, reprise manuelle après panne, aucun faux message du persona, protection contre les doubles lancements et conservation après rechargement.
