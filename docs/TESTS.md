@@ -318,3 +318,11 @@ Parcours local : arrêter les serveurs, récupérer main puis `npm run db:init`.
 - Chromium sur base temporaire avec transport Ollama simulé : ouverture automatique d’une histoire vide déjà créée, panne puis relance manuelle, absence de deuxième ouverture après rechargement ; création d’une nouvelle histoire depuis la fiche et ouverture automatique, aucun message persona fabriqué. Mobile 390 px sans débordement et aucune erreur JavaScript. Le modèle réel reste à vérifier localement.
 
 L’ouverture n’est lancée qu’après lecture réussie de l’historique vide d’une conversation active. Les autres histoires et les conversations déjà commencées restent intactes. Le texte complet est enregistré avant la fin du flux HTTP, avec metadata kind=story_opening. Une erreur de génération laisse l’archive vide et propose Lancer le premier message.
+
+## Navigation pendant une ouverture — 29 décembre 2026
+
+- Correctif : le chargement de l’historique et l’ouverture automatique ne verrouillent plus la navigation. Une ouverture continue en arrière-plan et son texte et ses erreurs sont associés à sa conversation. Les autres générations restent protégées par le verrou existant.
+- Parcours sur base SQLite temporaire, serveur réel, bundle React de production dans un DOM simulé (Happy DOM) et Ollama simulé : ouverture volontairement retardée ; accès à Personas, changement de personnage et d’histoire ; retour à l’histoire ouverte avec son message enregistré, sans doublon ; deux ouvertures successives non concurrentes ; échec dans une histoire sans erreur dans l’autre ; reprise manuelle réussie.
+- À vérifier sur Windows avec Ollama réel : ouvrir une histoire vide, cliquer sur Personnages ou Personas pendant l’attente, puis revenir à l’histoire. Le premier message doit apparaître uniquement dans celle-ci. Le navigateur Chromium n’était pas disponible dans l’environnement de validation ; le test d’interface ci-dessus utilise un DOM simulé.
+- Aucun changement de schéma ni de données existantes.
+- `format:check`, `typecheck`, `test:memory` (72/72) et `web:build` réussis.

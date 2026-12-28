@@ -37,6 +37,10 @@ type MessagePage = {
   hasMore: boolean;
   nextBeforeSequence: number | null;
 };
+type Opening = {
+  conversationId: number;
+  text: string;
+};
 type Memory = {
   id: number;
   title: string;
@@ -312,10 +316,20 @@ function App() {
     "chat" | "memories" | "characters" | "personas" | "story"
   >("characters");
   const [messages, setMessages] = useState<Message[]>([]);
-  const [historyReady, setHistoryReady] = useState<number | null>(null);
+  const [historyReady, setHistoryReady] = useState<string | null>(null);
   const [olderCursor, setOlderCursor] = useState<number | null>(null),
     [olderLoading, setOlderLoading] = useState(false);
   const openingAttempts = useRef(new Set<number>());
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const openingInFlight = useRef(false);
+  const [historyRevisions, setHistoryRevisions] = useState<
+    Record<number, number>
+  >({});
+  const [openingErrors, setOpeningErrors] = useState<Record<number, string>>(
+    {},
+  );
+  const historyKey =
+    selected === null ? null : `${selected}:${historyRevisions[selected] ?? 0}`;
   const olderAnchor = useRef<{ height: number; scrollTop: number } | null>(
     null,
   );
@@ -338,8 +352,16 @@ function App() {
   const [model, setModel] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [draft, setDraft] = useState("");
+  const visibleOpening = opening?.conversationId === selected ? opening : null;
+  const working =
+    busy ||
+    (opening
+      ? visibleOpening && tab === "chat"
+        ? "Le personnage ouvre la scène… Tu peux continuer à naviguer."
+        : "Une histoire s’ouvre en arrière-plan. Tu peux continuer à naviguer."
+      : "");
   useEffect(() => {
-    if (!busy) {
+    if (!working) {
       setElapsed(0);
       return;
     }
@@ -349,7 +371,7 @@ function App() {
       1000,
     );
     return () => clearInterval(timer);
-  }, [!!busy]);
+  }, [!!working]);
   const end = useRef<HTMLDivElement>(null);
   const current = conversations.find((c) => c.id === selected);
   const characterStories = conversations.filter(
@@ -386,7 +408,11 @@ function App() {
     setCharacters(data.characters);
   }
   const pending = memories.filter((m) => m.status === "pending").length;
-  const locked = !!busy || loading || olderLoading;
+  // An opening has its own conversation and may finish in the background.
+  // Keep the navigation available; only concurrent chat writes are disabled.
+  const navigationLocked = !!busy || olderLoading;
+  const locked =
+    navigationLocked || loading || !!opening || historyReady !== historyKey;
   async function checkHealth() {
     try {
       setHealth(await api<Health>("/api/health"));
@@ -433,6 +459,8 @@ function App() {
       setMessages([]);
       setMemories([]);
       setDraft("");
+      setHistoryReady(null);
+      setOlderCursor(null);
       setLoading(false);
       return;
     }
@@ -457,7 +485,7 @@ function App() {
       .then(([history, stored]) => {
         if (controller.signal.aborted) return;
         mergeRecent(history);
-        setHistoryReady(selected);
+        setHistoryReady(historyKey);
         setOlderCursor(history.nextBeforeSequence);
         setMemories(stored.memories);
       })
@@ -468,7 +496,7 @@ function App() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [selected]);
+  }, [selected, historyKey]);
   useLayoutEffect(() => {
     if (olderAnchor.current) {
       const anchor = olderAnchor.current;
@@ -484,9 +512,9 @@ function App() {
     }
     end.current?.scrollIntoView({
       block: "end",
-      behavior: busy ? "instant" : "smooth",
+      behavior: busy || visibleOpening ? "instant" : "smooth",
     });
-  }, [messages, tab]);
+  }, [messages, tab, visibleOpening?.text]);
   async function loadOlder() {
     if (locked || selected === null || olderCursor === null) return;
     const conversationId = selected;
@@ -597,19 +625,20 @@ function App() {
   async function startOpening() {
     if (
       locked ||
+      openingInFlight.current ||
       selected === null ||
       messages.length ||
-      historyReady !== selected ||
+      historyReady !== historyKey ||
       current?.status !== "active"
     )
       return;
     const conversationId = selected;
+    openingInFlight.current = true;
     openingAttempts.current.add(conversationId);
     setError("");
     setNotice("");
-    setBusy("Le personnage ouvre la scène…");
-    const openingId = -Date.now();
-    setMessages([{ id: openingId, senderType: "character", content: "" }]);
+    setOpeningErrors((previous) => ({ ...previous, [conversationId]: "" }));
+    setOpening({ conversationId, text: "" });
     try {
       const response = await fetch(
         `/api/conversations/${conversationId}/opening`,
@@ -627,22 +656,18 @@ function App() {
           const { done, value } = await reader.read();
           if (done) break;
           const text = decoder.decode(value, { stream: true });
-          setMessages((previous) =>
-            previous.map((item) =>
-              item.id === openingId
-                ? { ...item, content: item.content + text }
-                : item,
-            ),
+          setOpening((previous) =>
+            previous?.conversationId === conversationId
+              ? { ...previous, text: previous.text + text }
+              : previous,
           );
         }
         const tail = decoder.decode();
         if (tail)
-          setMessages((previous) =>
-            previous.map((item) =>
-              item.id === openingId
-                ? { ...item, content: item.content + tail }
-                : item,
-            ),
+          setOpening((previous) =>
+            previous?.conversationId === conversationId
+              ? { ...previous, text: previous.text + tail }
+              : previous,
           );
       } finally {
         reader.releaseLock();
@@ -650,54 +675,38 @@ function App() {
       const history = await api<MessagePage>(
         `/api/conversations/${conversationId}/messages`,
       );
-      setMessages(history.messages);
-      setOlderCursor(history.nextBeforeSequence);
       if (!history.messages.length)
         throw new Error(
           "L’ouverture n’a pas été enregistrée. Vérifie Ollama puis réessaie.",
         );
-      await refreshCharacters();
     } catch (error) {
-      setError((error as Error).message);
-      try {
-        const history = await api<MessagePage>(
-          `/api/conversations/${conversationId}/messages`,
-        );
-        setMessages(history.messages);
-        setOlderCursor(history.nextBeforeSequence);
-      } catch {
-        setMessages([]);
-        setNotice(
-          "Impossible de vérifier l’historique. Actualise la page avant de réessayer.",
-        );
-      }
+      setOpeningErrors((previous) => ({
+        ...previous,
+        [conversationId]: (error as Error).message,
+      }));
     } finally {
-      setBusy("");
+      // Reload the authoritative history only if this is the selected story.
+      // Changing stories while the stream runs must never replace their messages.
+      setHistoryRevisions((previous) => ({
+        ...previous,
+        [conversationId]: (previous[conversationId] ?? 0) + 1,
+      }));
+      openingInFlight.current = false;
+      setOpening(null);
     }
   }
   useEffect(() => {
     if (
       tab !== "chat" ||
       selected === null ||
-      loading ||
-      historyReady !== selected ||
-      busy ||
+      locked ||
       messages.length ||
       current?.status !== "active" ||
       openingAttempts.current.has(selected)
     )
       return;
-    openingAttempts.current.add(selected);
     void startOpening();
-  }, [
-    tab,
-    selected,
-    loading,
-    historyReady,
-    busy,
-    messages.length,
-    current?.status,
-  ]);
+  }, [tab, selected, locked, messages.length, current?.status]);
   async function propose() {
     if (locked || selected === null) return;
     setBusy("Recherche de souvenirs… Cela peut prendre plusieurs minutes.");
@@ -758,7 +767,7 @@ function App() {
                 ? "nav-item active"
                 : "nav-item"
             }
-            disabled={!!busy}
+            disabled={navigationLocked}
             onClick={() => {
               setSelectedCharacter(null);
               setTab("characters");
@@ -770,7 +779,7 @@ function App() {
           </button>
           <button
             className={tab === "personas" ? "nav-item active" : "nav-item"}
-            disabled={locked}
+            disabled={navigationLocked}
             onClick={() => {
               setTab("personas");
               setError("");
@@ -788,7 +797,7 @@ function App() {
                   ? "person-link selected"
                   : "person-link"
               }
-              disabled={locked}
+              disabled={navigationLocked}
               onClick={() => chooseCharacter(character.id)}
             >
               <Avatar
@@ -810,7 +819,7 @@ function App() {
           <div className="character-tools">
             <button
               className="text-button"
-              disabled={locked}
+              disabled={navigationLocked}
               onClick={() => setTab("story")}
             >
               Histoire et continuité
@@ -821,7 +830,7 @@ function App() {
                 <select
                   aria-label="Histoire de ce personnage"
                   value={selected ?? ""}
-                  disabled={locked}
+                  disabled={navigationLocked}
                   onChange={(e) => {
                     setMessages([]);
                     setMemories([]);
@@ -842,7 +851,7 @@ function App() {
             )}
             <button
               className="text-button"
-              disabled={locked}
+              disabled={navigationLocked}
               onClick={() => setTab(tab === "memories" ? "chat" : "memories")}
             >
               {tab === "memories"
@@ -851,7 +860,7 @@ function App() {
             </button>
             <button
               className="text-button"
-              disabled={locked}
+              disabled={navigationLocked}
               onClick={() => setTab("characters")}
             >
               Fiche du personnage / Nouvelle histoire
@@ -905,7 +914,7 @@ function App() {
             {selected && (tab === "chat" || tab === "memories") && (
               <button
                 className="secondary"
-                disabled={locked}
+                disabled={navigationLocked}
                 onClick={() => setTab("story")}
               >
                 Histoire
@@ -920,11 +929,19 @@ function App() {
               {error}
             </div>
           )}
+          {tab === "chat" &&
+            selected !== null &&
+            !messages.length &&
+            openingErrors[selected] && (
+              <div className="error" role="alert">
+                {openingErrors[selected]}
+              </div>
+            )}
           {notice && <div className="notice">{notice}</div>}
-          {busy && (
+          {working && (
             <div className="working">
               <span className="pulse" />
-              {busy}{" "}
+              {working}{" "}
               {elapsed > 0 && <span aria-hidden="true">· {elapsed} s</span>}
             </div>
           )}
@@ -997,9 +1014,9 @@ function App() {
             <section
               className="messages"
               aria-label="Historique de conversation"
-              aria-busy={!!busy}
+              aria-busy={!!busy || !!visibleOpening || loading}
             >
-              {!messages.length && (
+              {!messages.length && !visibleOpening && (
                 <div className="empty">
                   <span className="empty-symbol">↗</span>
                   <h2>
@@ -1060,6 +1077,14 @@ function App() {
                   <div className="bubble">{m.content || "…"}</div>
                 </article>
               ))}
+              {visibleOpening && !messages.length && (
+                <article className="message character">
+                  <div className="sender">
+                    <span>{characterName || "PERSONNAGE"}</span>
+                  </div>
+                  <div className="bubble">{visibleOpening.text || "…"}</div>
+                </article>
+              )}
               <div ref={end} />
             </section>
             <form

@@ -1,11 +1,13 @@
 # Backlog — Ollama SimChat
 
-Mis à jour le 19 octobre 2026 à partir du dépôt et des résultats partagés dans le chat.
+Mis à jour le 29 décembre 2026 à partir du dépôt et des résultats partagés dans le chat.
 
 **Statuts :** livré = implémenté ; à vérifier = validation complémentaire ;
 proposé = idée non encore engagée. Les priorités proposées restent à arbitrer.
 
 ## Livré
+
+- F40 : navigation disponible pendant le chargement de l’historique et l’ouverture automatique ; texte, erreurs et rechargement isolés par conversation. Une seule ouverture à la fois, sans écriture de chat concurrente.
 
 - F39 : ouverture automatique d’une conversation vide par le personnage, fondée sur les fiches et la scène ; streaming, reprise manuelle après panne, aucun faux message du persona, protection contre les doubles lancements et conservation après rechargement.
 

@@ -453,4 +453,6 @@ Une conversation vide démarre par un message du personnage dès son ouverture d
 
 Le premier message s’affiche en streaming et reste dans l’archive. En cas de panne, **Lancer le premier message** permet de réessayer. Une histoire contenant déjà des messages n’est jamais réinitialisée. Garder Ollama démarré ; le chargement initial du modèle peut prendre du temps.
 
+Pendant cette ouverture, tu peux continuer à naviguer dans les personnages, les personas et les histoires. La génération se poursuit en arrière-plan et reste attachée à son histoire. Pour éviter des appels simultanés à Ollama, les autres actions de génération du chat attendent qu’elle se termine.
+
 `POST /api/conversations/:id/opening` accepte `{}` ou `{ "model": "nom-du-modele" }`. Il renvoie le texte en streaming ; un lancement en cours ou une histoire déjà commencée renvoie 409. Aucun changement de schéma.
