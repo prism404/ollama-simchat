@@ -297,6 +297,13 @@ test("endpoint streaming : le prompt transmis contient uniquement le souvenir va
     assert.equal(response.status, 200);
     assert.equal(await response.text(), "Réponse simulée");
     assert.match(captured[0].content, /Souvenir accepté témoin/);
+    assert.match(captured[0].content, /TONALITÉ ADULTE/);
+    assert.match(captured[0].content, /émotions ambivalentes/);
+    assert.match(captured[0].content, /consentement et l’autonomie/);
+    assert.match(
+      captured[0].content,
+      /ni décider de ses actions, de ses pensées ou de ses émotions/,
+    );
     assert.doesNotMatch(captured[0].content, /Proposition secrète exclue/);
     assert.equal(captured.at(-1)?.content, "Bonjour");
   } finally {

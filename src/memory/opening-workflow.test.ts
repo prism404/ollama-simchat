@@ -114,6 +114,7 @@ test("ouverture : contexte et modèle transmis, un message du personnage sans fa
   assert.ok(prompt.includes("Salle de réunion à Seongsu"));
   assert.ok(prompt.includes("Rina"));
   assert.ok(prompt.includes("N’écris aucune parole, pensée"));
+  assert.ok(prompt.includes("TONALITÉ ADULTE"));
   assert.ok(prompt.includes("pas une parole de Rina"));
   const again = await post(root, a.conversationId);
   assert.equal(again.status, 409);

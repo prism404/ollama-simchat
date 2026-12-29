@@ -337,6 +337,12 @@ L'interface ouvre ensuite le chat. Chaque nouvelle histoire reste indépendante.
 La création des fiches et histoires ne nécessite pas Ollama ; les réponses du chat,
 si. Aucun seed ni migration supplémentaire n'est nécessaire.
 
+Les dialogues et les ouvertures adoptent une tonalité adulte lorsque l'histoire
+s'y prête : sujets relationnels délicats, intimité non explicite, conflits et
+émotions nuancées. La personnalité, les limites et l'autonomie du persona
+restent déterminantes. Cette consigne ne change pas les capacités ni les
+restrictions propres au modèle Ollama sélectionné.
+
 Routes ajoutées : `GET/POST /api/characters`, `GET/POST /api/characters/:id`,
 `GET /api/personas`, `POST /api/characters/:id/stories`. Les entrées invalides
 renvoient 400 et les ressources absentes 404. L'enregistrement d'une modification

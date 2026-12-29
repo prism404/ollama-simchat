@@ -46,7 +46,7 @@ import {
   savePersonaMessage,
 } from "./db/chat-repository.ts";
 
-import { buildModelMessages } from "./chat/prompt-builder.ts";
+import { buildModelMessages, MATURE_DIALOGUE } from "./chat/prompt-builder.ts";
 
 import { loadRelevantMemories } from "./memory/memory-retrieval.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
@@ -192,6 +192,8 @@ Elle tient profondément à la personne en face d'elle, mais le montre surtout
 par ses gestes, ses silences et son attention.
 
 Réponds en français contemporain, naturel et fluide.
+
+${MATURE_DIALOGUE}
 
 Règles de style :
 - 2 à 5 phrases maximum ;
