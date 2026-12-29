@@ -3,6 +3,7 @@ import {
   safeModelName,
 } from "../diagnostics/metrics.ts";
 import type { RunningModel } from "../diagnostics/types.ts";
+import { managedChat, singleModelEnabled } from "./model-manager.ts";
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 
@@ -25,6 +26,7 @@ export function getOllamaSettings() {
     model: safeModelName(OLLAMA_MODEL),
     contextLength: GENERATION_OPTIONS.num_ctx,
     maxResponseTokens: GENERATION_OPTIONS.num_predict,
+    singleModel: singleModelEnabled,
     keepAlive: /^-?\d+(?:\.\d+)?(?:ms|s|m|h)?$/.test(KEEP_ALIVE)
       ? KEEP_ALIVE
       : "inconnu",
@@ -111,7 +113,7 @@ export async function generateReply({
   message: string;
   systemPrompt: string;
 }) {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const response = await managedChat(OLLAMA_MODEL, {
     method: "POST",
 
     headers: {
@@ -168,7 +170,7 @@ export async function generateReplyStream({
   message: string;
   systemPrompt: string;
 }) {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const response = await managedChat(OLLAMA_MODEL, {
     method: "POST",
 
     headers: {
@@ -220,7 +222,7 @@ export async function generateMessagesStream(
   messages: OllamaMessage[],
   model = OLLAMA_MODEL,
 ) {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const response = await managedChat(model, {
     method: "POST",
 
     headers: {
@@ -260,7 +262,7 @@ export async function generateStructuredReply({
   messages: OllamaMessage[];
   jsonSchema: Record<string, unknown>;
 }) {
-  const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+  const response = await managedChat(OLLAMA_MODEL, {
     method: "POST",
 
     headers: {

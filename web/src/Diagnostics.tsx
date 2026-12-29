@@ -199,6 +199,15 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
               {count(report.settings.contextLength)} tokens · réponse de chat :{" "}
               {count(report.settings.maxResponseTokens)} tokens max.
             </p>
+            {report.settings.singleModel !== undefined && (
+              <p className="muted">
+                Gestion de la RAM :{" "}
+                {report.settings.singleModel
+                  ? "un seul modèle à la fois"
+                  : "plusieurs modèles autorisés"}
+                .
+              </p>
+            )}
             {report.ollama.runningModels.length ? (
               report.ollama.runningModels.map((model) => (
                 <div className="diagnostic-model" key={model.name}>

@@ -409,6 +409,17 @@ rechargements mais occupe la mémoire pendant cette durée. Elle n'accélère pa
 calcul des tokens. GPU/VRAM, taille du modèle et volume du contexte restent les
 principaux facteurs ; aucun gain réel n'a été mesuré sur le PC de l'utilisatrice.
 
+Sur les ordinateurs à RAM limitée, SimChat utilise désormais un seul modèle à
+la fois : avant chaque génération, il consulte les modèles chargés et libère
+les autres via Ollama. Le modèle sélectionné reste en mémoire selon
+`OLLAMA_KEEP_ALIVE` pour garder son cache. Les générations du même processus
+sont sérialisées jusqu'à la fin du flux. Dialogue, ouverture, extraction et
+vision partagent cette politique ; aucun contexte narratif n'est modifié.
+Ollama étant partagé avec les autres applications éventuelles, utilise
+`SIMCHAT_SINGLE_MODEL=0` au lancement si tu souhaites gérer plusieurs modèles
+simultanément. Le changement de modèle peut entraîner un coût de rechargement.
+Les diagnostics indiquent si cette politique est active.
+
 
 ## Création guidée : images et personnalité
 

@@ -180,6 +180,8 @@ async function streamOllamaResponse(
 
     return completeResponse.trim();
   } finally {
+    // Release the model lease even if parsing or persisting a stream failed.
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -915,7 +917,12 @@ export function createAppServer(
             typeof body.model === "string" ? body.model : undefined,
           );
 
-          savePersonaMessage(conversationId, context.persona.id, userMessage);
+          try {
+            savePersonaMessage(conversationId, context.persona.id, userMessage);
+          } catch (error) {
+            await stream.cancel().catch(() => {});
+            throw error;
+          }
 
           await streamOllamaResponse(
             stream,

@@ -40,6 +40,7 @@ export type DiagnosticsReport = {
     model: string;
     contextLength: number;
     maxResponseTokens: number;
+    singleModel?: boolean;
     keepAlive: string;
   };
   ollama: {

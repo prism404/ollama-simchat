@@ -1,0 +1,126 @@
+import { normalizeRunningModels } from "../diagnostics/metrics.ts";
+
+export const singleModelEnabled = process.env.SIMCHAT_SINGLE_MODEL !== "0";
+const base = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
+const canonical = (name: string) => {
+  const last = name.slice(name.lastIndexOf("/") + 1);
+  return (last.includes(":") ? name : name + ":latest").toLowerCase();
+};
+
+// All generations in this process share one lease, including streaming bodies.
+// Status/health requests remain independent and never unload a model.
+let tail = Promise.resolve();
+
+export async function managedChat(
+  model: string,
+  init: RequestInit,
+  requestFetch: typeof fetch = fetch,
+): Promise<Response> {
+  if (!singleModelEnabled) return requestFetch(`${base}/api/chat`, init);
+  const previous = tail;
+  let release!: () => void;
+  tail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  let released = false;
+  let onAbort: (() => void) | undefined;
+  const finish = () => {
+    if (released) return;
+    released = true;
+    if (onAbort) init.signal?.removeEventListener("abort", onAbort);
+    release();
+  };
+  try {
+    init.signal?.throwIfAborted();
+    const list = async () => {
+      const response = await requestFetch(`${base}/api/ps`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok)
+        throw new Error(
+          "Impossible de vérifier les modèles chargés dans Ollama.",
+        );
+      return normalizeRunningModels(await response.json());
+    };
+    const otherModels = (await list()).filter(
+      (item) => canonical(item.name) !== canonical(model),
+    );
+    for (const other of otherModels) {
+      init.signal?.throwIfAborted();
+      const response = await requestFetch(`${base}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify({
+          model: other.name,
+          keep_alive: 0,
+          stream: false,
+        }),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(
+          `Impossible de libérer le modèle ${other.name}. Vérifie Ollama puis réessaie.`,
+        );
+      }
+      await response.text();
+    }
+    if (
+      otherModels.length &&
+      (await list()).some((item) => canonical(item.name) !== canonical(model))
+    ) {
+      throw new Error(
+        "Ollama conserve un autre modèle chargé. Attends sa libération avant de réessayer.",
+      );
+    }
+    init.signal?.throwIfAborted();
+    const response = await requestFetch(`${base}/api/chat`, init);
+    if (!response.body) {
+      finish();
+      return response;
+    }
+    const reader = response.body.getReader();
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        onAbort = () => {
+          controller.error(init.signal?.reason);
+          void reader
+            .cancel(init.signal?.reason)
+            .catch(() => {})
+            .finally(finish);
+        };
+        init.signal?.addEventListener("abort", onAbort, { once: true });
+        if (init.signal?.aborted) onAbort();
+      },
+      async pull(controller) {
+        try {
+          const result = await reader.read();
+          if (init.signal?.aborted) return;
+          if (result.done) {
+            controller.close();
+            finish();
+          } else controller.enqueue(result.value);
+        } catch (error) {
+          if (!init.signal?.aborted) controller.error(error);
+          finish();
+        }
+      },
+      async cancel(reason) {
+        try {
+          await reader.cancel(reason);
+        } finally {
+          finish();
+        }
+      },
+    });
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}

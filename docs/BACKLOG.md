@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- F44 : politique locale de modèle unique pour dialogue, extraction et vision, libération des autres modèles avant génération, conservation du cache du modèle actif et sérialisation des flux ; désactivable par `SIMCHAT_SINGLE_MODEL=0`.
+
 - F43 : harmonisation visuelle (contraste, typographie et navigation), recherche locale des personnages, chat à défilement indépendant avec saisie visible et actions narratives en italique ; aucune modification des messages stockés ni du backend.
 
 - F42 : diagnostics locaux, historique des 200 dernières générations et export JSON technique explicite, sans données narratives ; comparaison des délais de lecture du contexte et de génération, allocation CPU/GPU estimée.

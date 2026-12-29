@@ -30,6 +30,7 @@ test("la détection vision repose sur les capacités et signale les vérificatio
 test("description locale multi-images : modèle et références transmis sans sauvegarde automatique", async () => {
   let chats = 0;
   const fake: typeof fetch = async (input, init) => {
+    if (String(input).endsWith("/api/ps")) return Response.json({ models: [] });
     if (String(input).endsWith("/api/show"))
       return Response.json({ capabilities: ["vision"] });
     chats++;
@@ -83,9 +84,11 @@ test("vision : modèle texte, entrées invalides, image contrefaite et réponse 
   );
   const empty: typeof fetch = async (input) =>
     Response.json(
-      String(input).endsWith("/api/show")
-        ? { capabilities: ["vision"] }
-        : { message: { content: " " } },
+      String(input).endsWith("/api/ps")
+        ? { models: [] }
+        : String(input).endsWith("/api/show")
+          ? { capabilities: ["vision"] }
+          : { message: { content: " " } },
     );
   await assert.rejects(
     () => describeAppearance({ model: "vision:4b", images: [image] }, empty),
@@ -130,12 +133,14 @@ test("personnalité guidée : propositions contextualisées et choix mutuellemen
 test("une description coupée par la limite du modèle ne devient pas une proposition complète", async () => {
   const fake: typeof fetch = async (input) =>
     Response.json(
-      String(input).endsWith("/api/show")
-        ? { capabilities: ["vision"] }
-        : {
-            message: { content: "VISAGE : description interrompue" },
-            done_reason: "length",
-          },
+      String(input).endsWith("/api/ps")
+        ? { models: [] }
+        : String(input).endsWith("/api/show")
+          ? { capabilities: ["vision"] }
+          : {
+              message: { content: "VISAGE : description interrompue" },
+              done_reason: "length",
+            },
     );
   await assert.rejects(
     () => describeAppearance({ model: "vision:4b", images: [image] }, fake),
