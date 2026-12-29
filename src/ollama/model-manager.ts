@@ -20,10 +20,29 @@ export async function managedChat(
   if (!singleModelEnabled) return requestFetch(`${base}/api/${endpoint}`, init);
   const previous = tail;
   let release!: () => void;
-  tail = new Promise<void>((resolve) => {
+  const lease = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await previous;
+  tail = previous.then(() => lease);
+  // An expired queued request must not delay its caller or overtake the
+  // current owner. Its placeholder still preserves the order of the queue.
+  let removeAbort = () => {};
+  try {
+    await Promise.race([
+      previous,
+      new Promise<never>((_, reject) => {
+        const abort = () => reject(init.signal?.reason);
+        init.signal?.addEventListener("abort", abort, { once: true });
+        removeAbort = () => init.signal?.removeEventListener("abort", abort);
+        if (init.signal?.aborted) abort();
+      }),
+    ]);
+  } catch (error) {
+    release();
+    throw error;
+  } finally {
+    removeAbort();
+  }
   let released = false;
   let onAbort: (() => void) | undefined;
   const finish = () => {
@@ -36,7 +55,9 @@ export async function managedChat(
     init.signal?.throwIfAborted();
     const list = async () => {
       const response = await requestFetch(`${base}/api/ps`, {
-        signal: AbortSignal.timeout(5_000),
+        signal: init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(5_000)])
+          : AbortSignal.timeout(5_000),
       });
       if (!response.ok)
         throw new Error(
@@ -56,7 +77,9 @@ export async function managedChat(
       const response = await requestFetch(`${base}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(20_000),
+        signal: init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(20_000)])
+          : AbortSignal.timeout(20_000),
         body: JSON.stringify({
           model: other.name,
           keep_alive: 0,

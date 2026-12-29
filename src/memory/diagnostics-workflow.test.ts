@@ -151,6 +151,14 @@ test("diagnostics : mesures Ollama réelles simulées, historique et export sans
   const [memory, dialogue] = current.history;
   assert.equal(memory.firstTextMs, null);
   assert.equal(dialogue.status, "completed");
+  assert.ok(dialogue.preparationMs !== undefined);
+  assert.ok(
+    dialogue.retrieval && dialogue.retrieval.totalMs <= dialogue.preparationMs,
+  );
+  assert.ok(
+    dialogue.firstTextMs !== null &&
+      dialogue.firstTextMs >= dialogue.preparationMs,
+  );
   assert.ok(
     dialogue.firstTextMs !== null &&
       dialogue.firstTextMs <= dialogue.wallTimeMs,

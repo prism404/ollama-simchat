@@ -1,5 +1,8 @@
 import type { RelevantMemory } from "../memory/memory-types.ts";
-import { formatMemorySection } from "../memory/memory-retrieval.ts";
+import {
+  formatMemorySection,
+  isSimpleExchange,
+} from "../memory/memory-retrieval.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
 import { FORMAT_INSTRUCTIONS, visiblePersonaText } from "./message-format.ts";
 import { autonomyPrompt } from "./autonomy.ts";
@@ -320,6 +323,7 @@ export function buildBudgetedMessages(
 ) {
   let examples = context.dialogueExamples.length;
   let memoryCount = memories.length;
+  const target = isSimpleExchange(newUserMessage) ? 4000 : CONTEXT_TARGET;
   const assemble = () =>
     build(
       {
@@ -330,11 +334,11 @@ export function buildBudgetedMessages(
       memories.slice(0, memoryCount),
     );
   let messages = assemble();
-  while (estimateMessagesTokens(messages) > CONTEXT_TARGET && examples > 0) {
+  while (estimateMessagesTokens(messages) > target && examples > 0) {
     examples--;
     messages = assemble();
   }
-  while (estimateMessagesTokens(messages) > CONTEXT_TARGET && memoryCount > 2) {
+  while (estimateMessagesTokens(messages) > target && memoryCount > 2) {
     memoryCount--;
     messages = assemble();
   }

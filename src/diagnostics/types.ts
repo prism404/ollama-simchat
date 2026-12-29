@@ -13,6 +13,14 @@ export type ContextBudgetStats = {
   omittedExamples: number;
   omittedMemories: number;
 };
+export type RetrievalStats = {
+  mode:
+    "lexical" | "disabled" | "unindexed" | "cache" | "semantic" | "fallback";
+  lexicalMs: number;
+  semanticMs: number;
+  totalMs: number;
+  selected: number;
+};
 export type GenerationStatus = "completed" | "incomplete" | "failed";
 export type GenerationDiagnostic = {
   at: string;
@@ -31,6 +39,8 @@ export type GenerationDiagnostic = {
   tokensPerSecond: number | null;
   runningModel: RunningModel | null;
   contextBudget?: ContextBudgetStats;
+  retrieval?: RetrievalStats;
+  preparationMs?: number;
 };
 
 export type DiagnosticsReport = {

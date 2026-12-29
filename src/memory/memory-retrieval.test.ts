@@ -15,8 +15,12 @@ for (const script of ["init", "seed-demo", "seed-demo"]) {
 }
 const { openDatabase } = await import("../db/connection.ts");
 const { loadConversationContext } = await import("../db/chat-repository.ts");
-const { loadRelevantMemories, formatMemorySection, buildMemoryFtsQuery } =
-  await import("./memory-retrieval.ts");
+const {
+  loadRelevantMemories,
+  formatMemorySection,
+  buildMemoryFtsQuery,
+  loadHybridMemories,
+} = await import("./memory-retrieval.ts");
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
 const { reviewMemory } = await import("./memory-repository.ts");
 const { indexMemories, embeddingStatus, semanticIds } =
@@ -62,6 +66,46 @@ after(() => {
   if (previousPath === undefined) delete process.env.CHARACTER_CHAT_DB;
   else process.env.CHARACTER_CHAT_DB = previousPath;
   rmSync(directory, { recursive: true, force: true });
+});
+
+test("hybride adaptatif : bonjour sans embeddings, allusion et question avec secours sémantique", async () => {
+  const target = add({
+    title: "Rendez-vous au théâtre",
+    content: "Billets réservés",
+    importance: 2,
+  });
+  let calls = 0;
+  const search: typeof semanticIds = async (
+    _ctx,
+    _message,
+    _generate,
+    report,
+  ) => {
+    calls++;
+    report?.("semantic");
+    return [target];
+  };
+  const stats: string[] = [];
+  await loadHybridMemories(
+    context,
+    "Bonjour !",
+    (s) => stats.push(s.mode),
+    search,
+  );
+  assert.equal(calls, 0);
+  assert.deepEqual(
+    (
+      await loadHybridMemories(
+        context,
+        "Et samedi ?",
+        (s) => stats.push(s.mode),
+        search,
+      )
+    ).map((m) => m.id),
+    [target],
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(stats, ["lexical", "semantic"]);
 });
 
 test("accepted et corrected injectés ; l'original corrigé et les données internes restent hors du prompt", () => {

@@ -180,11 +180,50 @@ export function loadRelevantMemories(
 export async function loadHybridMemories(
   context: ConversationContext,
   message: string,
+  report?: (stats: import("../diagnostics/types.ts").RetrievalStats) => void,
+  semanticSearch = semanticIds,
 ) {
-  return loadRelevantMemories(
+  const start = performance.now();
+  const lexical = loadRelevantMemories(context, message, { fallbackLimit: 0 });
+  const lexicalMs = Math.round(performance.now() - start);
+  const simple = isSimpleExchange(message);
+  let mode: import("../diagnostics/types.ts").RetrievalStats["mode"] =
+    "lexical";
+  let semantic: number[] = [];
+  const semanticStart = performance.now();
+  // Keep the semantic rescue for reformulations, questions and short
+  // referential messages. A lexical hit alone is not proof of relevance.
+  if (
+    !simple &&
+    (lexical.length < 3 || /[?]|souviens|rappelle|remember/i.test(message))
+  ) {
+    semantic = await semanticSearch(context, message, undefined, (status) => {
+      mode = status;
+    });
+  }
+  const semanticMs =
+    mode === "lexical" ? 0 : Math.round(performance.now() - semanticStart);
+  const result = loadRelevantMemories(
     context,
     message,
-    {},
-    await semanticIds(context, message),
+    simple ? { maxMemories: 3 } : {},
+    semantic,
+  );
+  report?.({
+    mode,
+    lexicalMs,
+    semanticMs,
+    totalMs: Math.round(performance.now() - start),
+    selected: result.length,
+  });
+  return result;
+}
+
+export function isSimpleExchange(message: string) {
+  return /^(bonjour|salut|coucou|hello|hi|hey|merci|thanks|bonne nuit|bonne soirée|good night|ok|okay|d'accord)[\s.!…]*$/iu.test(
+    message
+      .trim()
+      .replace(/^["«]|["»]$/g, "")
+      .trim(),
   );
 }

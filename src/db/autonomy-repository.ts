@@ -118,7 +118,7 @@ export function updateAutonomy(id: number, body: unknown) {
       // become a project. The explicit user action confirms it is still open.
       const memory = db
         .prepare(
-          `SELECT m.id,m.title,m.content,m.memory_type,m.importance, (SELECT ms.message_id FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND msg.conversation_id=? AND msg.sender_type='character' AND msg.character_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=msg.id) ORDER BY msg.sequence_number DESC LIMIT 1) AS sourceId FROM memory_items m WHERE m.id=? AND m.source_conversation_id=? AND m.story_id=? AND m.character_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND m.memory_type IN ('promise','event')`,
+          `SELECT m.id,m.title,m.content,m.memory_type,m.importance, (SELECT ms.message_id FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND msg.conversation_id=? AND msg.sender_type='character' AND msg.character_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=msg.id) ORDER BY msg.sequence_number DESC LIMIT 1) AS sourceId FROM memory_items m WHERE m.id=? AND m.source_conversation_id=? AND m.story_id=? AND m.character_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND m.memory_type IN ('promise','event') AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id WHERE ms.memory_id=m.id)`,
         )
         .get(
           id,

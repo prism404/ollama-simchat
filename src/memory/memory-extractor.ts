@@ -4,6 +4,7 @@ import {
 } from "../ollama/client.ts";
 import { beginGeneration } from "../diagnostics/service.ts";
 import { visiblePersonaText } from "../chat/message-format.ts";
+import { estimateMessagesTokens } from "../chat/context-budget.ts";
 import {
   loadMemoryExtractionContext,
   type MemorySourceMessage,
@@ -302,13 +303,20 @@ export function validateMemoryEventDatetimes(
 export async function proposeMemories(
   conversationId: number,
   messageLimit = 40,
+  incremental = false,
+  signal?: AbortSignal,
+  model?: string,
 ): Promise<{
   context: ReturnType<typeof loadMemoryExtractionContext>;
   proposals: MemoryProposalResult;
   model: string;
   totalDurationMs: number | null;
 }> {
-  const context = loadMemoryExtractionContext(conversationId, messageLimit);
+  const context = loadMemoryExtractionContext(
+    conversationId,
+    messageLimit,
+    incremental,
+  );
 
   if (context.messages.length === 0) {
     return {
@@ -319,7 +327,7 @@ export async function proposeMemories(
     };
   }
 
-  const messages: OllamaMessage[] = [
+  const buildMessages = (): OllamaMessage[] => [
     {
       role: "system",
       content: EXTRACTION_SYSTEM_PROMPT,
@@ -331,18 +339,41 @@ Histoire : ${context.story.title}
 Persona humain : ${context.persona.name}
 Personnage : ${context.character.name}
 
+${context.precedingMessages?.length ? "CONTEXTE PRÉCÉDENT (pour comprendre uniquement, ne cite pas ces messages comme sources)\n\n" + formatMessages({ ...context, messages: context.precedingMessages }) + "\n\n" : ""}
 MESSAGES À ANALYSER
 
 ${formatMessages(context)}
       `.trim(),
     },
   ];
+  let messages = buildMessages();
+  while (
+    context.precedingMessages?.length &&
+    estimateMessagesTokens(messages) > 5800
+  ) {
+    context.precedingMessages.shift();
+    messages = buildMessages();
+  }
+  while (
+    context.messages.length > 1 &&
+    estimateMessagesTokens(messages) > 5800
+  ) {
+    if (incremental) context.messages.pop();
+    else context.messages.shift();
+    messages = buildMessages();
+  }
+  if (estimateMessagesTokens(messages) > 5800)
+    throw new Error(
+      "Un message est trop long pour être analysé sans perdre son contenu.",
+    );
 
-  const tracker = beginGeneration("memory");
+  const tracker = beginGeneration("memory", model);
   try {
     const result = await generateStructuredReply({
       messages,
       jsonSchema: MEMORY_OUTPUT_SCHEMA,
+      signal,
+      model,
     });
     tracker.done(result.metrics);
     if (!result.done) {

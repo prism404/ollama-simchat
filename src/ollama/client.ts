@@ -264,10 +264,12 @@ export async function generateStructuredReply({
   messages,
   jsonSchema,
   model = OLLAMA_MODEL,
+  signal,
 }: {
   messages: OllamaMessage[];
   jsonSchema: Record<string, unknown>;
   model?: string;
+  signal?: AbortSignal;
 }) {
   const response = await managedChat(model, {
     method: "POST",
@@ -276,7 +278,9 @@ export async function generateStructuredReply({
       "Content-Type": "application/json",
     },
 
-    signal: AbortSignal.timeout(300_000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(300_000)])
+      : AbortSignal.timeout(300_000),
 
     body: JSON.stringify({
       model,

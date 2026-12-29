@@ -13,6 +13,7 @@ import {
 } from "./memory-types.ts";
 
 import { openDatabase } from "../db/connection.ts";
+import { CURRENT_MEMORY_SOURCES_SQL } from "./embeddings.ts";
 
 export type MemorySourceMessage = {
   id: number;
@@ -45,6 +46,7 @@ type MessageRow = {
 export function loadMemoryExtractionContext(
   conversationId: number,
   messageLimit = 40,
+  incremental = false,
 ) {
   const db = openDatabase();
 
@@ -92,7 +94,7 @@ export function loadMemoryExtractionContext(
             WHEN story_character.role = 'main' THEN 0
             ELSE 1
             END,
-            persona.is_default DESC
+            persona.is_default DESC, character.id, persona.id
 
           LIMIT 1
         `,
@@ -124,13 +126,14 @@ export function loadMemoryExtractionContext(
             FROM messages AS message
 
             WHERE message.conversation_id = ?
+              ${incremental ? "AND NOT EXISTS (SELECT 1 FROM memory_analyzed_messages a WHERE a.message_id=message.id)" : ""}
               AND NOT EXISTS (
                 SELECT 1
                 FROM messages AS correction
                 WHERE correction.supersedes_message_id = message.id
               )
 
-            ORDER BY message.sequence_number DESC
+            ORDER BY message.sequence_number ${incremental ? "ASC" : "DESC"}
             LIMIT ?
           )
 
@@ -140,6 +143,29 @@ export function loadMemoryExtractionContext(
       .all(conversationId, messageLimit) as MessageRow[];
 
     return {
+      incremental,
+      precedingMessages:
+        incremental && rows.length
+          ? (
+              db
+                .prepare(
+                  `
+        SELECT id, sequence_number, sender_type, content, sent_at
+        FROM messages m WHERE m.conversation_id=? AND m.sequence_number<?
+        AND NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)
+        ORDER BY m.sequence_number DESC LIMIT 2`,
+                )
+                .all(conversationId, rows[0].sequence_number) as MessageRow[]
+            )
+              .reverse()
+              .map((row): MemorySourceMessage => ({
+                id: row.id,
+                sequenceNumber: row.sequence_number,
+                senderType: row.sender_type,
+                content: row.content,
+                sentAt: row.sent_at,
+              }))
+          : [],
       conversation: {
         id: scope.conversation_id,
         title: scope.conversation_title,
@@ -200,6 +226,11 @@ function requireConversation(db: DatabaseSync, conversationId: number) {
 }
 
 function readStoredMemory(db: DatabaseSync, memory: MemoryRow) {
+  const staleSources = !db
+    .prepare(
+      `SELECT 1 FROM memory_items m WHERE m.id=? AND ${CURRENT_MEMORY_SOURCES_SQL}`,
+    )
+    .get(memory.id);
   return {
     id: memory.id,
     conversationId: memory.source_conversation_id,
@@ -218,7 +249,24 @@ function readStoredMemory(db: DatabaseSync, memory: MemoryRow) {
     confidence: memory.confidence,
     eligibleForContext:
       ["approved", "corrected"].includes(memory.review_status) &&
-      memory.lifecycle_status === "active",
+      memory.lifecycle_status === "active" &&
+      !staleSources,
+    staleSources,
+    // Conservative warning, not a declaration of contradiction. Never change
+    // an approved memory based on a similarity or a generated assertion.
+    possibleConflicts: db
+      .prepare(
+        `SELECT m.id,m.title,m.content FROM memory_items m
+      JOIN memory_items incoming ON incoming.id=?
+      WHERE m.id<>incoming.id AND m.story_id IS incoming.story_id
+      AND m.character_id IS incoming.character_id AND m.persona_id IS incoming.persona_id
+      AND m.relationship_id IS incoming.relationship_id AND m.scope=incoming.scope
+      AND m.memory_type=incoming.memory_type AND m.review_status IN ('approved','corrected')
+      AND m.lifecycle_status='active' AND ${CURRENT_MEMORY_SOURCES_SQL}
+      AND lower(trim(m.title))=lower(trim(incoming.title)) AND trim(m.content)<>trim(incoming.content)
+      ORDER BY m.id DESC LIMIT 3`,
+      )
+      .all(memory.id),
     sources: db
       .prepare(
         `SELECT m.id AS messageId, m.conversation_id AS conversationId,
@@ -287,6 +335,26 @@ export function saveMemoryProposals(
         "Le contexte de la conversation a changé.",
       );
     }
+    if (context.incremental) {
+      // Check every analyzed source, including those for an empty result.
+      // Corrections create new IDs and must be analyzed independently.
+      const current = db.prepare(
+        `SELECT content FROM messages m WHERE m.id=? AND m.conversation_id=? AND NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)`,
+      );
+      for (const message of [
+        ...context.messages,
+        ...context.precedingMessages,
+      ]) {
+        if (
+          current.get(message.id, context.conversation.id)?.content !==
+          message.content
+        )
+          throw new MemoryWorkflowError(
+            409,
+            "Les messages ont changé pendant l’analyse. Réessaie.",
+          );
+      }
+    }
     const validated = parseMemoryProposalResult(
       JSON.stringify(proposals),
       new Set(context.messages.map((m) => m.id)),
@@ -298,7 +366,7 @@ export function saveMemoryProposals(
       const sources = sourceIds.map((id) => {
         const row = db
           .prepare(
-            "SELECT content FROM messages WHERE id = ? AND conversation_id = ?",
+            "SELECT content FROM messages m WHERE id = ? AND conversation_id = ? AND NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)",
           )
           .get(id, context.conversation.id);
         if (
@@ -385,11 +453,37 @@ export function saveMemoryProposals(
         ),
       );
     }
+    if (context.incremental) {
+      const mark = db.prepare(
+        "INSERT OR IGNORE INTO memory_analyzed_messages(message_id) VALUES (?)",
+      );
+      for (const message of context.messages) mark.run(message.id);
+    }
     db.exec("COMMIT");
     return { created, existing };
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    db.close();
+  }
+}
+
+export function memoryAnalysisStatus(conversationId: number) {
+  const db = openDatabase();
+  try {
+    requireConversation(db, conversationId);
+    const row = db
+      .prepare(
+        `SELECT count(*) AS total, count(a.message_id) AS analyzed FROM messages m
+      LEFT JOIN memory_analyzed_messages a ON a.message_id=m.id
+      WHERE m.conversation_id=? AND NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)`,
+      )
+      .get(conversationId)!;
+    return {
+      analyzed: Number(row.analyzed),
+      remaining: Number(row.total) - Number(row.analyzed),
+    };
   } finally {
     db.close();
   }
@@ -414,6 +508,18 @@ export function reviewMemory(memoryId: number, body: unknown) {
         "Ce souvenir n'est plus en attente de validation.",
       );
     }
+    if (
+      review.decision !== "reject" &&
+      !db
+        .prepare(
+          `SELECT 1 FROM memory_items m WHERE m.id=? AND ${CURRENT_MEMORY_SOURCES_SQL}`,
+        )
+        .get(memoryId)
+    )
+      throw new MemoryWorkflowError(
+        409,
+        "Une source a été corrigée. Refuse ce souvenir puis relance l’analyse.",
+      );
     const title = review.decision === "correct" ? review.title : memory.title;
     const content =
       review.decision === "correct" ? review.content : memory.content;

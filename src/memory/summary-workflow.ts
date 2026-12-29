@@ -284,6 +284,7 @@ export async function proposeSummary(
   conversationId: number,
   model?: string,
   generate = generateStructuredReply,
+  signal?: AbortSignal,
 ) {
   const { scope, names } = scopeFor(conversationId);
   if (generating.has(conversationId))
@@ -352,7 +353,9 @@ export async function proposeSummary(
         messages: modelMessages(names, base, sources),
         jsonSchema: schema,
         model,
+        signal,
       });
+      signal?.throwIfAborted();
       tracker.done(result.metrics);
       if (!result.done) {
         tracker.finish("incomplete");

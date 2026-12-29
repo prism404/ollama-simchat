@@ -53,6 +53,9 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
     ["Génération du texte", seconds(item.generationMs)],
     ["Chargement du modèle", seconds(item.loadMs)],
     ["Durée totale", seconds(item.wallTimeMs)],
+    ["Préparation du contexte", seconds(item.preparationMs ?? null)],
+    ["Recherche mémoire", seconds(item.retrieval?.totalMs ?? null)],
+    ["Recherche sémantique", seconds(item.retrieval?.semanticMs ?? null)],
     [
       "Vitesse de génération",
       item.tokensPerSecond === null
@@ -78,6 +81,12 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
         ))}
       </div>
       <p className="muted">
+        {item.retrieval && (
+          <>
+            Recherche : {item.retrieval.mode} · {item.retrieval.selected}{" "}
+            souvenir(s) sélectionné(s).{" "}
+          </>
+        )}
         {item.contextBudget && (
           <>
             Budget estimé : {count(item.contextBudget.estimatedPromptTokens)}{" "}

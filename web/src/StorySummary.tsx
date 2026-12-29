@@ -111,7 +111,8 @@ export function StorySummary({
           <h2>Synthèses des échanges</h2>
           <p className="muted">
             L’IA résume les anciens messages par lots. Rien n’entre dans la
-            mémoire sans ta validation.
+            mémoire sans ta validation. Une proposition peut aussi être préparée
+            en arrière-plan lors d’une pause, au plus une fois par semaine.
           </p>
         </div>
         <button

@@ -21,8 +21,13 @@ export function beginGeneration(
   kind: GenerationKind,
   model = getOllamaSettings().model,
   contextBudget?: ContextBudgetStats,
+  preparation?: {
+    startedAt: number;
+    retrieval?: import("./types.ts").RetrievalStats;
+  },
 ) {
-  const start = performance.now();
+  const start = preparation?.startedAt ?? performance.now();
+  const preparationMs = Math.round(performance.now() - start);
   let firstTextMs: number | null = null;
   let finalChunk: Record<string, unknown> = {};
   let finished = false;
@@ -45,6 +50,10 @@ export function beginGeneration(
         finalChunk,
       );
       if (contextBudget) metric.contextBudget = contextBudget;
+      if (preparation) {
+        metric.preparationMs = preparationMs;
+        if (preparation.retrieval) metric.retrieval = preparation.retrieval;
+      }
       const id = recordDiagnostic(metric);
       // Take an optional snapshot after generation, never delay the response for it.
       if (id !== null)

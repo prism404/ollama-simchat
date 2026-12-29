@@ -52,6 +52,8 @@ type Memory = {
   status: string;
   memoryType?: string;
   eligibleForContext?: boolean;
+  staleSources?: boolean;
+  possibleConflicts?: { id: number; title: string; content: string }[];
   importance: number;
   sources: { messageId: number; content: string }[];
   reviews: {
@@ -210,6 +212,22 @@ function MemoryCard({
       </div>
       <h3>{memory.title}</h3>
       <p className="preserve">{memory.content}</p>
+      {memory.staleSources && (
+        <p className="muted">
+          Une source a été corrigée : ce souvenir n’est plus utilisé dans le
+          chat.
+        </p>
+      )}
+      {!!memory.possibleConflicts?.length && (
+        <details>
+          <summary>
+            À vérifier : versions potentiellement contradictoires
+          </summary>
+          {memory.possibleConflicts.map((conflict) => (
+            <blockquote key={conflict.id}>{conflict.content}</blockquote>
+          ))}
+        </details>
+      )}
       {memory.eligibleForContext &&
         (memory.memoryType === "promise" || memory.memoryType === "event") && (
           <button
@@ -265,14 +283,14 @@ function MemoryCard({
       {memory.status === "pending" && !mode && (
         <div className="actions">
           <button
-            disabled={disabled}
+            disabled={disabled || memory.staleSources}
             onClick={() => void onReview(memory.id, { decision: "accept" })}
           >
             Accepter
           </button>
           <button
             className="secondary"
-            disabled={disabled}
+            disabled={disabled || memory.staleSources}
             onClick={() => setMode("correct")}
           >
             Corriger
@@ -458,6 +476,10 @@ function App() {
     });
   }
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [analysis, setAnalysis] = useState<{
+    analyzed: number;
+    remaining: number;
+  } | null>(null);
   const [filter, setFilter] = useState("pending");
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState("");
@@ -618,7 +640,10 @@ function App() {
       api<MessagePage>(`/api/conversations/${selected}/messages`, {
         signal: controller.signal,
       }),
-      api<{ memories: Memory[] }>(`/api/conversations/${selected}/memories`, {
+      api<{
+        memories: Memory[];
+        analysis?: { analyzed: number; remaining: number };
+      }>(`/api/conversations/${selected}/memories`, {
         signal: controller.signal,
       }),
     ])
@@ -628,6 +653,7 @@ function App() {
         setHistoryReady(historyKey);
         setOlderCursor(history.nextBeforeSequence);
         setMemories(stored.memories);
+        setAnalysis(stored.analysis ?? null);
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
@@ -674,11 +700,39 @@ function App() {
     }
   }
   async function refreshMemories() {
-    const data = await api<{ memories: Memory[] }>(
-      `/api/conversations/${selected}/memories`,
-    );
+    const data = await api<{
+      memories: Memory[];
+      analysis?: { analyzed: number; remaining: number };
+    }>(`/api/conversations/${selected}/memories`);
     setMemories(data.memories);
+    setAnalysis(data.analysis ?? null);
   }
+  useEffect(() => {
+    if (selected === null || tab !== "memories" || locked) return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const data = await api<{
+          memories: Memory[];
+          analysis?: { analyzed: number; remaining: number };
+        }>(`/api/conversations/${selected}/memories`, {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setMemories(data.memories);
+          setAnalysis(data.analysis ?? null);
+        }
+      } catch {
+        /* background refresh is best effort */
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [selected, tab, locked]);
   async function send(initiative = false) {
     if (
       locked ||
@@ -879,11 +933,12 @@ function App() {
       const result = await api<{
         createdCount: number;
         duplicateCount: number;
+        analysis?: { analyzed: number; remaining: number };
       }>(`/api/conversations/${selected}/memories/propose`, post({}));
       await refreshMemories();
       setFilter("pending");
       setNotice(
-        `${result.createdCount} proposition(s) créée(s) · ${result.duplicateCount} déjà connue(s).`,
+        `${result.createdCount} proposition(s) créée(s) · ${result.duplicateCount} déjà connue(s).${result.analysis ? " " + result.analysis.remaining + " message(s) restant à analyser." : ""}`,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -1510,11 +1565,23 @@ function App() {
                 Relis ce que le personnage pourrait retenir.
                 <br />
                 Accepte, affine ou laisse de côté.
+                {analysis && (
+                  <>
+                    <br />
+                    {analysis.analyzed} message(s) analysé(s) ·{" "}
+                    {analysis.remaining} restant(s).
+                  </>
+                )}
               </p>
               <button disabled={locked} onClick={() => void propose()}>
                 + Chercher des souvenirs
               </button>
             </div>
+            <p className="muted">
+              L’analyse reprend automatiquement pendant les pauses. Tu peux
+              aussi la lancer par lots, sans réanalyser les messages déjà
+              traités.
+            </p>
             <label className="filter-label">
               Afficher
               <select

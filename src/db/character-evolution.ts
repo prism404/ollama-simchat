@@ -96,6 +96,7 @@ export function getCharacterEvolution(characterId: number, storyId?: number) {
         `SELECT m.id,m.title,m.content,m.scope,m.review_status AS status,m.reviewed_at AS reviewedAt,m.created_at AS createdAt,
       (SELECT COUNT(*) FROM memory_sources source WHERE source.memory_id = m.id) AS sourceCount
       FROM memory_items m WHERE m.review_status IN ('approved','corrected') AND m.lifecycle_status = 'active'
+      AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id WHERE ms.memory_id=m.id)
       AND ((m.scope = 'global_character' AND m.character_id = ?) OR (m.scope = 'story' AND m.story_id = ?)
         OR (m.scope = 'persona' AND m.persona_id = ?) OR (m.scope = 'relationship' AND m.relationship_id = ?))
       AND (m.story_id IS NULL OR m.story_id = ?) AND (m.character_id IS NULL OR m.character_id = ?)

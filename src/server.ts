@@ -64,10 +64,12 @@ import { loadHybridMemories } from "./memory/memory-retrieval.ts";
 import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
 import { visiblePersonaText } from "./chat/message-format.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
+import { analyzeNewMemories, createMaintenance } from "./memory/maintenance.ts";
 import {
   listConversationMemories,
   saveMemoryProposals,
   reviewMemory,
+  memoryAnalysisStatus,
 } from "./memory/memory-repository.ts";
 import {
   MemoryWorkflowError,
@@ -280,11 +282,17 @@ function readJsonBody(request: IncomingMessage): Promise<ChatRequestBody> {
 export function createAppServer(
   extractMemories: typeof proposeMemories = proposeMemories,
   streamMessages: typeof generateMessagesStream = generateMessagesStream,
+  maintenance?: ReturnType<typeof createMaintenance>,
 ) {
   const openingInFlight = new Set<number>();
   const dialogueInFlight = new Set<number>();
   return createServer(
     async (request: IncomingMessage, response: ServerResponse) => {
+      if (maintenance && request.method === "POST") {
+        const end = maintenance.beginRequest();
+        response.once("finish", end);
+        response.once("close", end);
+      }
       if (request.method === "OPTIONS") {
         sendJson(response, 204, {});
         return;
@@ -870,14 +878,28 @@ export function createAppServer(
                   id,
                   parseMemoryStatus(url.searchParams.get("status")),
                 ),
+                analysis: memoryAnalysisStatus(id),
               });
             } else if (memoriesRoute[2] && request.method === "POST") {
               // Establish existence before the potentially slow model request.
               listConversationMemories(id);
               let result: Awaited<ReturnType<typeof proposeMemories>>;
+              let saved: ReturnType<typeof saveMemoryProposals>;
+              let analysis: { analyzed: number; remaining: number } | undefined;
               try {
-                result = await extractMemories(id);
+                if (extractMemories === proposeMemories) {
+                  const batch = await analyzeNewMemories(id);
+                  ({ result, saved } = batch);
+                  analysis = {
+                    analyzed: batch.analyzed,
+                    remaining: batch.remaining,
+                  };
+                } else {
+                  result = await extractMemories(id);
+                  saved = saveMemoryProposals(result.context, result.proposals);
+                }
               } catch (error) {
+                if (error instanceof MemoryWorkflowError) throw error;
                 throw new MemoryWorkflowError(
                   502,
                   error instanceof Error
@@ -885,10 +907,6 @@ export function createAppServer(
                     : "Échec de l'extraction.",
                 );
               }
-              const saved = saveMemoryProposals(
-                result.context,
-                result.proposals,
-              );
               sendJson(response, saved.created.length ? 201 : 200, {
                 memories: saved.created,
                 existing: saved.existing,
@@ -896,6 +914,7 @@ export function createAppServer(
                 duplicateCount: saved.existing.length,
                 model: result.model,
                 totalDurationMs: result.totalDurationMs,
+                analysis,
               });
             } else {
               sendJson(response, 405, { error: "Méthode non autorisée." });
@@ -959,6 +978,7 @@ export function createAppServer(
           assertConversationCanOpen(id);
           openingInFlight.add(id);
           lockedId = id;
+          const startedAt = performance.now();
           let context;
           try {
             context = loadConversationContext(id);
@@ -968,9 +988,14 @@ export function createAppServer(
               "Histoire introuvable ou incomplète.",
             );
           }
+          let retrieval:
+            import("./diagnostics/types.ts").RetrievalStats | undefined;
           const memories = await loadHybridMemories(
             context,
             context.story.opening.scene || context.scene.currentAction,
+            (stats) => {
+              retrieval = stats;
+            },
           );
           const budget = buildBudgetedMessages(
             context,
@@ -982,9 +1007,14 @@ export function createAppServer(
             "opening",
             typeof model === "string" ? model : undefined,
             budget.stats,
+            { startedAt, retrieval },
           );
           const stream = await streamMessages(
             budget.messages,
+            typeof model === "string" ? model : undefined,
+          );
+          maintenance?.rememberModel(
+            id,
             typeof model === "string" ? model : undefined,
           );
           await streamOllamaResponse(
@@ -1070,6 +1100,7 @@ export function createAppServer(
             return;
           }
 
+          const startedAt = performance.now();
           if (requested) getAutonomy(conversationId);
           const context = loadConversationContext(conversationId);
           let nextSequence: number | undefined;
@@ -1094,6 +1125,8 @@ export function createAppServer(
           }
           const direction = chooseInitiative(context.autonomy, requested);
 
+          let retrieval:
+            import("./diagnostics/types.ts").RetrievalStats | undefined;
           const memories = await loadHybridMemories(
             context,
             requested
@@ -1111,6 +1144,9 @@ export function createAppServer(
                   )
                   .join("\n")
               : visiblePersonaText(userMessage, context.character.name),
+            (stats) => {
+              retrieval = stats;
+            },
           );
           const budget = buildBudgetedMessages(
             context,
@@ -1124,9 +1160,14 @@ export function createAppServer(
             requested ? "initiative" : "chat",
             typeof body.model === "string" ? body.model : undefined,
             budget.stats,
+            { startedAt, retrieval },
           );
           const stream = await streamMessages(
             budget.messages,
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          maintenance?.rememberModel(
+            conversationId,
             typeof body.model === "string" ? body.model : undefined,
           );
 
@@ -1272,7 +1313,12 @@ export function createAppServer(
 }
 
 if (import.meta.main) {
-  const server = createAppServer();
+  const maintenance =
+    process.env.SIMCHAT_MEMORY_MAINTENANCE === "0"
+      ? undefined
+      : createMaintenance();
+  const server = createAppServer(undefined, undefined, maintenance);
+  server.once("close", () => maintenance?.stop());
   // The local launcher requests a graceful stop before updating the project.
   // Let any in-flight response finish before releasing the HTTP port.
   if (process.send) {
@@ -1280,6 +1326,7 @@ if (import.meta.main) {
     const stop = () => {
       if (stopping) return;
       stopping = true;
+      maintenance?.stop();
       server.close(() => {
         if (process.connected) process.disconnect?.();
       });

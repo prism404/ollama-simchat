@@ -7,6 +7,33 @@ const request = (model: string) => ({
   body: JSON.stringify({ model }),
 });
 
+test("une recherche expirée dans la file ne bloque pas son appelant et ne dépasse pas le flux actif", async () => {
+  const calls: string[] = [];
+  const fake: typeof fetch = async (input, init) => {
+    if (String(input).endsWith("/api/ps")) return Response.json({ models: [] });
+    const model = JSON.parse(String(init?.body)).model;
+    calls.push(model);
+    if (model === "first")
+      return new Response(new ReadableStream({ start() {} }));
+    return Response.json({ done: true });
+  };
+  const first = await managedChat("first", request("first"), fake);
+  const abort = new AbortController();
+  const expiry = managedChat(
+    "embed",
+    { ...request("embed"), signal: abort.signal },
+    fake,
+    "embed",
+  );
+  const next = managedChat("next", request("next"), fake);
+  abort.abort(new Error("délai"));
+  await assert.rejects(expiry, /délai/);
+  assert.deepEqual(calls, ["first"]);
+  await first.body!.cancel();
+  await (await next).json();
+  assert.deepEqual(calls, ["first", "next"]);
+});
+
 test("embeddings : utilise /api/embed sans décharger le modèle de dialogue", async () => {
   const calls: string[] = [];
   const fake: typeof fetch = async (input) => {

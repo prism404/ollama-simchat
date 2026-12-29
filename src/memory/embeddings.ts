@@ -5,7 +5,12 @@ import type { ConversationContext } from "../db/chat-repository.ts";
 import { MemoryWorkflowError } from "./memory-types.ts";
 
 export const EMBEDDING_MODEL = "bge-m3:latest";
+export const CURRENT_MEMORY_SOURCES_SQL = `NOT EXISTS (
+ SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id
+ WHERE ms.memory_id=m.id
+)`;
 export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND m.lifecycle_status='active'
+ AND ${CURRENT_MEMORY_SOURCES_SQL}
  AND ((m.scope='global_character' AND m.character_id=?) OR (m.scope='story' AND m.story_id=?) OR (m.scope='relationship' AND m.relationship_id=?) OR (m.scope='persona' AND m.persona_id=?))
  AND (m.story_id IS NULL OR m.story_id=?) AND (m.character_id IS NULL OR m.character_id=?) AND (m.persona_id IS NULL OR m.persona_id=?) AND (m.relationship_id IS NULL OR m.relationship_id=?)`;
 export function memoryScopeParams(ctx: ConversationContext) {
@@ -61,13 +66,19 @@ export function embeddingStatus(ctx: ConversationContext) {
     indexed: records.filter(fresh).length,
   };
 }
-export async function embed(texts: string[], timeout = 60000) {
+export async function embed(
+  texts: string[],
+  timeout = 60000,
+  signal?: AbortSignal,
+) {
   const response = await managedChat(
     EMBEDDING_MODEL,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(timeout),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+        : AbortSignal.timeout(timeout),
       body: JSON.stringify({
         model: EMBEDDING_MODEL,
         input: texts,
@@ -107,6 +118,7 @@ const indexing = new Set<number>();
 export async function indexMemories(
   ctx: ConversationContext,
   generate = embed,
+  signal?: AbortSignal,
 ) {
   if (indexing.has(ctx.conversation.id))
     throw new MemoryWorkflowError(409, "Indexation déjà en cours.");
@@ -116,7 +128,8 @@ export async function indexMemories(
       .filter((r) => !fresh(r))
       .slice(0, 24);
     if (!pending.length) return embeddingStatus(ctx);
-    const vectors = await generate(pending.map(input));
+    const vectors = await generate(pending.map(input), 60000, signal);
+    signal?.throwIfAborted();
     const db = openDatabase();
     try {
       db.exec("BEGIN IMMEDIATE");
@@ -161,24 +174,48 @@ export function cosine(vector: number[], blob: Uint8Array) {
   }
   return a && b ? dot / Math.sqrt(a * b) : -1;
 }
+const queryCache = new Map<string, number[]>();
+let retryAfter = 0;
 export async function semanticIds(
   ctx: ConversationContext,
   message: string,
   generate = embed,
+  report?: (
+    status: "disabled" | "unindexed" | "cache" | "semantic" | "fallback",
+  ) => void,
 ) {
-  if (!message.trim() || process.env.SIMCHAT_EMBEDDINGS === "0") return [];
+  if (!message.trim() || process.env.SIMCHAT_EMBEDDINGS === "0") {
+    report?.("disabled");
+    return [];
+  }
   const candidates = rows(ctx).filter(fresh);
-  if (!candidates.length) return [];
+  if (!candidates.length) {
+    report?.("unindexed");
+    return [];
+  }
+  const key = message.trim().slice(0, 4000);
+  const cached = generate === embed ? queryCache.get(key) : undefined;
+  if (!cached && generate === embed && Date.now() < retryAfter) {
+    report?.("fallback");
+    return [];
+  }
   try {
-    const [query] = await generate([message.slice(0, 4000)], 5000);
-    return rows(ctx)
-      .filter(fresh)
+    const [query] = cached ? [cached] : await generate([key], 5000);
+    if (!cached && generate === embed) {
+      if (queryCache.size >= 64)
+        queryCache.delete(queryCache.keys().next().value!);
+      queryCache.set(key, query);
+    }
+    report?.(cached ? "cache" : "semantic");
+    return (cached ? candidates : rows(ctx).filter(fresh))
       .map((r) => ({ id: r.id, score: cosine(query, r.vector!) }))
       .filter((r) => r.score >= 0.48)
       .sort((a, b) => b.score - a.score || a.id - b.id)
       .slice(0, 8)
       .map((r) => r.id);
   } catch {
+    if (generate === embed) retryAfter = Date.now() + 60_000;
+    report?.("fallback");
     return [];
   }
 }
