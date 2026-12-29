@@ -1067,6 +1067,63 @@ details,
 .memory-card {
   padding: clamp(16px, 2.5vw, 24px);
 }
+.story-summary-panel {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.story-summary-header,
+.summary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.story-summary-header h2,
+.story-summary-header p {
+  margin-bottom: 4px;
+}
+.story-summary-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.story-summary-stats > div {
+  display: grid;
+  padding: 10px 12px;
+  background: var(--canvas);
+  border-radius: 9px;
+}
+.story-summary-stats small,
+.summary-source-list small {
+  color: var(--muted);
+}
+.summary-review,
+.summary-history-item {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.summary-review textarea {
+  width: 100%;
+}
+.summary-actions {
+  justify-content: flex-start;
+  margin: 12px 0;
+}
+.story-summary-panel details {
+  margin-top: 10px;
+}
+.summary-source-list {
+  max-height: 340px;
+  overflow: auto;
+  margin: 8px 0;
+}
+.summary-source-list > div {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
 .memory-card p,
 .memory-heading p {
   font-size: 14px;

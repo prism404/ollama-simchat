@@ -16,7 +16,12 @@ const gb = (bytes: number | null) =>
     ? "—"
     : (bytes / 2 ** 30).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) +
       " Gio";
-const kinds = { chat: "Dialogue", opening: "Ouverture", memory: "Souvenirs" };
+const kinds = {
+  chat: "Dialogue",
+  opening: "Ouverture",
+  memory: "Souvenirs",
+  summary: "Synthèse",
+};
 const statuses = {
   completed: "Terminée",
   incomplete: "Incomplète",
@@ -72,6 +77,14 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
         ))}
       </div>
       <p className="muted">
+        {item.contextBudget && (
+          <>
+            Budget estimé : {count(item.contextBudget.estimatedPromptTokens)}{" "}
+            tokens · {item.contextBudget.omittedExamples} exemple(s) et{" "}
+            {item.contextBudget.omittedMemories} souvenir(s) optionnels
+            écartés.{" "}
+          </>
+        )}
         Répartition du modèle après l’opération :{" "}
         {allocation(item.runningModel)}. Un « — » signifie qu’Ollama n’a pas
         fourni la mesure.

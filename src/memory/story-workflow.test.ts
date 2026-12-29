@@ -317,7 +317,7 @@ test("pagination : 501 messages, corrections exclues, ordre stable et archive co
   );
 });
 
-test("migration v5 → v6 : contexte initial récupéré, dernière scène et messages intacts", async () => {
+test("migration v5 → v7 : contexte initial récupéré, dernière scène et messages intacts", async () => {
   const { migrateDatabase } = await import("../db/migrations.ts");
   const legacy = new DatabaseSync(join(directory, "v5.db"));
   try {

@@ -158,6 +158,9 @@ test("diagnostics : mesures Ollama réelles simulées, historique et export sans
   assert.equal(dialogue.promptMs, 102000);
   assert.equal(dialogue.generationMs, 10000);
   assert.equal(dialogue.promptTokens, 7125);
+  assert.ok(
+    dialogue.contextBudget && dialogue.contextBudget.estimatedPromptTokens > 0,
+  );
   assert.equal(dialogue.tokensPerSecond, 7.6);
   assert.equal(dialogue.runningModel?.gpuPercent, 0);
   assert.equal(current.ollama.version, "0.40.26");

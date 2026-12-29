@@ -11,7 +11,8 @@ export function migrateDatabase(db: DatabaseSync) {
     version !== "3" &&
     version !== "4" &&
     version !== "5" &&
-    version !== "6"
+    version !== "6" &&
+    version !== "7"
   ) {
     throw new Error(
       `Version de schéma non prise en charge : ${String(version)}`,
@@ -40,7 +41,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value = '3', updated_at = CURRENT_TIMESTAMP WHERE key = 'schema_version'",
     ).run();
   }
-  if (version !== "4" && version !== "5" && version !== "6") {
+  if (version === "1" || version === "2" || version === "3") {
     db.exec(
       readFileSync(
         new URL("./migrations/004-avatar-crop.sql", import.meta.url),
@@ -51,7 +52,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value = '4', updated_at = CURRENT_TIMESTAMP WHERE key = 'schema_version'",
     ).run();
   }
-  if (version !== "5" && version !== "6") {
+  if (["1", "2", "3", "4"].includes(version)) {
     db.exec(
       readFileSync(
         new URL("./migrations/005-persona-images.sql", import.meta.url),
@@ -62,7 +63,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value='5', updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
-  if (version !== "6") {
+  if (["1", "2", "3", "4", "5"].includes(version)) {
     db.exec(
       readFileSync(
         new URL("./migrations/006-story-setup.sql", import.meta.url),
@@ -71,6 +72,17 @@ export function migrateDatabase(db: DatabaseSync) {
     );
     db.prepare(
       "UPDATE app_meta SET value='6',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
+    ).run();
+  }
+  if (version !== "7") {
+    db.exec(
+      readFileSync(
+        new URL("./migrations/007-summary-sources.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+    db.prepare(
+      "UPDATE app_meta SET value='7',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
 }

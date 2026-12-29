@@ -6,7 +6,12 @@ export type RunningModel = {
   contextLength: number | null;
 };
 
-export type GenerationKind = "chat" | "opening" | "memory";
+export type GenerationKind = "chat" | "opening" | "memory" | "summary";
+export type ContextBudgetStats = {
+  estimatedPromptTokens: number;
+  omittedExamples: number;
+  omittedMemories: number;
+};
 export type GenerationStatus = "completed" | "incomplete" | "failed";
 export type GenerationDiagnostic = {
   at: string;
@@ -24,6 +29,7 @@ export type GenerationDiagnostic = {
   generatedTokens: number | null;
   tokensPerSecond: number | null;
   runningModel: RunningModel | null;
+  contextBudget?: ContextBudgetStats;
 };
 
 export type DiagnosticsReport = {

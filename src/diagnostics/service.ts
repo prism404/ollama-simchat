@@ -14,11 +14,13 @@ import type {
   DiagnosticsReport,
   GenerationKind,
   GenerationStatus,
+  ContextBudgetStats,
 } from "./types.ts";
 
 export function beginGeneration(
   kind: GenerationKind,
   model = getOllamaSettings().model,
+  contextBudget?: ContextBudgetStats,
 ) {
   const start = performance.now();
   let firstTextMs: number | null = null;
@@ -42,6 +44,7 @@ export function beginGeneration(
         firstTextMs,
         finalChunk,
       );
+      if (contextBudget) metric.contextBudget = contextBudget;
       const id = recordDiagnostic(metric);
       // Take an optional snapshot after generation, never delay the response for it.
       if (id !== null)

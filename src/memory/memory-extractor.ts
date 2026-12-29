@@ -343,6 +343,10 @@ ${formatMessages(context)}
       jsonSchema: MEMORY_OUTPUT_SCHEMA,
     });
     tracker.done(result.metrics);
+    if (!result.done) {
+      tracker.finish("incomplete");
+      throw new Error("Extraction interrompue ou tronquée. Réessaie.");
+    }
     const allowedMessageIds = new Set(
       context.messages.map((message) => message.id),
     );

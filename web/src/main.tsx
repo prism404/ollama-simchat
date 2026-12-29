@@ -1086,6 +1086,7 @@ function App() {
           <StoryEditor
             key={selected}
             conversationId={selected}
+            model={model}
             onBack={() => setTab("chat")}
             onChanged={async () => {
               const data = await api<{ conversations: Conversation[] }>(

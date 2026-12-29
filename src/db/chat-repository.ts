@@ -3,6 +3,11 @@ import {
   personaProfileText,
 } from "../persona/persona-profile.ts";
 import { openDatabase } from "./connection.ts";
+import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
+import {
+  latestApprovedSummary,
+  summaryMetadata,
+} from "../memory/summary-state.ts";
 
 type ConversationRow = {
   conversation_id: number;
@@ -74,7 +79,7 @@ function parseJson(value: string): unknown {
 
 export function loadConversationContext(
   conversationId: number,
-  messageLimit = 12,
+  messageLimit = RECENT_MESSAGE_LIMIT,
 ) {
   const db = openDatabase();
 
@@ -224,6 +229,7 @@ export function loadConversationContext(
         FROM messages
 
         WHERE conversation_id = ?
+          AND NOT EXISTS (SELECT 1 FROM messages correction WHERE correction.supersedes_message_id = messages.id)
 
         ORDER BY sequence_number DESC
 
@@ -263,7 +269,20 @@ export function loadConversationContext(
         ? (personaPreferences as Record<string, unknown>)
         : {};
     const { profile: personaProfile, ...otherPreferences } = preferenceRecord;
+    const rolling = latestApprovedSummary(db, {
+      conversationId,
+      storyId: conversation.story_id,
+      characterId: conversation.character_id,
+      relationshipId: conversation.relationship_id,
+    });
     return {
+      rollingSummary: rolling
+        ? {
+            content: rolling.content,
+            throughSequence: summaryMetadata(rolling).throughSequence,
+            version: rolling.version,
+          }
+        : null,
       evolution: evolution
         ? {
             version: Number(evolution.version_number),

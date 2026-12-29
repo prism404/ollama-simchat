@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Avatar, type AvatarCrop } from "./Avatar";
+import { StorySummary } from "./StorySummary";
 type Setup = {
   title: string;
   relationship: string;
@@ -62,10 +63,12 @@ export function StoryEditor({
   conversationId,
   onBack,
   onChanged,
+  model = "",
 }: {
   conversationId: number;
   onBack: () => void;
   onChanged: () => Promise<void>;
+  model?: string;
 }) {
   const [data, setData] = useState<Data | null>(null),
     [setup, setSetup] = useState<Setup>(emptySetup),
@@ -73,6 +76,7 @@ export function StoryEditor({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [summaryBusy, setSummaryBusy] = useState(false);
   const path = `/api/conversations/${conversationId}/story`;
   useEffect(() => {
     let active = true;
@@ -112,7 +116,7 @@ export function StoryEditor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   async function save(section: "setup" | "current") {
-    if (busy || !data) return;
+    if (busy || summaryBusy || !data) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -150,7 +154,11 @@ export function StoryEditor({
   }
   return (
     <section>
-      <button className="text-button" disabled={busy} onClick={leave}>
+      <button
+        className="text-button"
+        disabled={busy || summaryBusy}
+        onClick={leave}
+      >
         ← Revenir à la conversation
       </button>
       <h2>Histoire et continuité</h2>
@@ -171,7 +179,7 @@ export function StoryEditor({
       )}
       <button
         className="secondary"
-        disabled={busy}
+        disabled={busy || summaryBusy}
         onClick={async () => {
           if (
             dirty &&
@@ -209,6 +217,12 @@ export function StoryEditor({
               {data.characterName} · {data.personaName}
             </span>
           </div>
+          <StorySummary
+            conversationId={conversationId}
+            model={model}
+            disabled={busy}
+            onBusy={setSummaryBusy}
+          />
           <form
             className="character-form"
             onSubmit={(e) => {
@@ -216,7 +230,7 @@ export function StoryEditor({
               void save("setup");
             }}
           >
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy || summaryBusy}>
               <legend>Point de départ</legend>
               <p className="muted">
                 Corrige le contexte initial sans recommencer la conversation. Le
@@ -257,7 +271,7 @@ export function StoryEditor({
                   )}
                 </label>
               ))}
-              <button disabled={busy || !setup.title.trim()}>
+              <button disabled={busy || summaryBusy || !setup.title.trim()}>
                 Enregistrer le point de départ
               </button>
             </fieldset>
@@ -292,7 +306,7 @@ export function StoryEditor({
                 ))}
                 <button
                   className="secondary"
-                  disabled={busy}
+                  disabled={busy || summaryBusy}
                   onClick={() => {
                     setSetup(item.form);
                     setNotice(
@@ -312,7 +326,7 @@ export function StoryEditor({
               void save("current");
             }}
           >
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy || summaryBusy}>
               <legend>Où en est l’histoire maintenant ?</legend>
               <p className="muted">
                 À mettre à jour aux moments importants, pas après chaque
@@ -349,10 +363,12 @@ export function StoryEditor({
                 Le modèle reçoit les 12 derniers messages, une sélection de
                 souvenirs validés et ce récapitulatif enregistré. L’archive
                 complète reste consultable, mais n’est pas envoyée à chaque
-                réponse. Le récapitulatif est rédigé et validé par toi ; aucune
-                synthèse automatique n’est lancée ici.
+                réponse. Le récapitulatif manuel reste distinct des synthèses
+                générées et validées ci-dessus.
               </p>
-              <button disabled={busy}>Enregistrer le suivi actuel</button>
+              <button disabled={busy || summaryBusy}>
+                Enregistrer le suivi actuel
+              </button>
             </fieldset>
           </form>
           <details>
@@ -384,7 +400,7 @@ export function StoryEditor({
                 ))}
                 <button
                   className="secondary"
-                  disabled={busy}
+                  disabled={busy || summaryBusy}
                   onClick={() => {
                     setCurrent(item.form);
                     setNotice(

@@ -7,6 +7,9 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- F45 : budget de contexte estimé pour les dialogues, compaction JSON, réduction optionnelle des exemples/souvenirs et diagnostic des omissions.
+- F46 : synthèses cumulatives à la demande dans Histoire, sources, validation/correction/refus, versions conservées et invalidation après correction d’un message ; migration v7 et sauvegarde SQLite préalable. L'exécution hebdomadaire et la consolidation transversale restent à développer.
+
 - F44 : politique locale de modèle unique pour dialogue, extraction et vision, libération des autres modèles avant génération, conservation du cache du modèle actif et sérialisation des flux ; désactivable par `SIMCHAT_SINGLE_MODEL=0`.
 
 - F43 : harmonisation visuelle (contraste, typographie et navigation), recherche locale des personnages, chat à défilement indépendant avec saisie visible et actions narratives en italique ; aucune modification des messages stockés ni du backend.
@@ -83,15 +86,15 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 | ID | Priorité proposée | Tâche | Critère à préciser avant développement |
 | --- | --- | --- | --- |
 | P03 | Moyenne | Déduplication des reformulations | Détecter les propositions équivalentes sans fusionner des faits distincts |
-| P04 | Moyenne | Sauvegarde et restauration de la base | Procédure documentée et restauration testée sur une copie |
+| P04 | Moyenne | Sauvegarde et restauration de la base | Sauvegarde automatique avant migration et copie lisible testées ; interface de sauvegarde/restauration à définir |
 | P05 | À définir | Statistiques de rappel | Définir quand comptabiliser une utilisation avant d'écrire `recall_count`/`last_recalled_at` |
 | P10 | À définir | Génération d’images fidèle au personnage | Choisir le moteur, ses références d’identité et le passage conversation → scène visuelle ; aucune intégration IA image actuellement |
 | P06 | À définir | Embeddings et recherche hybride | Comparer la qualité à FTS + fallback sur des scénarios reproductibles |
-| P07 | À définir | Synthèses automatiques et contradictions | Récapitulatif manuel versionné livré ; propositions IA à définir avec preuves et validation |
+| P07 | À définir | Synthèses automatiques et contradictions | Synthèses cumulatives à la demande livrées ; planification et rapports structurés de contradictions à définir |
 | P08 | À définir | Propositions automatiques d’évolution | V1 manuelle livrée ; définir les preuves, contradictions et validation avant toute synthèse IA |
 | P09 | À définir | Souvenirs persona transversaux | Réévaluer explicitement les règles d'isolation avant tout assouplissement |
 
 ## Prochaine étape suggérée
 
-V01 et V02 permettent de consolider le socle avant d'élargir les fonctionnalités.
+Tester le budget réel sur Windows et valider un cumul de synthèses avec Ollama. V01 et V02 restent utiles avant d'ajouter la recherche hybride P06 et les bilans planifiés.
 Ce sont des propositions de travail, pas des changements autorisés par ce document.

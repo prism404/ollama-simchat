@@ -4,6 +4,10 @@ import {
 } from "../diagnostics/metrics.ts";
 import type { RunningModel } from "../diagnostics/types.ts";
 import { managedChat, singleModelEnabled } from "./model-manager.ts";
+import {
+  CHAT_CONTEXT_LENGTH,
+  CHAT_RESPONSE_TOKENS,
+} from "../chat/context-budget.ts";
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 
@@ -17,8 +21,8 @@ const GENERATION_OPTIONS = {
   top_k: 20,
   min_p: 0.05,
   repeat_penalty: 1.05,
-  num_predict: 140,
-  num_ctx: 8192,
+  num_predict: CHAT_RESPONSE_TOKENS,
+  num_ctx: CHAT_CONTEXT_LENGTH,
 };
 
 export function getOllamaSettings() {
@@ -70,6 +74,7 @@ type OllamaChatResponse = {
     content?: string;
   };
   done?: boolean;
+  done_reason?: string;
   total_duration?: number;
   load_duration?: number;
   prompt_eval_count?: number;
@@ -258,11 +263,13 @@ export async function generateMessagesStream(
 export async function generateStructuredReply({
   messages,
   jsonSchema,
+  model = OLLAMA_MODEL,
 }: {
   messages: OllamaMessage[];
   jsonSchema: Record<string, unknown>;
+  model?: string;
 }) {
-  const response = await managedChat(OLLAMA_MODEL, {
+  const response = await managedChat(model, {
     method: "POST",
 
     headers: {
@@ -272,7 +279,7 @@ export async function generateStructuredReply({
     signal: AbortSignal.timeout(300_000),
 
     body: JSON.stringify({
-      model: OLLAMA_MODEL,
+      model,
       think: false,
       stream: false,
       keep_alive: KEEP_ALIVE,
@@ -302,9 +309,9 @@ export async function generateStructuredReply({
   }
 
   return {
-    model: data.model ?? OLLAMA_MODEL,
+    model: data.model ?? model,
     content,
-    done: data.done ?? false,
+    done: data.done === true && data.done_reason !== "length",
     metrics: {
       model: data.model,
       total_duration: data.total_duration,

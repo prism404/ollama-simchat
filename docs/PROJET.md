@@ -108,7 +108,7 @@ Une histoire peut porter un long échange sans être remplacée par de nouvelles
 
 L’accès Histoire est disponible depuis la fiche du personnage et depuis la conversation. Il sépare le point de départ (titre, relation initiale, passé commun, lieu et scène d’ouverture) du suivi actuel (lieu, situation, atmosphère, récapitulatif manuel). Chaque section conserve ses versions ; une restauration passe par un brouillon et un nouvel enregistrement. Une version concurrente produit une erreur explicite plutôt qu’une réécriture silencieuse.
 
-Le modèle reçoit les 12 messages récents, les souvenirs validés sélectionnés, le contexte et le récapitulatif enregistré de cette histoire. La scène initiale ne doit pas être rejouée quand le dialogue a progressé. Le récapitulatif doit être maintenu par l’utilisatrice aux moments importants ; aucune synthèse automatique n’est ajoutée. Le récit ne garantit pas un rappel parfait de tous les anciens détails.
+Le modèle reçoit les 12 messages effectifs récents, les souvenirs validés sélectionnés, le contexte et le récapitulatif manuel enregistré de cette histoire. La scène initiale ne doit pas être rejouée quand le dialogue a progressé. Une synthèse cumulative distincte peut être proposée à la demande, par lots d'anciens échanges, puis acceptée, corrigée ou refusée. Seule la dernière synthèse validée et non obsolète de cette conversation est injectée. Aucune synthèse automatique par message ni planification hebdomadaire n'est ajoutée à ce stade. Le récit ne garantit pas un rappel parfait de tous les anciens détails.
 
 La migration v6 conserve le contexte préexistant dans story_setup_versions. Le suivi réutilise scene_state_versions ; aucun message, souvenir ou document de personnage n’est supprimé.
 

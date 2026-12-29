@@ -4,6 +4,11 @@ import {
   saveOpeningMessage,
 } from "./chat/opening.ts";
 import { getStory, saveStory } from "./db/story-repository.ts";
+import {
+  getSummaryState,
+  proposeSummary,
+  reviewSummary,
+} from "./memory/summary-workflow.ts";
 import { archiveCharacter, savePersona } from "./db/profile-management.ts";
 import {
   getCharacterEvolution,
@@ -46,7 +51,10 @@ import {
   savePersonaMessage,
 } from "./db/chat-repository.ts";
 
-import { buildModelMessages, MATURE_DIALOGUE } from "./chat/prompt-builder.ts";
+import {
+  buildBudgetedMessages,
+  MATURE_DIALOGUE,
+} from "./chat/prompt-builder.ts";
 
 import { loadRelevantMemories } from "./memory/memory-retrieval.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
@@ -315,6 +323,63 @@ export function createAppServer(
       const storyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
+      const summaryRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/summaries(?:\/(propose|([^/]+)\/review))?$/,
+      );
+      if (summaryRoute) {
+        try {
+          const id = parsePositiveId(summaryRoute[1]);
+          if (!summaryRoute[2] && request.method === "GET") {
+            sendJson(response, 200, getSummaryState(id));
+          } else if (summaryRoute[2] && request.method === "POST") {
+            let body: Record<string, unknown>;
+            try {
+              body = await readJsonBody(request);
+            } catch {
+              throw new MemoryWorkflowError(400, "Objet JSON invalide.");
+            }
+            if (summaryRoute[2] === "propose") {
+              const model = body.model;
+              if (
+                Object.keys(body).some((k) => k !== "model") ||
+                (model !== undefined &&
+                  (typeof model !== "string" ||
+                    !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(model)))
+              )
+                throw new MemoryWorkflowError(
+                  400,
+                  "Demande de synthèse invalide.",
+                );
+              sendJson(
+                response,
+                200,
+                await proposeSummary(
+                  id,
+                  typeof model === "string" ? model : undefined,
+                ),
+              );
+            } else {
+              sendJson(
+                response,
+                200,
+                reviewSummary(id, parsePositiveId(summaryRoute[3]), body),
+              );
+            }
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (error) {
+          sendJson(
+            response,
+            error instanceof MemoryWorkflowError ? error.status : 502,
+            {
+              error:
+                error instanceof MemoryWorkflowError
+                  ? error.message
+                  : "Impossible de générer ou consulter la synthèse. Vérifie Ollama puis réessaie.",
+            },
+          );
+        }
+        return;
+      }
       if (storyRoute) {
         try {
           const id = parsePositiveId(storyRoute[1]);
@@ -822,12 +887,19 @@ export function createAppServer(
             context,
             context.story.opening.scene || context.scene.currentAction,
           );
+          const budget = buildBudgetedMessages(
+            context,
+            "",
+            memories,
+            (ctx, _message, selected) => buildOpeningMessages(ctx, selected),
+          );
           tracker = beginGeneration(
             "opening",
             typeof model === "string" ? model : undefined,
+            budget.stats,
           );
           const stream = await streamMessages(
-            buildOpeningMessages(context, memories),
+            budget.messages,
             typeof model === "string" ? model : undefined,
           );
           await streamOllamaResponse(
@@ -904,18 +976,15 @@ export function createAppServer(
           const context = loadConversationContext(conversationId);
 
           const memories = loadRelevantMemories(context, userMessage);
-          const modelMessages = buildModelMessages(
-            context,
-            userMessage,
-            memories,
-          );
+          const budget = buildBudgetedMessages(context, userMessage, memories);
 
           tracker = beginGeneration(
             "chat",
             typeof body.model === "string" ? body.model : undefined,
+            budget.stats,
           );
           const stream = await streamMessages(
-            modelMessages,
+            budget.messages,
             typeof body.model === "string" ? body.model : undefined,
           );
 
@@ -945,10 +1014,14 @@ export function createAppServer(
           console.error(error);
 
           if (!response.headersSent) {
-            sendJson(response, 502, {
-              error:
-                error instanceof Error ? error.message : "Erreur inconnue.",
-            });
+            sendJson(
+              response,
+              error instanceof MemoryWorkflowError ? error.status : 502,
+              {
+                error:
+                  error instanceof Error ? error.message : "Erreur inconnue.",
+              },
+            );
           } else if (!response.writableEnded) {
             response.end("\n[La génération a été interrompue.]");
           }
