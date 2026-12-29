@@ -225,6 +225,57 @@ export function Characters({
       + Créer un personnage
     </button>
   );
+  const archiveLabel =
+    archives !== null ? "Masquer les archives" : "Personnages archivés";
+  const directoryActions = (
+    <div className="directory-actions">
+      <button
+        className="archive-icon"
+        title={archiveLabel}
+        aria-label={archiveLabel}
+        aria-expanded={archives !== null}
+        aria-controls="archived-characters"
+        disabled={busy}
+        onClick={async () => {
+          if (archives !== null) {
+            setArchives(null);
+            return;
+          }
+          setBusy(true);
+          setError("");
+          try {
+            setArchives(
+              (
+                await request<{ characters: Character[] }>(
+                  "/api/archived-characters",
+                )
+              ).characters,
+            );
+          } catch (e) {
+            setError((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="18" height="5" rx="1" />
+          <path d="M5 8v12h14V8m-9 4h4" />
+        </svg>
+      </button>
+      {createButton}
+    </div>
+  );
   const field = (
     key: Exclude<keyof Form, "examples">,
     label: string,
@@ -258,16 +309,17 @@ export function Characters({
       {mode === "list" ? (
         <>
           {headerActions
-            ? createPortal(createButton, headerActions)
-            : createButton}
+            ? createPortal(directoryActions, headerActions)
+            : directoryActions}
           <div className="memory-heading">
             <p>Une personnalité, une voix, une histoire à inventer.</p>
           </div>
-          <div className="character-chat-list">
+          <div className="character-card-grid">
             {characters.map((character) => (
-              <article key={character.id} className="character-chat-row">
+              <article key={character.id} className="character-card">
                 <button
-                  className="character-chat-open"
+                  className="character-card-open"
+                  aria-label={`${character.lastConversationId ? "Reprendre la conversation avec" : "Ouvrir la fiche de"} ${character.name}`}
                   disabled={busy}
                   onClick={() =>
                     character.lastConversationId
@@ -281,20 +333,45 @@ export function Characters({
                     src={character.avatarUrl}
                     name={character.name}
                     crop={character.avatarCrop}
-                    className="chat-list-avatar"
+                    className="character-card-portrait"
                   />
-                  <span className="chat-list-text">
-                    <span className="chat-list-name">{character.name}</span>
-                    <span className="chat-list-preview">
+                  <span className="character-card-body">
+                    <span className="character-card-name">
+                      {character.name}
+                    </span>
+                    <span className="character-card-caption">
+                      {character.lastMessage
+                        ? "Dernier échange"
+                        : "Ton histoire"}
+                    </span>
+                    <span className="character-card-preview">
                       {character.lastMessage
                         ? `${character.lastSenderType === "persona" ? "Toi : " : ""}${character.lastMessage}`
                         : character.lastConversationId
                           ? "Aucun message · Commencer à discuter"
                           : "Commencer sa première histoire"}
                     </span>
+                    <span className="character-card-cta">
+                      {character.lastConversationId
+                        ? "Reprendre le chat"
+                        : "Commencer une histoire"}
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 12h14m-6-6 6 6-6 6" />
+                      </svg>
+                    </span>
                   </span>
                 </button>
-                <div className="chat-list-actions">
+                <div className="character-card-actions">
                   <button
                     className="secondary"
                     disabled={busy}
@@ -322,7 +399,7 @@ export function Characters({
                       strokeLinejoin="round"
                       aria-hidden="true"
                     >
-                      <path d="m16 3 5 5M3 21l5-1 13-13a2 2 0 0 0-5-5L3 15z" />
+                      <path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z" />
                     </svg>
                   </button>
                   <button
@@ -410,71 +487,46 @@ export function Characters({
               </div>
             </section>
           )}
-          <button
-            className="secondary archives-toggle"
-            aria-expanded={archives !== null}
-            aria-controls="archived-characters"
-            disabled={busy}
-            onClick={async () => {
-              if (archives !== null) {
-                setArchives(null);
-                return;
-              }
-              setBusy(true);
-              setError("");
-              try {
-                setArchives(
-                  (
-                    await request<{ characters: Character[] }>(
-                      "/api/archived-characters",
-                    )
-                  ).characters,
-                );
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+          <section
+            id="archived-characters"
+            className="memory-card"
+            hidden={archives === null}
           >
-            {archives !== null
-              ? "Masquer les archives"
-              : "Personnages archivés"}
-          </button>
-          {archives && (
-            <section id="archived-characters" className="memory-card">
-              <h3>Personnages archivés</h3>
-              {!archives.length && <p>Aucun personnage archivé.</p>}
-              {archives.map((item) => (
-                <p key={item.id}>
-                  {item.name}{" "}
-                  <button
-                    disabled={busy}
-                    className="secondary"
-                    onClick={async () => {
-                      setBusy(true);
-                      setError("");
-                      try {
-                        await request(`/api/characters/${item.id}/restore`, {
-                          confirmation: item.name,
-                        });
-                        setArchives(archives.filter((a) => a.id !== item.id));
-                        await load();
-                        await onChanged?.();
-                        setNotice("Personnage restauré.");
-                      } catch (e) {
-                        setError((e as Error).message);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    Restaurer {item.name}
-                  </button>
-                </p>
-              ))}
-            </section>
-          )}
+            {archives && (
+              <>
+                <h3>Personnages archivés</h3>
+                {!archives.length && <p>Aucun personnage archivé.</p>}
+                {archives.map((item) => (
+                  <p key={item.id}>
+                    {item.name}{" "}
+                    <button
+                      disabled={busy}
+                      className="secondary"
+                      onClick={async () => {
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await request(`/api/characters/${item.id}/restore`, {
+                            confirmation: item.name,
+                          });
+                          setArchives(archives.filter((a) => a.id !== item.id));
+                          await load();
+                          await onChanged?.();
+                          setNotice("Personnage restauré.");
+                        } catch (e) {
+                          setError((e as Error).message);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      Restaurer {item.name}
+                    </button>
+                  </p>
+                ))}
+              </>
+            )}
+          </section>
           {!characters.length && (
             <div className="empty">
               <span className="empty-symbol">◇</span>
