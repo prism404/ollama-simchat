@@ -530,6 +530,21 @@ details,
   flex-wrap: wrap;
   gap: 9px;
 }
+.character-icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: 0 0 40px;
+}
+.character-icon-action.danger-text {
+  color: #9c3434;
+  border-color: #e6d5d3;
+}
+.character-icon-action.danger-text:hover:not(:disabled) {
+  background: #faeae7;
+}
 .memory-card {
   padding: clamp(16px, 2.5vw, 24px);
 }
