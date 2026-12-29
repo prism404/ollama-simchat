@@ -19,6 +19,7 @@ const gb = (bytes: number | null) =>
 const kinds = {
   chat: "Dialogue",
   opening: "Ouverture",
+  initiative: "Initiative",
   memory: "Souvenirs",
   summary: "Synthèse",
 };

@@ -3,6 +3,7 @@ import {
   personaProfileText,
 } from "../persona/persona-profile.ts";
 import { openDatabase } from "./connection.ts";
+import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
 import {
   latestApprovedSummary,
@@ -276,6 +277,13 @@ export function loadConversationContext(
       relationshipId: conversation.relationship_id,
     });
     return {
+      autonomy: readAutonomy(
+        db,
+        conversationId,
+        conversation.story_id,
+        conversation.character_id,
+        toneObject(conversation.tone_json),
+      ),
       rollingSummary: rolling
         ? {
             content: rolling.content,
@@ -303,7 +311,11 @@ export function loadConversationContext(
         title: conversation.story_title,
         description: conversation.story_description,
         worldRules: parseJson(conversation.world_rules_json),
-        tone: parseJson(conversation.tone_json),
+        tone: Object.fromEntries(
+          Object.entries(toneObject(conversation.tone_json)).filter(
+            ([key]) => key !== "simchatAutonomy",
+          ),
+        ),
         opening: {
           location: String(openingData.location ?? ""),
           scene: String(openingData.scene ?? ""),
@@ -386,17 +398,31 @@ function saveMessage({
   personaId,
   characterId,
   content,
+  metadata = {},
+  expectedSequence,
 }: {
   conversationId: number;
   senderType: MessageSenderType;
   personaId: number | null;
   characterId: number | null;
   content: string;
+  metadata?: Record<string, unknown>;
+  expectedSequence?: number;
 }) {
   const db = openDatabase();
 
   try {
     db.exec("BEGIN IMMEDIATE");
+
+    if (
+      expectedSequence !== undefined &&
+      !db
+        .prepare(
+          "SELECT 1 FROM conversations c JOIN stories s ON s.id=c.story_id JOIN story_cast sc ON sc.story_id=s.id JOIN characters ch ON ch.id=sc.character_id WHERE c.id=? AND c.status='active' AND s.status='active' AND ch.id=? AND ch.status!='archived'",
+        )
+        .get(conversationId, characterId)
+    )
+      throw new Error("Cette histoire ne peut plus recevoir de message.");
 
     const sequence = db
       .prepare(
@@ -413,6 +439,13 @@ function saveMessage({
       .get(conversationId) as {
       next_sequence: number;
     };
+    if (
+      expectedSequence !== undefined &&
+      sequence.next_sequence !== expectedSequence
+    )
+      throw new Error(
+        "La conversation a changé pendant la génération. Réessaie.",
+      );
 
     const result = db
       .prepare(
@@ -427,7 +460,7 @@ function saveMessage({
         language,
         metadata_json
       )
-      VALUES (?, ?, ?, ?, ?, ?, 'fr', '{}')
+      VALUES (?, ?, ?, ?, ?, ?, 'fr', ?)
     `,
       )
       .run(
@@ -437,6 +470,7 @@ function saveMessage({
         personaId,
         characterId,
         content,
+        JSON.stringify(metadata),
       );
 
     db.exec("COMMIT");
@@ -471,6 +505,8 @@ export function saveCharacterMessage(
   conversationId: number,
   characterId: number,
   content: string,
+  metadata?: Record<string, unknown>,
+  expectedSequence?: number,
 ) {
   return saveMessage({
     conversationId,
@@ -478,5 +514,7 @@ export function saveCharacterMessage(
     personaId: null,
     characterId,
     content,
+    metadata,
+    expectedSequence,
   });
 }

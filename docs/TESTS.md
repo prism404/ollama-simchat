@@ -350,3 +350,8 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 ## Vue conversation compacte
 
 - TypeScript, compilation web et parcours DOM simulé réussis : en-tête compact conservant nom, histoire et persona, quatre icônes sous la saisie, infobulles et insertion de pensée sans envoi ; raccourcis clavier préservés. Aucun changement de données ou de génération.
+
+## Autonomie V1
+
+- 92 tests réussis : rythme et échéances fictives, isolation des histoires, conservation des projets anciens, import d'une promesse validée et déduplication, une seule génération par réponse, continuation sans message persona, refus des écritures simultanées, flux incomplet ou tronqué sans message d'initiative enregistré et nouvelle tentative possible.
+- TypeScript, compilation web et parcours DOM simulé réussis : changement de rythme, persistance, bouton de continuation et affichage d'un seul nouveau message personnage. Les essais qualitatifs avec Ollama réel restent nécessaires ; les choix d'orientation n'imposent pas de résultat à la génération. Pas de migration : tables et métadonnées existantes.

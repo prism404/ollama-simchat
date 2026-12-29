@@ -545,6 +545,81 @@ main {
   min-height: 36px;
   font-size: 13px;
 }
+.composer .initiative-button {
+  margin-left: auto;
+  padding: 6px;
+  width: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.composer .initiative-button + .composer-send {
+  margin-left: 0;
+}
+.autonomy-panel {
+  margin: 16px 0;
+}
+.autonomy-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+}
+.autonomy-panel legend {
+  font-weight: 600;
+}
+.autonomy-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+.autonomy-level {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.autonomy-level.selected {
+  background: var(--soft);
+  border-color: var(--brand);
+}
+.autonomy-level input {
+  width: auto;
+  accent-color: var(--brand);
+  margin-top: 5px;
+}
+.autonomy-level small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.autonomy-threads {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.autonomy-thread {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.autonomy-thread p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.autonomy-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
 .composer small {
   font-size: 12px;
   color: var(--muted);

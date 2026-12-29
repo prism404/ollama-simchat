@@ -80,6 +80,10 @@ avec son contexte d'exécution. Les dates exactes inconnues ne doivent pas être
 
 ## Suivi du personnage
 
+### Autonomie V1
+
+Une histoire possède un rythme (discret, naturel, entreprenant) et une horloge fictive facultative, indépendants du temps réel. À chaque génération normale, un choix d'orientation local peut encourager une initiative personnelle, relationnelle, une occasion nouvelle ou un engagement. Le délai entre orientations est conservé dans les métadonnées des messages ; une orientation ne garantit pas que le modèle l'ait suivie. Un bouton de continuation permet une seule génération supplémentaire sur demande, sans créer de parole persona. Les projets et engagements actifs sont conservés dans `story_threads`, clos manuellement et sélectionnés dans le contexte même après sortie de leurs sources de l'historique récent. Un souvenir validé de type promesse/événement, issu du personnage, peut être suivi explicitement comme projet. Aucun appel de génération supplémentaire par réponse, ni tâche en arrière-plan. Les connaissances privées, l'évolution automatique des projets et les messages spontanés hors échange sont des étapes ultérieures.
+
 La liste des personnages affiche leur avatar et leur dernier message, avec accès direct à cet échange. Le suivi Évolution est séparé par histoire : activité, souvenirs validés compatibles et historique des bilans. Les bilans de l’état présent (humeur, objectifs, relation, leçons) sont rédigés et validés manuellement ; le dernier est utilisé dans le contexte de cette histoire. La fiche permanente et les anciennes versions sont conservées. Le temps réel ne provoque ni vieillissement automatique ni transformation inventée. Aucun appel IA supplémentaire par message.
 
 ## Avatars et persona incarné

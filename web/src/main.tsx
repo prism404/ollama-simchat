@@ -50,6 +50,8 @@ type Memory = {
   title: string;
   content: string;
   status: string;
+  memoryType?: string;
+  eligibleForContext?: boolean;
   importance: number;
   sources: { messageId: number; content: string }[];
   reviews: {
@@ -187,10 +189,12 @@ function MemoryCard({
   memory,
   disabled,
   onReview,
+  onTrack,
 }: {
   memory: Memory;
   disabled: boolean;
   onReview: (id: number, body: unknown) => Promise<void>;
+  onTrack: (id: number) => Promise<void>;
 }) {
   const [mode, setMode] = useState<"correct" | "reject" | null>(null);
   const [title, setTitle] = useState(memory.title);
@@ -206,6 +210,24 @@ function MemoryCard({
       </div>
       <h3>{memory.title}</h3>
       <p className="preserve">{memory.content}</p>
+      {memory.eligibleForContext &&
+        (memory.memoryType === "promise" || memory.memoryType === "event") && (
+          <button
+            className="secondary"
+            disabled={disabled}
+            title="Suivre un engagement ou événement qui reste à venir"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Cet engagement ou événement est-il toujours à venir pour le personnage ?",
+                )
+              )
+                void onTrack(memory.id);
+            }}
+          >
+            Suivre comme projet
+          </button>
+        )}
       <details>
         <summary>{memory.sources.length} message(s) source(s)</summary>
         {memory.sources.map((source) => (
@@ -657,31 +679,49 @@ function App() {
     );
     setMemories(data.memories);
   }
-  async function send() {
-    if (locked || !draft.trim() || selected === null) return;
-    const text = draft.trim();
+  async function send(initiative = false) {
+    if (
+      locked ||
+      selected === null ||
+      (!initiative && !draft.trim()) ||
+      (initiative && (!messages.length || draft.trim())) ||
+      current?.status !== "active"
+    )
+      return;
+    const text = initiative ? "" : draft.trim();
     followLatestMessage.current = true;
     setDraft("");
     setError("");
     setNotice("");
-    setBusy("Le personnage réfléchit…");
+    setBusy(
+      initiative
+        ? "Le personnage prend l’initiative…"
+        : "Le personnage réfléchit…",
+    );
     const replyId = -Date.now();
     setMessages((previous) => [
       ...previous,
-      {
-        id: replyId - 1,
-        senderType: "persona",
-        content: text,
-        authorName: current?.personaName,
-        avatarUrl: current?.personaAvatarUrl,
-        avatarCrop: current?.personaAvatarCrop,
-      },
+      ...(!initiative
+        ? [
+            {
+              id: replyId - 1,
+              senderType: "persona",
+              content: text,
+              authorName: current?.personaName,
+              avatarUrl: current?.personaAvatarUrl,
+              avatarCrop: current?.personaAvatarCrop,
+            },
+          ]
+        : []),
       { id: replyId, senderType: "character", content: "" },
     ]);
     try {
       const response = await fetch(
-        `/api/conversations/${selected}/messages`,
-        post({ message: text, ...(model ? { model } : {}) }),
+        `/api/conversations/${selected}/${initiative ? "initiative" : "messages"}`,
+        post({
+          ...(!initiative ? { message: text } : {}),
+          ...(model ? { model } : {}),
+        }),
       );
       if (!response.ok) {
         const data = await response.json();
@@ -690,11 +730,13 @@ function App() {
       if (!response.body) throw new Error("Réponse vide du serveur.");
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      let receivedText = "";
       try {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           const chunk = decoder.decode(value, { stream: true });
+          receivedText += chunk;
           setBusy("Réponse en cours…");
           setMessages((previous) =>
             previous.map((m) =>
@@ -703,6 +745,7 @@ function App() {
           );
         }
         const tail = decoder.decode();
+        receivedText += tail;
         if (tail)
           setMessages((previous) =>
             previous.map((m) =>
@@ -716,6 +759,13 @@ function App() {
         `/api/conversations/${selected}/messages`,
       );
       mergeRecent(history);
+      if (
+        initiative &&
+        (!receivedText.trim() ||
+          receivedText.includes("[La génération a été interrompue.]"))
+      ) {
+        setError("L’initiative n’a pas été enregistrée. Tu peux réessayer.");
+      }
     } catch (e) {
       setError(
         `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
@@ -1403,6 +1453,33 @@ function App() {
                   </div>
                 )}
                 <button
+                  type="button"
+                  className="secondary initiative-button"
+                  aria-label="Laisser le personnage poursuivre"
+                  title="Laisser le personnage poursuivre la scène sans envoyer de message"
+                  disabled={
+                    locked ||
+                    current?.status !== "active" ||
+                    !messages.length ||
+                    !!draft.trim()
+                  }
+                  onClick={() => void send(true)}
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 5 10 7-10 7V5ZM19 5v14" />
+                  </svg>
+                </button>
+                <button
                   type="submit"
                   className="composer-send"
                   title="Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne"
@@ -1460,6 +1537,23 @@ function App() {
                   memory={m}
                   disabled={locked}
                   onReview={review}
+                  onTrack={async (id) => {
+                    if (locked || selected === null) return;
+                    setBusy("Enregistrement du projet…");
+                    setError("");
+                    setNotice("");
+                    try {
+                      await api(
+                        `/api/conversations/${selected}/autonomy`,
+                        post({ action: "fromMemory", memoryId: id }),
+                      );
+                      setNotice("Projet ajouté dans Histoire et continuité.");
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy("");
+                    }
+                  }}
                 />
               ))}
             {!loading &&

@@ -2,6 +2,7 @@ import type { RelevantMemory } from "../memory/memory-types.ts";
 import { formatMemorySection } from "../memory/memory-retrieval.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
 import { FORMAT_INSTRUCTIONS, visiblePersonaText } from "./message-format.ts";
+import { autonomyPrompt } from "./autonomy.ts";
 import {
   assertContextFits,
   CONTEXT_TARGET,
@@ -71,6 +72,7 @@ ${example.anti_pattern}
 export function buildSystemPrompt(
   context: ConversationContext,
   memories: readonly RelevantMemory[] = [],
+  initiativeRequested = false,
 ): string {
   return `
 Tu incarnes exclusivement ${context.character.name}.
@@ -87,7 +89,7 @@ RÈGLES DE VÉRITÉ
 
 - Les champs de fiche entre crochets sont à compléter et ne constituent pas des faits. Ne les invente pas.
 
-- Utilise uniquement les informations présentes dans ce contexte ou dans les messages.
+- Pour les faits déjà établis et les souvenirs, utilise uniquement les informations présentes dans ce contexte ou dans les messages. Les nouvelles actions et propositions au présent restent possibles.
 - N'invente pas de souvenir commun, de métier, de lieu, de proche ou d'événement passé.
 - Lorsqu'une information manque, laisse-la indéterminée ou pose une question naturelle.
 - Une hypothèse, une plaisanterie ou une métaphore ne constitue pas un fait.
@@ -229,7 +231,7 @@ Lieu :
 ${context.scene.location || "Non renseigné"}
 
 Moment :
-${context.scene.storyDatetime || "Non renseigné"}
+${context.autonomy.storyTime || context.scene.storyDatetime || "Non renseigné"}
 
 Action en cours :
 ${context.scene.currentAction || "Non renseignée"}
@@ -238,6 +240,8 @@ Atmosphère :
 ${context.scene.atmosphere || "Non renseignée"}
 
 ${formatMemorySection(memories)}
+
+${autonomyPrompt(context.autonomy, initiativeRequested)}
 
 EXEMPLES DE DIALOGUE — STYLE UNIQUEMENT
 
@@ -257,11 +261,12 @@ export function buildModelMessages(
   context: ConversationContext,
   newUserMessage: string,
   memories: readonly RelevantMemory[] = [],
+  initiativeRequested = false,
 ): ModelMessage[] {
   const messages: ModelMessage[] = [
     {
       role: "system",
-      content: buildSystemPrompt(context, memories),
+      content: buildSystemPrompt(context, memories, initiativeRequested),
     },
   ];
 
@@ -295,9 +300,10 @@ export function buildModelMessages(
 
   messages.push({
     role: "user",
-    content:
-      visiblePersonaText(newUserMessage, context.character.name) ||
-      "[Aucune parole ni action observable du persona.]",
+    content: initiativeRequested
+      ? "[Commande de narration : poursuis la scène par une initiative du personnage. Ce texte n’est pas une parole ni une action du persona.]"
+      : visiblePersonaText(newUserMessage, context.character.name) ||
+        "[Aucune parole ni action observable du persona.]",
   });
 
   return messages;

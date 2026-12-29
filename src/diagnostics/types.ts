@@ -6,7 +6,8 @@ export type RunningModel = {
   contextLength: number | null;
 };
 
-export type GenerationKind = "chat" | "opening" | "memory" | "summary";
+export type GenerationKind =
+  "chat" | "opening" | "memory" | "summary" | "initiative";
 export type ContextBudgetStats = {
   estimatedPromptTokens: number;
   omittedExamples: number;

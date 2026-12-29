@@ -186,6 +186,20 @@ The chat toolbar supports `"speech"`, `*action*`, `(private thought)`, and
 Private persona thoughts and SMS to other recipients remain in the original
 history but are omitted from new model chat, memory and summary inputs.
 Previously saved memories and summaries are not retroactively rewritten.
+
+### Character autonomy (V1)
+
+In **Histoire et continuité → Autonomie du personnage**, select the pace (Discret,
+Naturel, Entreprenant), optionally establish fictional date/time, and manage
+open projects/commitments. The default is Naturel. Each normal reply can include
+a locally chosen initiative hint (after at least four character replies, or two
+in Entreprenant mode); the model may ignore it if inappropriate. No extra chat
+generation occurs. The continuation icon next to Envoyer requests one character
+message without creating a persona message. Open commitments persist outside the
+recent messages; up to four are included per prompt, with priority for due ones.
+Accepted or corrected character promises/events can be explicitly tracked in the
+memory panel. The fictional clock and project completion are manual for now.
+No background scheduling or automatic state changes, no schema migration.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

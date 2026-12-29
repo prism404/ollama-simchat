@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { StorySummary } from "./StorySummary";
+import { AutonomyPanel } from "./AutonomyPanel";
 type Setup = {
   title: string;
   relationship: string;
@@ -222,6 +223,10 @@ export function StoryEditor({
             model={model}
             disabled={busy}
             onBusy={setSummaryBusy}
+          />
+          <AutonomyPanel
+            conversationId={conversationId}
+            disabled={busy || summaryBusy}
           />
           <form
             className="character-form"

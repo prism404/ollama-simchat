@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import { test, after } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import type { AddressInfo } from "node:net";
+import { chooseInitiative, validStoryTime } from "../chat/autonomy.ts";
+const directory = mkdtempSync(join(tmpdir(), "simchat-autonomy-"));
+process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
+execFileSync(process.execPath, ["src/db/init.ts"], { env: process.env });
+const { openDatabase } = await import("../db/connection.ts");
+const { saveCharacter, startStory } =
+  await import("../db/character-repository.ts");
+const { saveCharacterMessage, loadConversationContext } =
+  await import("../db/chat-repository.ts");
+const { getAutonomy, updateAutonomy } =
+  await import("../db/autonomy-repository.ts");
+const { buildModelMessages } = await import("../chat/prompt-builder.ts");
+const { createAppServer } = await import("../server.ts");
+const db = openDatabase();
+const character = saveCharacter({ name: "Heeju" });
+function story() {
+  return startStory(character.id, {
+    title: "Histoire test",
+    personaName: "Rina",
+    scene: "Ils attendent dans un café.",
+  });
+}
+const servers: ReturnType<typeof createAppServer>[] = [];
+after(async () => {
+  await Promise.all(
+    servers.map((s) => new Promise<void>((r) => s.close(() => r()))),
+  );
+  db.close();
+  rmSync(directory, { recursive: true, force: true });
+});
+function stream(done = true, reason = "stop") {
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start(c) {
+      c.enqueue(
+        new TextEncoder().encode(
+          JSON.stringify({
+            message: { content: "Je vais à ma répétition." },
+            done,
+            done_reason: reason,
+          }) + "\n",
+        ),
+      );
+      c.close();
+    },
+  });
+}
+async function app(generate: Parameters<typeof createAppServer>[1]) {
+  const s = createAppServer(undefined, generate);
+  servers.push(s);
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}/api/conversations`;
+}
+const post = (root: string, id: number, endpoint: string, body: unknown = {}) =>
+  fetch(`${root}/${id}/${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+const rows = (id: number) =>
+  db
+    .prepare(
+      "SELECT * FROM messages WHERE conversation_id=? ORDER BY sequence_number",
+    )
+    .all(id);
+
+test("autonomie : suivre un souvenir de promesse validé avec source et empêcher les doublons", () => {
+  const a = story(),
+    b = story(),
+    ctx = loadConversationContext(a.conversationId);
+  const source = saveCharacterMessage(
+    a.conversationId,
+    character.id,
+    "Je te promets de venir samedi.",
+  );
+  const memory = Number(
+    db
+      .prepare(
+        "INSERT INTO memory_items(story_id,character_id,persona_id,relationship_id,memory_type,scope,title,content,review_status,source_conversation_id) VALUES(?,?,?,?,'promise','relationship','Samedi','Il promet de venir samedi.','approved',?)",
+      )
+      .run(
+        ctx.story.id,
+        character.id,
+        ctx.persona.id,
+        ctx.relationship.id,
+        a.conversationId,
+      ).lastInsertRowid,
+  );
+  db.prepare(
+    "INSERT INTO memory_sources(memory_id,message_id) VALUES(?,?)",
+  ).run(memory, source.id);
+  assert.throws(
+    () =>
+      updateAutonomy(b.conversationId, {
+        action: "fromMemory",
+        memoryId: memory,
+      }),
+    /introuvable/,
+  );
+  const data = updateAutonomy(a.conversationId, {
+    action: "fromMemory",
+    memoryId: memory,
+  });
+  assert.equal(data.threads[0].sourceMessageId, source.id);
+  assert.equal(data.threads[0].due, null);
+  assert.throws(
+    () =>
+      updateAutonomy(a.conversationId, {
+        action: "fromMemory",
+        memoryId: memory,
+      }),
+    /déjà/,
+  );
+});
+
+test("autonomie : réglages isolés, échéances fictives et projets persistants hors historique récent", () => {
+  const a = story(),
+    b = story();
+  assert.equal(getAutonomy(a.conversationId).level, "balanced");
+  assert.equal(validStoryTime("2026-02-31T12:00"), false);
+  updateAutonomy(a.conversationId, {
+    action: "settings",
+    level: "proactive",
+    storyTime: "2026-10-10T18:00",
+  });
+  const data = updateAutonomy(a.conversationId, {
+    action: "add",
+    type: "plan",
+    title: "Répétition",
+    description: "Préparer son concert",
+    due: "2026-10-10T17:00",
+  });
+  for (let i = 0; i < 20; i++)
+    saveCharacterMessage(a.conversationId, character.id, "Échange " + i);
+  const ctx = loadConversationContext(a.conversationId);
+  assert.equal(ctx.autonomy.threads.length, 1);
+  assert.equal(chooseInitiative(ctx.autonomy), "commitment");
+  const prompt = buildModelMessages(ctx, "Bonjour")[0].content;
+  assert.match(prompt, /Préparer son concert/);
+  assert.match(prompt, /2026-10-10T18:00/);
+  assert.doesNotMatch(
+    buildModelMessages(loadConversationContext(b.conversationId), "Bonjour")[0]
+      .content,
+    /Préparer son concert/,
+  );
+  assert.throws(
+    () =>
+      updateAutonomy(b.conversationId, {
+        action: "resolve",
+        id: data.threads[0].id,
+        status: "completed",
+      }),
+    /introuvable/,
+  );
+  assert.throws(
+    () =>
+      updateAutonomy(a.conversationId, {
+        action: "settings",
+        level: "proactive",
+        storyTime: "2026-02-31T12:00",
+      }),
+    /invalides/,
+  );
+  updateAutonomy(a.conversationId, {
+    action: "resolve",
+    id: data.threads[0].id,
+    status: "completed",
+  });
+  assert.equal(getAutonomy(a.conversationId).threads.length, 0);
+  assert.equal(
+    db
+      .prepare("SELECT status FROM story_threads WHERE id=?")
+      .get(data.threads[0].id)?.status,
+    "completed",
+  );
+});
+test("autonomie : rythme adaptatif et un seul appel de génération, délai persistant", async () => {
+  const a = story();
+  let calls = 0;
+  let prompt = "";
+  updateAutonomy(a.conversationId, {
+    action: "settings",
+    level: "proactive",
+    storyTime: "",
+  });
+  for (let i = 0; i < 2; i++)
+    saveCharacterMessage(a.conversationId, character.id, "Ancien message");
+  assert.equal(chooseInitiative(getAutonomy(a.conversationId)), "personal");
+  const root = await app(async (m) => {
+    calls++;
+    prompt = m[0].content;
+    return stream();
+  });
+  const r = await post(root, a.conversationId, "messages", {
+    message: "Salut",
+  });
+  assert.equal(r.status, 200);
+  await r.text();
+  assert.equal(calls, 1);
+  assert.match(prompt, /initiative liée à un objectif/);
+  assert.equal(
+    JSON.parse(String(rows(a.conversationId).at(-1)?.metadata_json)).kind,
+    "initiative_nudge",
+  );
+  assert.equal(chooseInitiative(getAutonomy(a.conversationId)), "natural");
+  updateAutonomy(a.conversationId, {
+    action: "settings",
+    level: "quiet",
+    storyTime: "",
+  });
+  assert.equal(
+    chooseInitiative({ ...getAutonomy(a.conversationId), sinceInitiative: 99 }),
+    "natural",
+  );
+});
+test("initiative : un seul message personnage, pas de fausse parole, modèle et protection concurrente", async () => {
+  const a = story();
+  saveCharacterMessage(a.conversationId, character.id, "Bonjour");
+  let release!: () => void;
+  const wait = new Promise<void>((r) => {
+    release = r;
+  });
+  let entered!: () => void;
+  const started = new Promise<void>((r) => {
+    entered = r;
+  });
+  const root = await app(async (m, model) => {
+    assert.equal(model, "test:9b");
+    assert.match(m.at(-1)!.content, /pas une parole ni une action/);
+    entered();
+    await wait;
+    return stream();
+  });
+  const pending = post(root, a.conversationId, "initiative", {
+    model: "test:9b",
+  });
+  await started;
+  assert.equal((await post(root, a.conversationId, "initiative")).status, 409);
+  assert.equal(
+    (await post(root, a.conversationId, "messages", { message: "Test" }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (
+      await post(root, a.conversationId, "autonomy", {
+        action: "settings",
+        level: "quiet",
+        storyTime: "",
+      })
+    ).status,
+    409,
+  );
+  release();
+  const r = await pending;
+  assert.equal(r.status, 200);
+  await r.text();
+  const saved = rows(a.conversationId);
+  assert.equal(saved.length, 2);
+  assert.ok(saved.every((row) => row.sender_type === "character"));
+  assert.equal(JSON.parse(String(saved[1].metadata_json)).kind, "initiative");
+});
+test("initiative : refus, flux incomplet et nouvelle tentative sans écriture partielle", async () => {
+  const a = story();
+  let calls = 0;
+  const root = await app(async () => {
+    calls++;
+    return calls === 1
+      ? stream(false)
+      : calls === 2
+        ? stream(true, "length")
+        : stream();
+  });
+  assert.equal((await post(root, a.conversationId, "initiative")).status, 409);
+  saveCharacterMessage(a.conversationId, character.id, "Bonjour");
+  assert.equal(
+    (
+      await post(root, a.conversationId, "initiative", {
+        message: "Fausse parole",
+      })
+    ).status,
+    400,
+  );
+  for (let i = 0; i < 2; i++) {
+    const r = await post(root, a.conversationId, "initiative");
+    await r.text();
+    assert.equal(rows(a.conversationId).length, 1);
+  }
+  await (await post(root, a.conversationId, "initiative")).text();
+  assert.equal(rows(a.conversationId).length, 2);
+  db.prepare("UPDATE conversations SET status='closed' WHERE id=?").run(
+    a.conversationId,
+  );
+  assert.equal(
+    (
+      await post(root, a.conversationId, "autonomy", {
+        action: "settings",
+        level: "quiet",
+        storyTime: "",
+      })
+    ).status,
+    409,
+  );
+  assert.equal(calls, 3);
+});

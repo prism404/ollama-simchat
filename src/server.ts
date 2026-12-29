@@ -4,6 +4,9 @@ import {
   saveOpeningMessage,
 } from "./chat/opening.ts";
 import { getStory, saveStory } from "./db/story-repository.ts";
+import { getAutonomy, updateAutonomy } from "./db/autonomy-repository.ts";
+import { chooseInitiative } from "./chat/autonomy.ts";
+import { openDatabase } from "./db/connection.ts";
 import {
   getSummaryState,
   proposeSummary,
@@ -53,6 +56,7 @@ import {
 
 import {
   buildBudgetedMessages,
+  buildModelMessages,
   MATURE_DIALOGUE,
 } from "./chat/prompt-builder.ts";
 
@@ -105,7 +109,7 @@ type OllamaStreamChunk = {
 async function streamOllamaResponse(
   stream: Awaited<ReturnType<typeof generateReplyStream>>,
   response: ServerResponse,
-  onComplete?: (text: string) => void,
+  onComplete?: (text: string, complete: boolean) => void,
   requireComplete = false,
   tracker?: GenerationTracker,
 ) {
@@ -140,7 +144,7 @@ async function streamOllamaResponse(
     if (chunk.done_reason === "length") reachedLimit = true;
     if (requireComplete && chunk.done_reason === "length")
       throw new Error(
-        "L’ouverture a été interrompue par la limite du modèle. Réessaie.",
+        "La génération a été interrompue par la limite du modèle. Réessaie.",
       );
     if (chunk.done === true) receivedDone = true;
     const text = chunk.message?.content;
@@ -179,8 +183,8 @@ async function streamOllamaResponse(
     }
 
     if (requireComplete && (!receivedDone || !completeResponse.trim()))
-      throw new Error("L’ouverture n’a pas été reçue entièrement. Réessaie.");
-    onComplete?.(completeResponse.trim());
+      throw new Error("La réponse n’a pas été reçue entièrement. Réessaie.");
+    onComplete?.(completeResponse.trim(), receivedDone && !reachedLimit);
     tracker?.finish(
       receivedDone && !reachedLimit && completeResponse.trim()
         ? "completed"
@@ -278,6 +282,7 @@ export function createAppServer(
   streamMessages: typeof generateMessagesStream = generateMessagesStream,
 ) {
   const openingInFlight = new Set<number>();
+  const dialogueInFlight = new Set<number>();
   return createServer(
     async (request: IncomingMessage, response: ServerResponse) => {
       if (request.method === "OPTIONS") {
@@ -325,6 +330,44 @@ export function createAppServer(
       const storyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
+      const autonomyRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/autonomy$/,
+      );
+      if (autonomyRoute) {
+        try {
+          const id = parsePositiveId(autonomyRoute[1]);
+          if (request.method === "GET")
+            sendJson(response, 200, getAutonomy(id));
+          else if (request.method === "POST") {
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Une génération est en cours.",
+              );
+            const body = await readJsonBody(request).catch(() => {
+              throw new MemoryWorkflowError(400, "JSON invalide.");
+            });
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Une génération est en cours.",
+              );
+            sendJson(response, 200, updateAutonomy(id, body));
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (e) {
+          sendJson(
+            response,
+            e instanceof MemoryWorkflowError ? e.status : 500,
+            {
+              error:
+                e instanceof MemoryWorkflowError
+                  ? e.message
+                  : "Impossible de charger ou enregistrer l’autonomie.",
+            },
+          );
+        }
+        return;
+      }
       const embeddingRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/embeddings$/,
       );
@@ -908,7 +951,7 @@ export function createAppServer(
               !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(model))
           )
             throw new MemoryWorkflowError(400, "Nom de modèle invalide.");
-          if (openingInFlight.has(id))
+          if (openingInFlight.has(id) || dialogueInFlight.has(id))
             throw new MemoryWorkflowError(
               409,
               "L’ouverture de cette histoire est déjà en cours.",
@@ -977,35 +1020,47 @@ export function createAppServer(
       }
 
       const conversationMessagesMatch = url.pathname.match(
-        /^\/api\/conversations\/(\d+)\/messages$/,
+        /^\/api\/conversations\/(\d+)\/(messages|initiative)$/,
       );
 
       if (request.method === "POST" && conversationMessagesMatch) {
         let tracker: GenerationTracker | undefined;
+        let lockedId: number | undefined;
         try {
           const conversationId = Number(conversationMessagesMatch[1]);
-          if (openingInFlight.has(conversationId)) {
+          const requested = conversationMessagesMatch[2] === "initiative";
+          if (
+            openingInFlight.has(conversationId) ||
+            dialogueInFlight.has(conversationId)
+          ) {
             sendJson(response, 409, {
-              error:
-                "Attends la fin du message d’ouverture avant d’envoyer une réponse.",
+              error: "Attends la fin de la génération en cours.",
             });
             return;
           }
+          dialogueInFlight.add(conversationId);
+          lockedId = conversationId;
 
-          const body = await readJsonBody(request);
+          const body = await readJsonBody(request).catch(() => {
+            throw new MemoryWorkflowError(400, "JSON invalide.");
+          });
 
           if (
-            typeof body.message !== "string" ||
-            body.message.trim().length === 0
+            requested
+              ? Object.keys(body).some((k) => k !== "model")
+              : typeof body.message !== "string" ||
+                body.message.trim().length === 0
           ) {
             sendJson(response, 400, {
-              error: 'Le champ "message" est obligatoire.',
+              error: requested
+                ? "Demande d’initiative invalide."
+                : 'Le champ "message" est obligatoire.',
             });
 
             return;
           }
 
-          const userMessage = body.message.trim();
+          const userMessage = requested ? "" : (body.message as string).trim();
           if (
             body.model !== undefined &&
             (typeof body.model !== "string" ||
@@ -1015,16 +1070,58 @@ export function createAppServer(
             return;
           }
 
+          if (requested) getAutonomy(conversationId);
           const context = loadConversationContext(conversationId);
+          let nextSequence: number | undefined;
+          if (requested) {
+            if (!context.recentMessages.length)
+              throw new MemoryWorkflowError(
+                409,
+                "Commence d’abord l’histoire.",
+              );
+            const db = openDatabase();
+            try {
+              nextSequence = Number(
+                db
+                  .prepare(
+                    "SELECT COALESCE(MAX(sequence_number),0)+1 AS n FROM messages WHERE conversation_id=?",
+                  )
+                  .get(conversationId)?.n,
+              );
+            } finally {
+              db.close();
+            }
+          }
+          const direction = chooseInitiative(context.autonomy, requested);
 
           const memories = await loadHybridMemories(
             context,
-            visiblePersonaText(userMessage, context.character.name),
+            requested
+              ? context.recentMessages
+                  .filter(
+                    (m) =>
+                      m.sender_type === "persona" ||
+                      m.sender_type === "character",
+                  )
+                  .slice(-2)
+                  .map((m) =>
+                    m.sender_type === "persona"
+                      ? visiblePersonaText(m.content, context.character.name)
+                      : m.content,
+                  )
+                  .join("\n")
+              : visiblePersonaText(userMessage, context.character.name),
           );
-          const budget = buildBudgetedMessages(context, userMessage, memories);
+          const budget = buildBudgetedMessages(
+            context,
+            userMessage,
+            memories,
+            (ctx, msg, selected) =>
+              buildModelMessages(ctx, msg, selected, requested),
+          );
 
           tracker = beginGeneration(
-            "chat",
+            requested ? "initiative" : "chat",
             typeof body.model === "string" ? body.model : undefined,
             budget.stats,
           );
@@ -1034,7 +1131,12 @@ export function createAppServer(
           );
 
           try {
-            savePersonaMessage(conversationId, context.persona.id, userMessage);
+            if (!requested)
+              savePersonaMessage(
+                conversationId,
+                context.persona.id,
+                userMessage,
+              );
           } catch (error) {
             await stream.cancel().catch(() => {});
             throw error;
@@ -1043,15 +1145,23 @@ export function createAppServer(
           await streamOllamaResponse(
             stream,
             response,
-            (characterResponse) => {
+            (characterResponse, complete) => {
               if (characterResponse)
                 saveCharacterMessage(
                   conversationId,
                   context.character.id,
                   characterResponse,
+                  complete && direction !== "natural"
+                    ? {
+                        kind: requested ? "initiative" : "initiative_nudge",
+                        direction,
+                        requested,
+                      }
+                    : undefined,
+                  nextSequence,
                 );
             },
-            false,
+            requested,
             tracker,
           );
         } catch (error) {
@@ -1070,6 +1180,8 @@ export function createAppServer(
           } else if (!response.writableEnded) {
             response.end("\n[La génération a été interrompue.]");
           }
+        } finally {
+          if (lockedId !== undefined) dialogueInFlight.delete(lockedId);
         }
 
         return;
