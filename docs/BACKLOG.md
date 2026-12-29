@@ -98,6 +98,6 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 Priorité 1 : autonomie. V1 livrée : rythme par histoire, relance sans message persona, projets ouverts et horloge fictive manuelle. À tester avec Ollama réel ; à compléter ensuite par l'extraction/évolution automatique des engagements et le déclenchement d'événements sans intervention.
 
-Priorité 2 : connaissances individuelles, mémoire narrative privée, contradictions et bilans périodiques.
+Priorité 2 : V1 livrée — secondaires propres à une conversation, présence historisée, interventions distinctes et connaissances privées explicites. À tester avec Ollama ; restent les apprentissages individuels durables, les scènes privées, les contradictions et bilans périodiques.
 
 Priorité 3 : téléphone virtuel, répertoire et notifications. Tester également le budget de contexte et les embeddings sur Windows.

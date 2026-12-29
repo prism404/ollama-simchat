@@ -31,13 +31,22 @@ type Source = {
   sender: string;
   content: string;
   sentAt: string;
+  secondaryAuthor?: string | null;
 };
 const effective =
   "NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)";
 const columns =
-  "m.id,m.sequence_number AS sequence,m.sender_type AS sender,m.content,m.sent_at AS sentAt";
+  "m.id,m.sequence_number AS sequence,m.sender_type AS sender,m.content,m.sent_at AS sentAt,CASE WHEN json_valid(m.metadata_json) AND json_extract(m.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(m.metadata_json,'$.authorName') END AS secondaryAuthor";
 const hash = (sources: Source[]) =>
-  createHash("sha256").update(JSON.stringify(sources)).digest("hex");
+  createHash("sha256")
+    .update(
+      JSON.stringify(
+        sources.map(({ secondaryAuthor, ...source }) =>
+          secondaryAuthor ? { ...source, secondaryAuthor } : source,
+        ),
+      ),
+    )
+    .digest("hex");
 
 function scopeFor(conversationId: number) {
   parsePositiveId(String(conversationId));
@@ -188,7 +197,7 @@ function modelMessages(
       role: "system",
       content:
         instructions +
-        " Les actions sont distinctes des paroles ; ne transforme pas les événements survenus hors de présence, ni les SMS d’autrui, en connaissances partagées.",
+        " Les actions sont distinctes des paroles ; ne transforme pas les événements survenus hors de présence, ni les SMS d’autrui, en connaissances partagées. Lorsque secondaryAuthor est fourni, attribue les paroles et les actions à ce personnage, pas au protagoniste ; ses affirmations ne sont pas des faits omniscients.",
     },
     {
       role: "user",
@@ -196,14 +205,17 @@ function modelMessages(
         personnage: names.character,
         persona: names.persona,
         synthesePrecedente: base?.content ?? "",
-        nouveauxMessages: sources.map(({ sequence, sender, content }) => ({
-          sequence,
-          sender,
-          content:
-            sender === "persona"
-              ? visiblePersonaText(content, names.character)
-              : content,
-        })),
+        nouveauxMessages: sources.map(
+          ({ sequence, sender, content, secondaryAuthor }) => ({
+            sequence,
+            sender,
+            ...(secondaryAuthor ? { secondaryAuthor } : {}),
+            content:
+              sender === "persona"
+                ? visiblePersonaText(content, names.character)
+                : content,
+          }),
+        ),
       }),
     },
   ];

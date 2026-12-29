@@ -246,6 +246,8 @@ ${context.scene.atmosphere || "Non renseignée"}
 
 ${formatMemorySection(memories)}
 
+${context.secondaryCast?.length ? `PERSONNAGES SECONDAIRES PRÉSENTS (faits connus de toi uniquement)\n${context.secondaryCast.map((a) => `${a.name} : ${a.publicRole}${a.mainKnowledge ? ` ; tu sais : ${a.mainKnowledge}` : ""}`).join("\n")}\nNe parle pas à leur place. Leurs interventions sont des paroles/actions distinctes des tiennes.` : ""}
+
 ${autonomyPrompt(context.autonomy, initiativeRequested)}
 
 EXEMPLES DE DIALOGUE — STYLE UNIQUEMENT
@@ -298,7 +300,9 @@ export function buildModelMessages(
     ) {
       messages.push({
         role: "system",
-        content: `Information narrative établie : ${message.content}`,
+        content: message.secondaryAuthor
+          ? `Intervention publique de ${message.secondaryAuthor} : ${message.content}`
+          : `Information narrative établie : ${message.content}`,
       });
     }
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { StorySummary } from "./StorySummary";
 import { AutonomyPanel } from "./AutonomyPanel";
+import { SecondaryCast } from "./SecondaryCast";
 type Setup = {
   title: string;
   relationship: string;
@@ -80,6 +81,7 @@ export function StoryEditor({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [summaryBusy, setSummaryBusy] = useState(false);
+  const [castRevision, setCastRevision] = useState(0);
   const path = `/api/conversations/${conversationId}/story`;
   useEffect(() => {
     let active = true;
@@ -229,7 +231,15 @@ export function StoryEditor({
           <AutonomyPanel
             conversationId={conversationId}
             disabled={busy || summaryBusy}
-            onTimeskip={onTimeskip}
+            onTimeskip={() => {
+              setCastRevision((r) => r + 1);
+              onTimeskip?.();
+            }}
+          />
+          <SecondaryCast
+            key={castRevision}
+            conversationId={conversationId}
+            disabled={busy || summaryBusy}
           />
           <form
             className="character-form"

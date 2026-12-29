@@ -1494,3 +1494,36 @@ blockquote {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.secondary-cast-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #dfe3dd;
+  border-radius: 12px;
+  margin: 1rem 0;
+}
+.secondary-cast-heading,
+.secondary-cast-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+.secondary-cast-row {
+  padding: 0.65rem;
+  border: 1px solid #dfe3dd;
+  border-radius: 8px;
+}
+.secondary-cast-row p,
+.secondary-cast-heading p {
+  margin: 0.25rem 0;
+}
+.secondary-cast-row label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.secondary-cast-row input[type="checkbox"] {
+  width: auto;
+}

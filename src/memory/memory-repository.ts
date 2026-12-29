@@ -21,6 +21,7 @@ export type MemorySourceMessage = {
   senderType: "persona" | "character" | "narrator" | "system";
   content: string;
   sentAt: string;
+  secondaryAuthor?: string | null;
 };
 
 type ConversationScopeRow = {
@@ -41,6 +42,7 @@ type MessageRow = {
   sender_type: MemorySourceMessage["senderType"];
   content: string;
   sent_at: string;
+  secondaryAuthor?: string | null;
 };
 
 export function loadMemoryExtractionContext(
@@ -113,7 +115,7 @@ export function loadMemoryExtractionContext(
             sequence_number,
             sender_type,
             content,
-            sent_at
+            sent_at, secondaryAuthor
 
           FROM (
             SELECT
@@ -121,7 +123,7 @@ export function loadMemoryExtractionContext(
               message.sequence_number,
               message.sender_type,
               message.content,
-              message.sent_at
+              message.sent_at, CASE WHEN json_valid(message.metadata_json) AND json_extract(message.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(message.metadata_json,'$.authorName') END AS secondaryAuthor
 
             FROM messages AS message
 
@@ -150,7 +152,7 @@ export function loadMemoryExtractionContext(
               db
                 .prepare(
                   `
-        SELECT id, sequence_number, sender_type, content, sent_at
+        SELECT id, sequence_number, sender_type, content, sent_at, CASE WHEN json_valid(metadata_json) AND json_extract(metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(metadata_json,'$.authorName') END AS secondaryAuthor
         FROM messages m WHERE m.conversation_id=? AND m.sequence_number<?
         AND NOT EXISTS (SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)
         ORDER BY m.sequence_number DESC LIMIT 2`,
@@ -164,6 +166,9 @@ export function loadMemoryExtractionContext(
                 senderType: row.sender_type,
                 content: row.content,
                 sentAt: row.sent_at,
+                ...(row.secondaryAuthor
+                  ? { secondaryAuthor: row.secondaryAuthor }
+                  : {}),
               }))
           : [],
       conversation: {
@@ -189,6 +194,9 @@ export function loadMemoryExtractionContext(
         senderType: row.sender_type,
         content: row.content,
         sentAt: row.sent_at,
+        ...(row.secondaryAuthor
+          ? { secondaryAuthor: row.secondaryAuthor }
+          : {}),
       })),
     };
   } finally {

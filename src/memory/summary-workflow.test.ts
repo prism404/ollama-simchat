@@ -122,7 +122,7 @@ async function request(id: number, suffix = "", body?: unknown) {
 const prompt = (id: number) =>
   buildModelMessages(loadConversationContext(id), "Bonjour")[0].content;
 
-test("migration v6 → v8 et sauvegarde SQLite lisible : sources, images et messages préservés", () => {
+test("migration v6 → v9 et sauvegarde SQLite lisible : sources, images et messages préservés", () => {
   const path = join(directory, "legacy-v6.db");
   const old = new DatabaseSync(path);
   for (const filename of [
@@ -169,7 +169,7 @@ test("migration v6 → v8 et sauvegarde SQLite lisible : sources, images et mess
       migrated
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "8",
+      "9",
     );
     assert.deepEqual(
       restored.prepare("SELECT * FROM summary_sources").all(),

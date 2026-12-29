@@ -5,6 +5,7 @@ import {
 import { openDatabase } from "./connection.ts";
 import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
+import { mainCastContext } from "./secondary-cast.ts";
 import {
   latestApprovedSummary,
   summaryMetadata,
@@ -68,6 +69,7 @@ type StoredMessageRow = {
   sender_type: "persona" | "character" | "narrator" | "system";
   content: string;
   sent_at: string;
+  secondaryAuthor?: string | null;
 };
 
 function parseJson(value: string): unknown {
@@ -218,14 +220,14 @@ export function loadConversationContext(
         sequence_number,
         sender_type,
         content,
-        sent_at
+        sent_at, secondaryAuthor
 
       FROM (
         SELECT
           sequence_number,
           sender_type,
           content,
-          sent_at
+          sent_at, CASE WHEN json_valid(metadata_json) AND json_extract(metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(metadata_json,'$.authorName') END AS secondaryAuthor
 
         FROM messages
 
@@ -277,6 +279,7 @@ export function loadConversationContext(
       relationshipId: conversation.relationship_id,
     });
     return {
+      secondaryCast: mainCastContext(db, conversationId),
       autonomy: readAutonomy(
         db,
         conversationId,

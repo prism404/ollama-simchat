@@ -4,6 +4,7 @@ import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
 import { EmbeddingPanel } from "./EmbeddingPanel";
+import type { SecondaryActor } from "./SecondaryCast";
 import { MESSAGE_FORMATS, parseMessage } from "../../src/chat/message-format";
 import {
   StrictMode,
@@ -441,6 +442,8 @@ function App() {
     null,
   );
   const [selected, setSelected] = useState<number | null>(null);
+  const [secondaryActors, setSecondaryActors] = useState<SecondaryActor[]>([]);
+  const [secondaryId, setSecondaryId] = useState<number | null>(null);
   const [tab, setTab] = useState<
     "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
@@ -733,7 +736,27 @@ function App() {
       clearInterval(timer);
     };
   }, [selected, tab, locked]);
+  useEffect(() => {
+    setSecondaryActors([]);
+    setSecondaryId(null);
+    if (selected === null || tab !== "chat") return;
+    let active = true;
+    void api<{ actors: SecondaryActor[] }>(
+      `/api/conversations/${selected}/secondary-cast`,
+    )
+      .then((data) => {
+        if (active)
+          setSecondaryActors(
+            data.actors.filter((a) => !a.archived && a.presentSince !== null),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selected, tab]);
   async function send(initiative = false) {
+    const actor = secondaryActors.find((a) => a.id === secondaryId);
     if (
       locked ||
       selected === null ||
@@ -768,13 +791,19 @@ function App() {
             },
           ]
         : []),
-      { id: replyId, senderType: "character", content: "" },
+      {
+        id: replyId,
+        senderType: actor ? "narrator" : "character",
+        authorName: actor?.name,
+        content: "",
+      },
     ]);
     try {
       const response = await fetch(
-        `/api/conversations/${selected}/${initiative ? "initiative" : "messages"}`,
+        `/api/conversations/${selected}/${actor ? "secondary-turn" : initiative ? "initiative" : "messages"}`,
         post({
           ...(!initiative ? { message: text } : {}),
+          ...(actor ? { actorId: actor.id, message: text } : {}),
           ...(model ? { model } : {}),
         }),
       );
@@ -816,11 +845,12 @@ function App() {
       );
       mergeRecent(history);
       if (
-        initiative &&
+        (initiative || actor) &&
         (!receivedText.trim() ||
           receivedText.includes("[La génération a été interrompue.]"))
       ) {
-        setError("L’initiative n’a pas été enregistrée. Tu peux réessayer.");
+        setError("L’intervention n’a pas été enregistrée. Tu peux réessayer.");
+        if (actor) setDraft(text);
       }
     } catch (e) {
       setError(
@@ -1389,7 +1419,7 @@ function App() {
                         ? m.authorName || current?.personaName || "TOI"
                         : m.senderType === "character"
                           ? m.authorName || characterName || "PERSONNAGE"
-                          : "NARRATION"}
+                          : m.authorName || "NARRATION"}
                     </span>
                   </div>
                   <div className="bubble">
@@ -1446,6 +1476,32 @@ function App() {
                     ))}
                 </select>
               </label>
+              {!!secondaryActors.length && (
+                <label
+                  className="model-choice"
+                  title="Choisis qui répond dans la scène partagée."
+                >
+                  Interlocuteur{" "}
+                  <select
+                    value={secondaryId ?? ""}
+                    disabled={locked}
+                    onChange={(e) =>
+                      setSecondaryId(
+                        e.target.value ? Number(e.target.value) : null,
+                      )
+                    }
+                  >
+                    <option value="">
+                      {characterName || "Personnage principal"}
+                    </option>
+                    {secondaryActors.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="sr-only" htmlFor="message">
                 Ton message
               </label>

@@ -63,7 +63,7 @@ export function listConversationMessagePage(
       .prepare(
         `SELECT m.id, m.sender_type AS senderType, m.content,
       m.sequence_number AS sequenceNumber,
-      CASE WHEN m.sender_type='persona' THEN p.name WHEN m.sender_type='character' THEN c.name END AS authorName,
+      CASE WHEN m.sender_type='persona' THEN p.name WHEN m.sender_type='character' THEN c.name WHEN json_valid(m.metadata_json) AND json_extract(m.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(m.metadata_json,'$.authorName') END AS authorName,
       CASE WHEN m.sender_type='persona' THEN p.avatar_path WHEN m.sender_type='character' THEN c.avatar_path END AS avatarUrl,
       CASE WHEN m.sender_type='persona' THEN p.avatar_crop_json WHEN m.sender_type='character' THEN c.avatar_crop_json END AS avatarCrop
       FROM messages m LEFT JOIN personas p ON p.id=m.persona_id LEFT JOIN characters c ON c.id=m.character_id
@@ -80,6 +80,8 @@ export function listConversationMessagePage(
       .map((row) => ({
         ...row,
         sequenceNumber: Number(row.sequenceNumber),
+        authorName: typeof row.authorName === "string" ? row.authorName : null,
+        content: String(row.content),
         avatarUrl:
           typeof row.avatarUrl === "string" &&
           /^\/api\/(?:character|persona)-images\/\d+$/.test(row.avatarUrl)

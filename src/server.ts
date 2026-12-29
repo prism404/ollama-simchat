@@ -5,6 +5,12 @@ import {
 } from "./chat/opening.ts";
 import { getStory, saveStory } from "./db/story-repository.ts";
 import { getAutonomy, updateAutonomy } from "./db/autonomy-repository.ts";
+import {
+  getSecondaryCast,
+  saveSecondaryActor,
+  buildSecondaryTurn,
+  saveSecondaryTurn,
+} from "./db/secondary-cast.ts";
 import { chooseInitiative } from "./chat/autonomy.ts";
 import { openDatabase } from "./db/connection.ts";
 import {
@@ -338,6 +344,115 @@ export function createAppServer(
       const storyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
+      const castRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/secondary-cast$/,
+      );
+      if (castRoute) {
+        try {
+          const id = parsePositiveId(castRoute[1]);
+          if (request.method === "GET")
+            sendJson(response, 200, getSecondaryCast(id));
+          else if (request.method === "POST") {
+            const body = await readJsonBody(request).catch(() => {
+              throw new MemoryWorkflowError(400, "JSON invalide.");
+            });
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Une génération est en cours.",
+              );
+            sendJson(
+              response,
+              200,
+              saveSecondaryActor(id, body as Record<string, unknown>),
+            );
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (e) {
+          sendJson(
+            response,
+            e instanceof MemoryWorkflowError ? e.status : 500,
+            {
+              error:
+                e instanceof MemoryWorkflowError
+                  ? e.message
+                  : "Impossible de gérer les personnages secondaires.",
+            },
+          );
+        }
+        return;
+      }
+      const secondaryRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/secondary-turn$/,
+      );
+      if (secondaryRoute) {
+        let lockedId: number | undefined;
+        let tracker: GenerationTracker | undefined;
+        try {
+          if (request.method !== "POST") {
+            sendJson(response, 405, { error: "Méthode non autorisée." });
+            return;
+          }
+          const id = parsePositiveId(secondaryRoute[1]);
+          if (dialogueInFlight.has(id) || openingInFlight.has(id))
+            throw new MemoryWorkflowError(409, "Une génération est en cours.");
+          dialogueInFlight.add(id);
+          lockedId = id;
+          const body = (await readJsonBody(request).catch(() => {
+            throw new MemoryWorkflowError(400, "JSON invalide.");
+          })) as Record<string, unknown>;
+          if (
+            Object.keys(body).some(
+              (k) => !["actorId", "message", "model"].includes(k),
+            ) ||
+            typeof body.message !== "string" ||
+            (body.model !== undefined &&
+              (typeof body.model !== "string" ||
+                !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
+          )
+            throw new MemoryWorkflowError(400, "Intervention invalide.");
+          const actorId = parsePositiveId(String(body.actorId));
+          const context = loadConversationContext(id);
+          if (!context.recentMessages.length)
+            throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
+          const message = body.message.trim();
+          const turn = buildSecondaryTurn(id, actorId, message, {
+            main: context.character.name,
+            persona: context.persona.name,
+          });
+          tracker = beginGeneration(
+            "chat",
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          const stream = await streamMessages(
+            turn.messages,
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          await streamOllamaResponse(
+            stream,
+            response,
+            (reply) =>
+              saveSecondaryTurn(id, turn, context.persona.id, message, reply),
+            true,
+            tracker,
+          );
+        } catch (e) {
+          tracker?.finish("failed");
+          if (!response.headersSent)
+            sendJson(
+              response,
+              e instanceof MemoryWorkflowError ? e.status : 502,
+              {
+                error:
+                  e instanceof Error ? e.message : "Intervention impossible.",
+              },
+            );
+          else if (!response.writableEnded)
+            response.end("\n[La génération a été interrompue.]");
+        } finally {
+          if (lockedId !== undefined) dialogueInFlight.delete(lockedId);
+        }
+        return;
+      }
       const autonomyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/autonomy$/,
       );

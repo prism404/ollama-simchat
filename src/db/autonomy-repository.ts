@@ -356,6 +356,13 @@ export function updateAutonomy(id: number, body: unknown) {
           crossed: crossed.map((t) => t.id),
         }),
       );
+      // A time jump starts a new shared scene; presence must be confirmed again.
+      db.prepare(
+        "UPDATE secondary_presence_intervals SET end_sequence=? WHERE end_sequence IS NULL AND actor_id IN (SELECT id FROM conversation_secondary_cast WHERE conversation_id=?)",
+      ).run(sequence, id);
+      db.prepare(
+        "UPDATE conversation_secondary_cast SET present_since=NULL WHERE conversation_id=?",
+      ).run(id);
     } else if (
       b.action === "resolve" &&
       Object.keys(b).every((k) => ["action", "id", "status"].includes(k)) &&

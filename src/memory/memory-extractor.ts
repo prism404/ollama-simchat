@@ -157,6 +157,7 @@ AUTORITÉ DES SOURCES
 
 - Un message du persona fait autorité sur ses propres paroles, actions et préférences explicites.
 - Un message du narrateur fait autorité sur les événements décrits.
+- Une intervention portant un nom de personnage secondaire n'est pas une narration omnisciente : elle établit ses paroles et actions publiques, pas la véracité de ses affirmations ni les promesses du personnage principal. Conserve son nom dans les souvenirs pertinents.
 - Un message du personnage fait autorité uniquement sur ses propres paroles, actions, décisions, promesses et secrets.
 - Une observation du personnage sur le persona n'est pas un fait confirmé.
 - Une supposition du personnage ne doit jamais devenir un souvenir sur le persona.
@@ -206,7 +207,7 @@ function formatMessages(
   return context.messages
     .map(
       (message) =>
-        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}]\n${message.senderType === "persona" ? visiblePersonaText(message.content, context.character.name) : message.content}`,
+        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}${message.secondaryAuthor ? `; personnage secondaire=${message.secondaryAuthor}` : ""}]\n${message.senderType === "persona" ? visiblePersonaText(message.content, context.character.name) : message.content}`,
     )
     .join("\n\n");
 }
