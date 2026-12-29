@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "./api";
 type Status = { model: string; total: number; indexed: number };
 export function EmbeddingPanel({
   conversationId,
@@ -15,11 +16,7 @@ export function EmbeddingPanel({
   const path = `/api/conversations/${conversationId}/embeddings`;
   useEffect(() => {
     let active = true;
-    fetch(path)
-      .then(async (r) => {
-        if (!r.ok) throw Error("Index indisponible.");
-        return r.json();
-      })
+    api<Status>(path)
       .then((s) => {
         if (active) setStatus(s);
       })
@@ -34,9 +31,7 @@ export function EmbeddingPanel({
     setBusy(true);
     setError("");
     try {
-      const r = await fetch(path, { method: "POST" });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error);
+      const data = await api<Status>(path, { method: "POST" });
       setStatus(data);
     } catch (e) {
       setError((e as Error).message);

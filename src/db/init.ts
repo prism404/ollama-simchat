@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { backup } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { migrateDatabase } from "./migrations.ts";
+import {
+  CURRENT_SCHEMA_VERSION,
+  migrateDatabase,
+  supportedSchemaVersion,
+} from "./migrations.ts";
 import { databasePath, openDatabase } from "./connection.ts";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +27,8 @@ try {
     const version = db
       .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
       .get()?.value;
-    if (typeof version === "string" && /^[1-9]$/.test(version)) {
+    const supported = supportedSchemaVersion(version);
+    if (supported !== null && supported < CURRENT_SCHEMA_VERSION) {
       const backupPath =
         databasePath + ".backup-v" + version + "-" + randomUUID() + ".db";
       await backup(db, backupPath);

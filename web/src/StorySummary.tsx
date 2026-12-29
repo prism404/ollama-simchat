@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { request as requestJson } from "./api";
 import { SUMMARY_MAX_CHARS } from "../../src/memory/summary-limits";
 
 type Summary = {
@@ -53,19 +54,7 @@ export function StorySummary({
   const [error, setError] = useState("");
   const path = `/api/conversations/${conversationId}/summaries`;
   async function request(suffix = "", body?: unknown) {
-    const response = await fetch(
-      path + suffix,
-      body === undefined
-        ? undefined
-        : {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          },
-    );
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    return data as State;
+    return requestJson<State>(path + suffix, body);
   }
   useEffect(() => {
     let active = true;

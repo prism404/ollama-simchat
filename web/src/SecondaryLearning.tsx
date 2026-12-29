@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api, request } from "./api";
 type Memory = {
   id: number;
   kind: string;
@@ -48,22 +49,31 @@ export function SecondaryLearning({
   const path = `/api/conversations/${conversationId}/secondary-cast/${actorId}/memories`;
   useEffect(() => {
     let alive = true;
-    const refresh = () =>
-      fetch(path)
-        .then(async (r) => {
-          const d = await r.json();
-          if (!r.ok) throw Error(d.error);
-          if (alive) setData(d);
+    const controller = new AbortController();
+    let loading = false;
+    const refresh = () => {
+      if (loading || busy) return;
+      loading = true;
+      return api<Data>(path, { signal: controller.signal })
+        .then((d) => {
+          if (alive) {
+            setData(d);
+          }
         })
         .catch((e) => {
           if (alive) setError(e.message);
+        })
+        .finally(() => {
+          loading = false;
         });
+    };
     void refresh();
     const timer = setInterval(() => {
       if (!busy) void refresh();
     }, 15000);
     return () => {
       alive = false;
+      controller.abort();
       clearInterval(timer);
     };
   }, [path, busy]);
@@ -71,13 +81,7 @@ export function SecondaryLearning({
     setBusy(true);
     setError("");
     try {
-      const r = await fetch(path + suffix, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const d = await r.json();
-      if (!r.ok) throw Error(d.error);
+      const d = await request<Data>(path + suffix, body);
       setData(d);
       setEditing(null);
     } catch (e) {

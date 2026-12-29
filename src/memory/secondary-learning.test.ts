@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
 import type { generateStructuredReply } from "../ollama/client.ts";
 import type { AddressInfo } from "node:net";
 const directory = mkdtempSync(join(tmpdir(), "simchat-learning-"));
 process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
 execFileSync(process.execPath, ["src/db/init.ts"], { env: process.env });
 const { openDatabase } = await import("../db/connection.ts");
-const { migrateDatabase } = await import("../db/migrations.ts");
+const { migrateDatabase, supportedSchemaVersion, CURRENT_SCHEMA_VERSION } =
+  await import("../db/migrations.ts");
 const { saveCharacter, startStory } =
   await import("../db/character-repository.ts");
 const { saveCharacterMessage, savePersonaMessage, loadConversationContext } =
@@ -49,6 +49,12 @@ after(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 test("migration v9 → v10 : fiches, périodes de présence et historique conservés", () => {
+  assert.equal(
+    supportedSchemaVersion(String(CURRENT_SCHEMA_VERSION)),
+    CURRENT_SCHEMA_VERSION,
+  );
+  for (const invalid of [null, "01", "0", "11", "1.5", "1e0", 1])
+    assert.equal(supportedSchemaVersion(invalid), null);
   const c = story();
   const actor = saveSecondaryActor(c, {
     name: "Mina",

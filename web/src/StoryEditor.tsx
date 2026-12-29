@@ -3,6 +3,7 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { StorySummary } from "./StorySummary";
 import { AutonomyPanel } from "./AutonomyPanel";
 import { SecondaryCast } from "./SecondaryCast";
+import { request } from "./api";
 type Setup = {
   title: string;
   relationship: string;
@@ -46,21 +47,6 @@ const emptyCurrent: Current = {
   atmosphere: "",
   summary: "",
 };
-async function request(path: string, body?: unknown) {
-  const response = await fetch(
-    path,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : undefined,
-  );
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
-  return data;
-}
 export function StoryEditor({
   conversationId,
   onBack,
@@ -87,7 +73,7 @@ export function StoryEditor({
     let active = true;
     setBusy(true);
     setData(null);
-    void request(path)
+    void request<Data>(path)
       .then((next) => {
         if (active) {
           setData(next);
@@ -132,10 +118,10 @@ export function StoryEditor({
           (section === "setup" ? data.initial : data.current)?.version ?? 0,
         ...(section === "setup" ? setup : current),
       });
-      const next = await request(path);
+      const next = await request<Data>(path);
       setData(next);
-      if (section === "setup") setSetup(next.initial.form);
-      else setCurrent(next.current.form);
+      if (section === "setup") setSetup(next.initial?.form ?? emptySetup);
+      else setCurrent(next.current?.form ?? emptyCurrent);
       await onChanged();
       setNotice(
         section === "setup"
@@ -196,7 +182,7 @@ export function StoryEditor({
           setBusy(true);
           setError("");
           try {
-            const next = await request(path);
+            const next = await request<Data>(path);
             setData(next);
             setSetup(next.initial?.form ?? emptySetup);
             setCurrent(next.current?.form ?? emptyCurrent);
@@ -452,7 +438,9 @@ export function CharacterStories({
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    void request("/api/conversations")
+    void request<{
+      conversations: { id: number; characterId: number; storyTitle: string }[];
+    }>("/api/conversations")
       .then((data) => {
         if (active)
           setItems(

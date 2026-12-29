@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../db/connection.ts";
-import { parseMessage } from "../chat/message-format.ts";
+import { sharedSceneText } from "../chat/message-format.ts";
 import { estimateMessagesTokens } from "../chat/context-budget.ts";
 import { generateStructuredReply } from "../ollama/client.ts";
 import { beginGeneration } from "../diagnostics/service.ts";
@@ -38,6 +38,18 @@ type Memory = {
   status: string;
   created_at: string;
 };
+type Proposal = Pick<Memory, "kind" | "content" | "importance"> & {
+  sourceIds: number[];
+};
+const MAX_PROPOSALS = 5,
+  MAX_CONTENT = 500,
+  MAX_SOURCES = 5;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isKind = (value: unknown): value is Kind =>
+  kinds.some((k) => k === value);
+const approved = (m: Memory) =>
+  m.status === "accepted" || m.status === "corrected";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const normalized = (s: string) =>
   s
@@ -89,11 +101,7 @@ function visibleSource(r: Row): Source | null {
       return null;
     }
   } else if (author !== "persona" && author !== "character") return null;
-  const excerpt = parseMessage(r.content)
-    .filter((p) => p.kind !== "thought" && p.kind !== "phone")
-    .map((p) => p.raw)
-    .join("")
-    .trim();
+  const excerpt = sharedSceneText(r.content);
   return excerpt
     ? {
         id: r.id,
@@ -133,17 +141,18 @@ function sourceRows(db: DatabaseSync, id: number) {
   }[];
 }
 function fresh(db: DatabaseSync, actor: Actor, id: number) {
-  const sources = sourceRows(db, id);
+  // One joined read instead of one SQL query per source. Keep the same digest
+  // and presence checks, including invalidation after message corrections.
+  const sources = db
+    .prepare(
+      `SELECT s.digest,m.id,m.sequence_number,m.sender_type,m.content,m.metadata_json,m.supersedes_message_id FROM secondary_memory_sources s LEFT JOIN messages m ON m.id=s.message_id AND m.conversation_id=? AND ${witnessedSql} WHERE s.memory_id=?`,
+    )
+    .all(actor.conversation_id, actor.id, id) as (Row & { digest: string })[];
   return (
     sources.length > 0 &&
-    sources.every((source) => {
-      const row = db
-        .prepare(
-          `SELECT m.id,m.sequence_number,m.sender_type,m.content,m.metadata_json,m.supersedes_message_id FROM messages m WHERE m.id=? AND m.conversation_id=? AND ${witnessedSql}`,
-        )
-        .get(source.id, actor.conversation_id, actor.id) as Row | undefined;
-      return row && hashRow(row) === source.digest;
-    })
+    sources.every(
+      (source) => source.id !== null && hashRow(source) === source.digest,
+    )
   );
 }
 function memoryRows(db: DatabaseSync, actor: number) {
@@ -186,10 +195,10 @@ export function getSecondaryLearning(conversation: number, actorId: number) {
   try {
     const actor = actorFor(db, conversation, actorId, true);
     const memories = memoryRows(db, actorId);
-    const valid = memories.filter(
-      (m) =>
-        ["accepted", "corrected"].includes(m.status) && fresh(db, actor, m.id),
+    const validity = new Map(
+      memories.map((m) => [m.id, fresh(db, actor, m.id)]),
     );
+    const valid = memories.filter((m) => approved(m) && validity.get(m.id));
     return {
       remaining: remaining(db, actor),
       memories: memories.map((m) => ({
@@ -204,7 +213,7 @@ export function getSecondaryLearning(conversation: number, actorId: number) {
                 .slice(0, 3)
                 .map((v) => ({ id: v.id, content: v.content }))
             : [],
-        stale: !fresh(db, actor, m.id),
+        stale: !validity.get(m.id),
         sources: sourceRows(db, m.id).map(({ digest: _, ...source }) => source),
         reviews: db
           .prepare(
@@ -244,19 +253,19 @@ const schema = {
   properties: {
     memories: {
       type: "array",
-      maxItems: 5,
+      maxItems: MAX_PROPOSALS,
       items: {
         type: "object",
         additionalProperties: false,
         required: ["kind", "content", "importance", "sourceIds"],
         properties: {
           kind: { type: "string", enum: kinds },
-          content: { type: "string", minLength: 1, maxLength: 500 },
+          content: { type: "string", minLength: 1, maxLength: MAX_CONTENT },
           importance: { type: "integer", minimum: 1, maximum: 5 },
           sourceIds: {
             type: "array",
             minItems: 1,
-            maxItems: 5,
+            maxItems: MAX_SOURCES,
             items: { type: "integer" },
           },
         },
@@ -264,6 +273,47 @@ const schema = {
     },
   },
 };
+function parseProposals(content: string, sources: Source[]): Proposal[] {
+  const parsed: unknown = JSON.parse(content);
+  if (
+    !isRecord(parsed) ||
+    Object.keys(parsed).some((k) => k !== "memories") ||
+    !Array.isArray(parsed.memories) ||
+    parsed.memories.length > MAX_PROPOSALS
+  )
+    throw new Error("Propositions invalides.");
+  const allowed = new Set(sources.map((s) => s.id));
+  return parsed.memories.map((p: unknown) => {
+    if (
+      !isRecord(p) ||
+      Object.keys(p).some(
+        (k) => !["kind", "content", "importance", "sourceIds"].includes(k),
+      ) ||
+      !isKind(p.kind) ||
+      typeof p.content !== "string" ||
+      !p.content.trim() ||
+      p.content.length > MAX_CONTENT ||
+      typeof p.importance !== "number" ||
+      !Number.isInteger(p.importance) ||
+      p.importance < 1 ||
+      p.importance > 5 ||
+      !Array.isArray(p.sourceIds) ||
+      !p.sourceIds.length ||
+      p.sourceIds.length > MAX_SOURCES ||
+      !p.sourceIds.every(
+        (id: unknown): id is number =>
+          typeof id === "number" && allowed.has(id),
+      )
+    )
+      throw new Error("Souvenir ou source invalide.");
+    return {
+      kind: p.kind,
+      content: p.content.trim(),
+      importance: p.importance,
+      sourceIds: [...new Set<number>(p.sourceIds)],
+    };
+  });
+}
 function prompt(
   actor: Actor,
   sources: Source[],
@@ -320,11 +370,7 @@ export async function proposeSecondaryLearning(
         );
       rows = batch(db, actor);
       const known = memoryRows(db, actorId)
-        .filter(
-          (m) =>
-            ["accepted", "corrected"].includes(m.status) &&
-            fresh(db, actor, m.id),
-        )
+        .filter((m) => approved(m) && fresh(db, actor, m.id))
         .slice(0, 6);
       sources = rows.map(visibleSource).filter((s): s is Source => !!s);
       messages = prompt(actor, sources, known, names);
@@ -346,12 +392,7 @@ export async function proposeSecondaryLearning(
       db.close();
     }
     if (!rows.length) return getSecondaryLearning(conversation, actorId);
-    let proposals: {
-      kind: Kind;
-      content: string;
-      importance: number;
-      sourceIds: number[];
-    }[] = [];
+    let proposals: Proposal[] = [];
     if (sources.length) {
       const tracker = beginGeneration("memory", model);
       try {
@@ -363,41 +404,7 @@ export async function proposeSecondaryLearning(
         });
         tracker.done(result.metrics);
         if (!result.done) throw new Error("Analyse individuelle incomplète.");
-        const parsed = JSON.parse(result.content);
-        if (
-          !parsed ||
-          !Array.isArray(parsed.memories) ||
-          parsed.memories.length > 5 ||
-          Object.keys(parsed).some((k) => k !== "memories")
-        )
-          throw new Error("Propositions invalides.");
-        proposals = parsed.memories.map((p: any) => {
-          if (
-            !p ||
-            Object.keys(p).some(
-              (k) =>
-                !["kind", "content", "importance", "sourceIds"].includes(k),
-            ) ||
-            !kinds.includes(p.kind) ||
-            typeof p.content !== "string" ||
-            !p.content.trim() ||
-            p.content.length > 500 ||
-            !Number.isInteger(p.importance) ||
-            p.importance < 1 ||
-            p.importance > 5 ||
-            !Array.isArray(p.sourceIds) ||
-            !p.sourceIds.length ||
-            p.sourceIds.length > 5 ||
-            p.sourceIds.some((id: unknown) => !sources.some((s) => s.id === id))
-          )
-            throw new Error("Souvenir ou source invalide.");
-          return {
-            kind: p.kind,
-            content: p.content.trim(),
-            importance: p.importance,
-            sourceIds: [...new Set<number>(p.sourceIds)],
-          };
-        });
+        proposals = parseProposals(result.content, sources);
         tracker.finish("completed");
       } catch (e) {
         tracker.finish("failed");
@@ -423,10 +430,15 @@ export async function proposeSecondaryLearning(
           .get(actorId)
       )
         throw new MemoryWorkflowError(409, "Une proposition existe déjà.");
+      const existing = memoryRows(write, actorId);
+      const acceptedTexts = new Set<string>();
+      const sourcesById = new Map(sources.map((s) => [s.id, s]));
       for (const p of proposals) {
+        const key = normalized(p.content);
         const fingerprint = digest(normalized(p.content));
         if (
-          memoryRows(write, actorId).some(
+          acceptedTexts.has(key) ||
+          existing.some(
             (m) =>
               normalized(m.content) === normalized(p.content) &&
               fresh(write, actor, m.id),
@@ -451,15 +463,17 @@ export async function proposeSecondaryLearning(
                   .join(","),
             ),
           );
-        if (result.changes)
+        if (result.changes) {
+          acceptedTexts.add(key);
           for (const id of p.sourceIds) {
-            const s = sources.find((s) => s.id === id)!;
+            const s = sourcesById.get(id)!;
             write
               .prepare(
                 "INSERT INTO secondary_memory_sources(memory_id,message_id,excerpt,author,digest) VALUES(?,?,?,?,?)",
               )
               .run(result.lastInsertRowid, id, s.excerpt, s.author, s.digest);
           }
+        }
       }
       for (const row of rows)
         write
@@ -512,7 +526,7 @@ export function reviewSecondaryLearning(
     if (
       typeof content !== "string" ||
       !content.trim() ||
-      content.length > 500 ||
+      content.length > MAX_CONTENT ||
       (d !== "corrected" && body.content !== undefined)
     )
       throw new MemoryWorkflowError(400, "Contenu invalide.");
@@ -540,7 +554,7 @@ export function relevantSecondaryMemories(
 ) {
   const actor = actorFor(db, conversation, actorId);
   const candidates = memoryRows(db, actorId)
-    .filter((m) => ["accepted", "corrected"].includes(m.status))
+    .filter(approved)
     .map((m) => ({
       m,
       score: commonTerms(m.content, query),

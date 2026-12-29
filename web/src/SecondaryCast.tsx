@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SecondaryLearning } from "./SecondaryLearning";
+import { request } from "./api";
 
 export type SecondaryActor = {
   id: number;
@@ -37,10 +38,8 @@ export function SecondaryCast({
   const path = `/api/conversations/${conversationId}/secondary-cast`;
   useEffect(() => {
     let active = true;
-    fetch(path)
-      .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw Error(data.error);
+    request<{ actors: SecondaryActor[] }>(path)
+      .then((data) => {
         if (active) setActors(data.actors);
       })
       .catch((e) => {
@@ -54,13 +53,7 @@ export function SecondaryCast({
     setBusy(true);
     setError("");
     try {
-      const r = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error);
+      const data = await request<{ actors: SecondaryActor[] }>(path, body);
       setActors(data.actors);
       return true;
     } catch (e) {

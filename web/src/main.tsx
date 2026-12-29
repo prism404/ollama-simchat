@@ -5,6 +5,7 @@ import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import type { SecondaryActor } from "./SecondaryCast";
+import { api, post } from "./api";
 import { MESSAGE_FORMATS, parseMessage } from "../../src/chat/message-format";
 import {
   StrictMode,
@@ -76,17 +77,6 @@ const statusLabel: Record<string, string> = {
   rejected: "Refusé",
   superseded: "Remplacé",
 };
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "La requête a échoué.");
-  return data;
-}
-const post = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "Content-Type": "application/json; charset=utf-8" },
-  body: JSON.stringify(body),
-});
 
 function ArrowIcon() {
   return (

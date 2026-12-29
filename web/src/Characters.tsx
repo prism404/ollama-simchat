@@ -1,4 +1,5 @@
 import { CharacterStories } from "./StoryEditor";
+import { request } from "./api";
 import { createPortal } from "react-dom";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterEvolution } from "./CharacterEvolution";
@@ -68,21 +69,6 @@ const blank: Form = {
   exampleUser: "",
   exampleReply: "",
 };
-async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    path,
-    body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json; charset=utf-8" },
-          body: JSON.stringify(body),
-        },
-  );
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Action impossible.");
-  return data;
-}
 
 export function Characters({
   onStarted,

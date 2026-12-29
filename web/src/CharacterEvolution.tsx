@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api, request } from "./api";
 type Snapshot = {
   id: number;
   version: number;
@@ -63,12 +64,10 @@ export function CharacterEvolution({
     lessons: "",
   });
   async function load(storyId: number, signal?: AbortSignal) {
-    const response = await fetch(
+    const next = await api<Data>(
       `/api/characters/${id}/evolution${storyId ? `?storyId=${storyId}` : ""}`,
       { signal },
     );
-    const next = await response.json();
-    if (!response.ok) throw new Error(next.error);
     if (signal?.aborted) return;
     setData(next);
     if (!storyId && next.stories.length) setStory(next.stories[0].id);
@@ -198,16 +197,10 @@ export function CharacterEvolution({
                 setBusy(true);
                 setError("");
                 try {
-                  const response = await fetch(
-                    `/api/characters/${id}/evolution`,
-                    {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ storyId: story, ...form }),
-                    },
-                  );
-                  const result = await response.json();
-                  if (!response.ok) throw new Error(result.error);
+                  await request(`/api/characters/${id}/evolution`, {
+                    storyId: story,
+                    ...form,
+                  });
                   await load(story);
                   setEditing(false);
                 } catch (e) {

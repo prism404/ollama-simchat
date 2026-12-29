@@ -4,14 +4,14 @@ import {
   MemoryWorkflowError,
   parsePositiveId,
 } from "../memory/memory-types.ts";
-import { parseMessage } from "../chat/message-format.ts";
+import { parseMessage, sharedSceneText } from "../chat/message-format.ts";
 import {
   relevantSecondaryMemories,
   witnessedSql,
 } from "../memory/secondary-learning.ts";
 import type { ModelMessage } from "../chat/prompt-builder.ts";
-import { assertContextFits } from "../chat/context-budget.ts";
 import {
+  assertContextFits,
   estimateMessagesTokens,
   CONTEXT_TARGET,
 } from "../chat/context-budget.ts";
@@ -212,13 +212,6 @@ export function mainCastContext(db: DatabaseSync, id: number) {
       `SELECT name,public_role AS publicRole,main_knowledge AS mainKnowledge FROM conversation_secondary_cast WHERE conversation_id=? AND archived=0 AND present_since IS NOT NULL ORDER BY id`,
     )
     .all(id) as { name: string; publicRole: string; mainKnowledge: string }[];
-}
-export function sharedSceneText(content: string) {
-  return parseMessage(content)
-    .filter((p) => p.kind !== "thought" && p.kind !== "phone")
-    .map((p) => p.raw)
-    .join("")
-    .trim();
 }
 export function buildSecondaryTurn(
   id: number,

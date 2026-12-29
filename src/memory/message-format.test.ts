@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseMessage, visiblePersonaText } from "../chat/message-format.ts";
+import {
+  parseMessage,
+  visiblePersonaText,
+  sharedSceneText,
+} from "../chat/message-format.ts";
 test("conventions : dialogue, narration, SMS, pensées et conservation du texte", () => {
   const text =
     '*Je souris.* "Bonjour" (secret (très personnel)) **Salut** **[à: Alice] secret SMS** « Au revoir »';
@@ -30,4 +34,13 @@ test("conventions : dialogue, narration, SMS, pensées et conservation du texte"
     visiblePersonaText("Bonjour **[à: Alice] secret", "Heeju"),
     "Bonjour",
   );
+});
+test("scène partagée : aucun SMS ni monologue privé, même non fermé", () => {
+  assert.equal(
+    sharedSceneText('"Salut" (secret) **[à: Heeju] privé**'),
+    '"Salut"',
+  );
+  assert.equal(sharedSceneText("Bonjour (secret non fermé"), "Bonjour");
+  assert.equal(sharedSceneText("Bonjour **SMS non fermé"), "Bonjour");
+  assert.equal(sharedSceneText("*Un sourire.*"), "*Un sourire.*");
 });

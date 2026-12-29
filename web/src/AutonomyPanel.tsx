@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { request } from "./api";
 import type { AutonomyContext, AutonomyLevel } from "../../src/chat/autonomy";
 import {
   advanceStoryTime,
@@ -52,12 +53,7 @@ export function AutonomyPanel({
   const path = `/api/conversations/${conversationId}/autonomy`;
   useEffect(() => {
     let active = true;
-    fetch(path)
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw Error(d.error);
-        return d as AutonomyContext;
-      })
+    request<AutonomyContext>(path)
       .then((d) => {
         if (active) {
           setData(d);
@@ -77,13 +73,7 @@ export function AutonomyPanel({
     setError("");
     setNotice("");
     try {
-      const r = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const d = await r.json();
-      if (!r.ok) throw Error(d.error);
+      const d = await request<AutonomyContext>(path, body);
       setData(d);
       setStoryTime(d.storyTime);
       setNotice("Enregistré.");

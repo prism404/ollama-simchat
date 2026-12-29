@@ -19,6 +19,8 @@
     "chat:prompt": "node src/chat/check-prompt.ts",
     "test:memory": "node --test src/memory/*.test.ts",
     "test:launcher": "node --test src/dev/launcher.test.ts",
+    "test": "node --test src/memory/*.test.ts src/dev/*.test.ts",
+    "verify": "npm run format:check && npm run typecheck && npm test && npm run web:build",
     "memory:propose": "node src/memory/check-memory-candidates.ts",
     "web": "vite --config web/vite.config.ts",
     "web:build": "tsc -p web/tsconfig.json && vite build --config web/vite.config.ts",

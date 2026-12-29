@@ -3,6 +3,7 @@ import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { PersonalityGuide } from "./PersonalityGuide";
+import { request } from "./api";
 import {
   PERSONA_FIELDS,
   PERSONA_PROFILE_LIMIT,
@@ -148,9 +149,7 @@ export function Personas({
     });
   }
   async function load() {
-    const response = await fetch("/api/personas");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
+    const data = await request<{ personas: Persona[] }>("/api/personas");
     setItems(data.personas);
   }
   useEffect(() => {
@@ -355,16 +354,10 @@ export function Personas({
           setError("");
           setNotice("");
           try {
-            const response = await fetch(
+            const result = await request<{ id: number }>(
               id ? `/api/personas/${id}` : "/api/personas",
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(form),
-              },
+              form,
             );
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error);
             const saved = {
               ...form,
               name: form.name.trim(),
