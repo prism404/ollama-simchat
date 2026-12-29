@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { chooseInitiative, validStoryTime } from "../chat/autonomy.ts";
+import { advanceStoryTime } from "../chat/autonomy.ts";
 const directory = mkdtempSync(join(tmpdir(), "simchat-autonomy-"));
 process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
 execFileSync(process.execPath, ["src/db/init.ts"], { env: process.env });
@@ -109,6 +110,7 @@ test("autonomie : suivre un souvenir de promesse validé avec source et empêche
   });
   assert.equal(data.threads[0].sourceMessageId, source.id);
   assert.equal(data.threads[0].due, null);
+  assert.ok(!data.agendaCandidates?.some((c) => c.id === memory));
   assert.throws(
     () =>
       updateAutonomy(a.conversationId, {
@@ -179,6 +181,121 @@ test("autonomie : réglages isolés, échéances fictives et projets persistants
       .get(data.threads[0].id)?.status,
     "completed",
   );
+});
+test("agenda : date, participants et lieu éditables, priorité aux échéances proches", () => {
+  const a = story(),
+    b = story();
+  updateAutonomy(a.conversationId, {
+    action: "settings",
+    level: "balanced",
+    storyTime: "2026-10-10T18:00",
+  });
+  const created = updateAutonomy(a.conversationId, {
+    action: "add",
+    type: "event",
+    title: "Sortie",
+    description: "Avec le groupe",
+    due: "2026-10-11T12:00",
+    participants: "Rina et Mina",
+    location: "Café",
+  });
+  const id = created.threads[0].id;
+  assert.equal(created.threads[0].participants, "Rina et Mina");
+  assert.match(
+    buildModelMessages(loadConversationContext(a.conversationId), "Salut")[0]
+      .content,
+    /upcoming/,
+  );
+  assert.throws(
+    () =>
+      updateAutonomy(b.conversationId, {
+        action: "edit",
+        id,
+        type: "event",
+        title: "Autre",
+        description: "",
+        due: "",
+      }),
+    /introuvable/,
+  );
+  const updated = updateAutonomy(a.conversationId, {
+    action: "edit",
+    id,
+    type: "event",
+    title: "Sortie",
+    description: "Report",
+    due: "2026-10-12T12:00",
+    participants: "Rina et Mina",
+    location: "Parc",
+  });
+  assert.equal(updated.threads[0].location, "Parc");
+});
+
+test("agenda : une promesse datée issue d'un souvenir validé conserve son échéance", () => {
+  const a = story(),
+    id = a.conversationId;
+  const ctx = loadConversationContext(id);
+  const source = saveCharacterMessage(
+    id,
+    character.id,
+    "On se retrouve le 2026-10-11T12:00.",
+  );
+  const memory = Number(
+    db
+      .prepare(
+        "INSERT INTO memory_items(story_id,character_id,persona_id,relationship_id,memory_type,scope,title,content,review_status,source_conversation_id,event_datetime) VALUES(?,?,?,?,'promise','relationship','Rendez-vous','Rendez-vous à midi.','approved',?,'2026-10-11T12:00')",
+      )
+      .run(ctx.story.id, character.id, ctx.persona.id, ctx.relationship.id, id)
+      .lastInsertRowid,
+  );
+  db.prepare(
+    "INSERT INTO memory_sources(memory_id,message_id) VALUES(?,?)",
+  ).run(memory, source.id);
+  assert.ok(getAutonomy(id).agendaCandidates?.some((c) => c.id === memory));
+  assert.equal(
+    updateAutonomy(id, { action: "fromMemory", memoryId: memory }).threads[0]
+      .due,
+    "2026-10-11T12:00",
+  );
+});
+test("timeskip : confirmation des échéances, chronologie persistante sans inventer des paroles", () => {
+  const a = story(),
+    b = story();
+  const id = a.conversationId;
+  saveCharacterMessage(id, character.id, "Bonjour");
+  updateAutonomy(id, {
+    action: "settings",
+    level: "balanced",
+    storyTime: "2026-10-31T23:00",
+  });
+  const state = updateAutonomy(id, {
+    action: "add",
+    type: "event",
+    title: "Rendez-vous",
+    description: "Au café",
+    due: "2026-11-01T10:00",
+  });
+  const request = {
+    action: "timeskip",
+    expectedTime: state.storyTime,
+    minutes: 1440,
+    note: "Journée calme",
+    acknowledgedIds: [] as number[],
+  };
+  assert.equal(advanceStoryTime(state.storyTime, 1440), "2026-11-01T23:00");
+  assert.throws(() => updateAutonomy(id, request), /engagements/);
+  assert.equal(rows(id).length, 1);
+  const done = updateAutonomy(id, {
+    ...request,
+    acknowledgedIds: [state.threads[0].id],
+  });
+  assert.equal(done.storyTime, "2026-11-01T23:00");
+  assert.equal(done.threads[0].status, "open");
+  assert.equal(rows(id).at(-1)?.sender_type, "narrator");
+  assert.match(String(rows(id).at(-1)?.content), /Journée calme/);
+  assert.equal(getAutonomy(b.conversationId).storyTime, "");
+  assert.throws(() => updateAutonomy(id, request), /horloge/);
+  assert.equal(rows(id).length, 2);
 });
 test("autonomie : rythme adaptatif et un seul appel de génération, délai persistant", async () => {
   const a = story();

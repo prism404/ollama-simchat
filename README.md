@@ -200,6 +200,14 @@ recent messages; up to four are included per prompt, with priority for due ones.
 Accepted or corrected character promises/events can be explicitly tracked in the
 memory panel. The fictional clock and project completion are manual for now.
 No background scheduling or automatic state changes, no schema migration.
+
+### Agenda narratif et sauts temporels
+
+Dans **Histoire et continuité → Autonomie du personnage**, l'agenda regroupe les engagements ouverts. Chaque repère peut être modifié, daté, associé à un lieu et à des participants (simples noms pour l'instant). Les souvenirs validés de type événement/promesse avec une source du personnage sont proposés dans cette section ; la joueuse confirme ceux qui sont encore ouverts. Une échéance locale complète déjà validée est conservée, sans compléter une date partielle.
+
+Les échéances atteintes et celles des prochaines 24 heures fictives sont prioritaires dans le prompt (maximum quatre projets). Une date atteinte ne clôture pas un engagement. Le temps réel du PC ne fait pas avancer l'histoire.
+
+Après avoir défini l'horloge fictive, **Avancer dans le temps** permet un saut de 1 h à 30 jours. Si des engagements traversent l'intervalle, ils sont listés et doivent être confirmés ; ils restent ouverts. Le saut ajoute un repère de narration dans les messages et modifie l'horloge dans une même transaction. Aucun dialogue du persona ni événement intermédiaire non établi n'est inventé. Un repère de transition facultatif permet à la joueuse de préciser ce qui s'est passé. Aucun appel Ollama supplémentaire, aucune migration.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

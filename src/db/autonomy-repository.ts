@@ -5,6 +5,8 @@ import {
   AUTONOMY_LEVELS,
   readAutonomySettings,
   validStoryTime,
+  advanceStoryTime,
+  dueBetween,
   type AutonomyContext,
   type NarrativeThread,
 } from "../chat/autonomy.ts";
@@ -39,7 +41,10 @@ export function readAutonomy(
   );
   const threads = db
     .prepare(
-      `SELECT t.id,t.title,t.description,t.due_story_datetime AS due,t.status,t.importance,t.thread_type AS type,t.source_message_id AS sourceMessageId FROM story_threads t WHERE t.story_id=? AND t.initiated_by_type='character' AND t.initiated_by_id=? AND t.visibility='visible' AND t.status IN ('open','announced','in_progress') AND (t.source_message_id IS NULL OR EXISTS (SELECT 1 FROM messages m WHERE m.id=t.source_message_id AND m.conversation_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id))) ORDER BY CASE WHEN ?!='' AND t.due_story_datetime IS NOT NULL AND t.due_story_datetime<=? THEN 0 ELSE 1 END,t.importance DESC,t.id DESC LIMIT 30`,
+      `SELECT t.id,t.title,t.description,t.due_story_datetime AS due,t.status,t.importance,t.thread_type AS type,t.source_message_id AS sourceMessageId,
+        CASE WHEN json_valid(t.trigger_conditions_json) THEN json_extract(t.trigger_conditions_json,'$.participants') END AS participants,
+        CASE WHEN json_valid(t.trigger_conditions_json) THEN json_extract(t.trigger_conditions_json,'$.location') END AS location
+        FROM story_threads t WHERE t.story_id=? AND t.initiated_by_type='character' AND t.initiated_by_id=? AND t.visibility='visible' AND t.status IN ('open','announced','in_progress') AND (t.source_message_id IS NULL OR EXISTS (SELECT 1 FROM messages m WHERE m.id=t.source_message_id AND m.conversation_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id))) ORDER BY CASE WHEN ?!='' AND t.due_story_datetime IS NOT NULL AND t.due_story_datetime<=? THEN 0 WHEN t.due_story_datetime IS NOT NULL THEN 1 ELSE 2 END,t.due_story_datetime ASC,t.importance DESC,t.id DESC LIMIT 30`,
     )
     .all(
       storyId,
@@ -78,10 +83,37 @@ export function getAutonomy(id: number) {
   const db = openDatabase();
   try {
     const s = scope(db, id);
-    return readAutonomy(db, id, s.storyId, s.characterId, s.tone);
+    return withCandidates(
+      db,
+      id,
+      s,
+      readAutonomy(db, id, s.storyId, s.characterId, s.tone),
+    );
   } finally {
     db.close();
   }
+}
+function withCandidates(
+  db: DatabaseSync,
+  id: number,
+  s: ReturnType<typeof scope>,
+  state: AutonomyContext,
+) {
+  const agendaCandidates = db
+    .prepare(
+      `SELECT m.id,m.title,m.content,m.event_datetime AS due
+    FROM memory_items m WHERE m.source_conversation_id=? AND m.story_id=? AND m.character_id=?
+    AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active'
+    AND m.memory_type IN ('promise','event')
+    AND EXISTS (SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND msg.conversation_id=? AND msg.sender_type='character' AND msg.character_id=?)
+    AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages c ON c.supersedes_message_id=ms.message_id WHERE ms.memory_id=m.id)
+    AND NOT EXISTS (SELECT 1 FROM story_threads t WHERE t.story_id=m.story_id AND json_valid(t.trigger_conditions_json) AND json_extract(t.trigger_conditions_json,'$.memoryId')=m.id)
+    ORDER BY m.id DESC LIMIT 20`,
+    )
+    .all(id, s.storyId, s.characterId, id, s.characterId) as NonNullable<
+    AutonomyContext["agendaCandidates"]
+  >;
+  return { ...state, agendaCandidates };
 }
 export function updateAutonomy(id: number, body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body))
@@ -118,7 +150,7 @@ export function updateAutonomy(id: number, body: unknown) {
       // become a project. The explicit user action confirms it is still open.
       const memory = db
         .prepare(
-          `SELECT m.id,m.title,m.content,m.memory_type,m.importance, (SELECT ms.message_id FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND msg.conversation_id=? AND msg.sender_type='character' AND msg.character_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=msg.id) ORDER BY msg.sequence_number DESC LIMIT 1) AS sourceId FROM memory_items m WHERE m.id=? AND m.source_conversation_id=? AND m.story_id=? AND m.character_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND m.memory_type IN ('promise','event') AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id WHERE ms.memory_id=m.id)`,
+          `SELECT m.id,m.title,m.content,m.memory_type,m.importance,m.event_datetime, (SELECT ms.message_id FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND msg.conversation_id=? AND msg.sender_type='character' AND msg.character_id=? AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=msg.id) ORDER BY msg.sequence_number DESC LIMIT 1) AS sourceId FROM memory_items m WHERE m.id=? AND m.source_conversation_id=? AND m.story_id=? AND m.character_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND m.memory_type IN ('promise','event') AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id WHERE ms.memory_id=m.id)`,
         )
         .get(
           id,
@@ -161,7 +193,7 @@ export function updateAutonomy(id: number, body: unknown) {
           "Ce souvenir est trop long : ajoute un repère court dans Histoire et continuité.",
         );
       db.prepare(
-        "INSERT INTO story_threads(story_id,title,description,thread_type,status,initiated_by_type,initiated_by_id,source_message_id,importance,trigger_conditions_json) VALUES(?,?,?,?,'open','character',?,?,?,?)",
+        "INSERT INTO story_threads(story_id,title,description,thread_type,status,initiated_by_type,initiated_by_id,source_message_id,importance,trigger_conditions_json,due_story_datetime) VALUES(?,?,?,?,'open','character',?,?,?,?,?)",
       ).run(
         s.storyId,
         String(memory.title),
@@ -171,11 +203,23 @@ export function updateAutonomy(id: number, body: unknown) {
         Number(memory.sourceId),
         Number(memory.importance),
         JSON.stringify({ memoryId: Number(b.memoryId) }),
+        validStoryTime(memory.event_datetime) && memory.event_datetime
+          ? memory.event_datetime
+          : null,
       );
     } else if (
-      b.action === "add" &&
+      (b.action === "add" || b.action === "edit") &&
       Object.keys(b).every((k) =>
-        ["action", "title", "description", "due", "type"].includes(k),
+        [
+          "action",
+          "id",
+          "title",
+          "description",
+          "due",
+          "type",
+          "participants",
+          "location",
+        ].includes(k),
       ) &&
       typeof b.title === "string" &&
       b.title.trim() &&
@@ -183,23 +227,134 @@ export function updateAutonomy(id: number, body: unknown) {
       typeof b.description === "string" &&
       b.description.length <= 300 &&
       validStoryTime(b.due) &&
+      (b.participants === undefined ||
+        (typeof b.participants === "string" && b.participants.length <= 160)) &&
+      (b.location === undefined ||
+        (typeof b.location === "string" && b.location.length <= 120)) &&
       ["goal", "plan", "promise", "event"].includes(String(b.type))
     ) {
       const state = readAutonomy(db, id, s.storyId, s.characterId, s.tone);
-      if (state.threads.length >= 30)
+      if (b.action === "edit") {
+        if (
+          !Number.isSafeInteger(b.id) ||
+          !state.threads.some((t) => t.id === b.id)
+        )
+          throw new MemoryWorkflowError(
+            404,
+            "Projet introuvable ou déjà clos.",
+          );
+        const old = db
+          .prepare(
+            "SELECT trigger_conditions_json FROM story_threads WHERE id=?",
+          )
+          .get(Number(b.id));
+        db.prepare(
+          "UPDATE story_threads SET title=?,description=?,thread_type=?,due_story_datetime=?,trigger_conditions_json=? WHERE id=?",
+        ).run(
+          b.title.trim(),
+          b.description.trim(),
+          String(b.type),
+          b.due || null,
+          JSON.stringify({
+            ...toneObject(old?.trigger_conditions_json),
+            participants: b.participants ?? "",
+            location: b.location ?? "",
+          }),
+          Number(b.id),
+        );
+      } else {
+        if (b.id !== undefined)
+          throw new MemoryWorkflowError(400, "Paramètres invalides.");
+        if (state.threads.length >= 30)
+          throw new MemoryWorkflowError(
+            409,
+            "Termine un projet avant d’en ajouter un autre.",
+          );
+        db.prepare(
+          "INSERT INTO story_threads(story_id,title,description,thread_type,status,initiated_by_type,initiated_by_id,due_story_datetime,trigger_conditions_json) VALUES(?,?,?,?,'open','character',?,?,?)",
+        ).run(
+          s.storyId,
+          b.title.trim(),
+          b.description.trim(),
+          String(b.type),
+          s.characterId,
+          b.due || null,
+          JSON.stringify({
+            participants: b.participants ?? "",
+            location: b.location ?? "",
+          }),
+        );
+      }
+    } else if (
+      b.action === "timeskip" &&
+      Object.keys(b).every((k) =>
+        [
+          "action",
+          "expectedTime",
+          "minutes",
+          "note",
+          "acknowledgedIds",
+        ].includes(k),
+      ) &&
+      typeof b.expectedTime === "string" &&
+      Number.isSafeInteger(b.minutes) &&
+      Number(b.minutes) > 0 &&
+      Number(b.minutes) <= 31 * 24 * 60 &&
+      typeof b.note === "string" &&
+      b.note.length <= 500 &&
+      Array.isArray(b.acknowledgedIds) &&
+      b.acknowledgedIds.every((n) => Number.isSafeInteger(n) && n > 0)
+    ) {
+      const state = readAutonomy(db, id, s.storyId, s.characterId, s.tone);
+      if (!state.storyTime || b.expectedTime !== state.storyTime)
         throw new MemoryWorkflowError(
           409,
-          "Termine un projet avant d’en ajouter un autre.",
+          "L’horloge a changé ou n’est pas encore définie. Actualise la page.",
         );
+      const next = advanceStoryTime(state.storyTime, Number(b.minutes));
+      if (!next || !validStoryTime(next))
+        throw new MemoryWorkflowError(400, "Date d’arrivée invalide.");
+      const crossed = dueBetween(state.threads, state.storyTime, next);
+      const acknowledged = new Set(b.acknowledgedIds);
+      if (crossed.some((t) => !acknowledged.has(t.id)))
+        throw new MemoryWorkflowError(
+          409,
+          "Des engagements sont atteints pendant ce saut. Vérifie l’agenda avant de confirmer.",
+        );
+      if (
+        !db
+          .prepare("SELECT 1 FROM messages WHERE conversation_id=? LIMIT 1")
+          .get(id)
+      )
+        throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
       db.prepare(
-        "INSERT INTO story_threads(story_id,title,description,thread_type,status,initiated_by_type,initiated_by_id,due_story_datetime) VALUES(?,?,?,?,'open','character',?,?)",
+        "UPDATE stories SET tone_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
       ).run(
+        JSON.stringify({
+          ...s.tone,
+          simchatAutonomy: { level: state.level, storyTime: next },
+        }),
         s.storyId,
-        b.title.trim(),
-        b.description.trim(),
-        String(b.type),
-        s.characterId,
-        b.due || null,
+      );
+      const sequence = Number(
+        db
+          .prepare(
+            "SELECT COALESCE(MAX(sequence_number),0)+1 AS n FROM messages WHERE conversation_id=?",
+          )
+          .get(id)?.n,
+      );
+      db.prepare(
+        "INSERT INTO messages(conversation_id,sequence_number,sender_type,content,metadata_json) VALUES(?,?,'narrator',?,?)",
+      ).run(
+        id,
+        sequence,
+        `Saut temporel validé : de ${state.storyTime} à ${next}. ${b.note.trim() ? "Repère fourni : " + b.note.trim() + " " : ""}Les événements intermédiaires non établis restent indéterminés.`,
+        JSON.stringify({
+          kind: "timeskip",
+          from: state.storyTime,
+          to: next,
+          crossed: crossed.map((t) => t.id),
+        }),
       );
     } else if (
       b.action === "resolve" &&
@@ -216,14 +371,19 @@ export function updateAutonomy(id: number, body: unknown) {
       ).run(b.status, Number(b.id));
     } else
       throw new MemoryWorkflowError(400, "Paramètres d’autonomie invalides.");
-    const result = readAutonomy(
+    const result = withCandidates(
       db,
       id,
-      s.storyId,
-      s.characterId,
-      toneObject(
-        db.prepare("SELECT tone_json FROM stories WHERE id=?").get(s.storyId)
-          ?.tone_json,
+      s,
+      readAutonomy(
+        db,
+        id,
+        s.storyId,
+        s.characterId,
+        toneObject(
+          db.prepare("SELECT tone_json FROM stories WHERE id=?").get(s.storyId)
+            ?.tone_json,
+        ),
       ),
     );
     db.exec("COMMIT");

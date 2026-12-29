@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import type { AutonomyContext, AutonomyLevel } from "../../src/chat/autonomy";
+import {
+  advanceStoryTime,
+  agendaTiming,
+  dueBetween,
+} from "../../src/chat/autonomy";
 
 const levels: { value: AutonomyLevel; label: string; description: string }[] = [
   {
@@ -22,9 +27,11 @@ const levels: { value: AutonomyLevel; label: string; description: string }[] = [
 export function AutonomyPanel({
   conversationId,
   disabled,
+  onTimeskip,
 }: {
   conversationId: number;
   disabled: boolean;
+  onTimeskip?: () => void;
 }) {
   const [data, setData] = useState<AutonomyContext | null>(null);
   const [level, setLevel] = useState<AutonomyLevel>("balanced"),
@@ -33,6 +40,12 @@ export function AutonomyPanel({
     [description, setDescription] = useState(""),
     [due, setDue] = useState(""),
     [type, setType] = useState("goal");
+  const [participants, setParticipants] = useState(""),
+    [location, setLocation] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const [skipMinutes, setSkipMinutes] = useState(1440),
+    [skipNote, setSkipNote] = useState(""),
+    [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -72,6 +85,7 @@ export function AutonomyPanel({
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
       setData(d);
+      setStoryTime(d.storyTime);
       setNotice("Enregistré.");
       return true;
     } catch (e) {
@@ -82,6 +96,22 @@ export function AutonomyPanel({
     }
   }
   const locked = disabled || busy || !data;
+  const nextTime = advanceStoryTime(data?.storyTime ?? "", skipMinutes);
+  const crossed = data
+    ? dueBetween(data.threads, data.storyTime, nextTime)
+    : [];
+  useEffect(() => {
+    setAck(false);
+  }, [data, skipMinutes]);
+  function resetForm() {
+    setEditing(null);
+    setTitle("");
+    setDescription("");
+    setDue("");
+    setParticipants("");
+    setLocation("");
+    setType("goal");
+  }
   return (
     <section className="memory-card autonomy-panel">
       <h3>Autonomie du personnage</h3>
@@ -153,8 +183,8 @@ export function AutonomyPanel({
           </button>
         </fieldset>
       </form>
-      <details className="autonomy-threads">
-        <summary>Projets et engagements ({data?.threads.length ?? 0})</summary>
+      <details className="autonomy-threads" open>
+        <summary>Agenda narratif ({data?.threads.length ?? 0})</summary>
         <p className="muted">
           Les projets restent ouverts jusqu’à ce que tu les clôtures ; une date
           atteinte ne signifie pas qu’un événement a eu lieu.
@@ -167,14 +197,37 @@ export function AutonomyPanel({
                 <small>
                   {" "}
                   · {t.due.replace("T", " ")}
-                  {data.storyTime && t.due <= data.storyTime
+                  {agendaTiming(t.due, data.storyTime) === "due"
                     ? " · À reprendre"
-                    : ""}
+                    : agendaTiming(t.due, data.storyTime) === "upcoming"
+                      ? " · Dans les 24 h"
+                      : ""}
                 </small>
               )}
               <p>{t.description}</p>
+              {(t.participants || t.location) && (
+                <small>
+                  {[t.participants, t.location].filter(Boolean).join(" · ")}
+                </small>
+              )}
             </div>
             <div className="actions">
+              <button
+                type="button"
+                className="text-button"
+                disabled={locked}
+                onClick={() => {
+                  setEditing(t.id);
+                  setTitle(t.title);
+                  setDescription(t.description);
+                  setDue(t.due ?? "");
+                  setType(t.type);
+                  setParticipants(t.participants ?? "");
+                  setLocation(t.location ?? "");
+                }}
+              >
+                Modifier
+              </button>
               <button
                 className="secondary"
                 disabled={locked}
@@ -204,18 +257,57 @@ export function AutonomyPanel({
             </div>
           </div>
         ))}
+        {!!data?.agendaCandidates?.length && (
+          <details>
+            <summary>
+              Engagements retrouvés dans les souvenirs (
+              {data.agendaCandidates.length})
+            </summary>
+            <p className="muted">
+              Confirme uniquement les événements encore à venir ou non résolus.
+            </p>
+            {data.agendaCandidates.map((c) => (
+              <div className="autonomy-thread" key={c.id}>
+                <div>
+                  <strong>{c.title}</strong>
+                  <p>{c.content}</p>
+                  {c.due && <small>{c.due}</small>}
+                </div>
+                <button
+                  className="secondary"
+                  disabled={locked}
+                  onClick={() =>
+                    void write({ action: "fromMemory", memoryId: c.id })
+                  }
+                >
+                  Suivre
+                </button>
+              </div>
+            ))}
+          </details>
+        )}
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await write({ action: "add", title, description, due, type })) {
-              setTitle("");
-              setDescription("");
-              setDue("");
-            }
+            if (
+              await write({
+                action: editing === null ? "add" : "edit",
+                ...(editing !== null ? { id: editing } : {}),
+                title,
+                description,
+                due,
+                type,
+                participants,
+                location,
+              })
+            )
+              resetForm();
           }}
         >
           <fieldset disabled={locked}>
-            <legend>Nouveau repère</legend>
+            <legend>
+              {editing === null ? "Nouveau repère" : "Modifier le repère"}
+            </legend>
             <div className="autonomy-form-grid">
               <label className="character-field">
                 Intitulé
@@ -254,11 +346,125 @@ export function AutonomyPanel({
                 onChange={(e) => setDue(e.target.value)}
               />
             </label>
+            <div className="autonomy-form-grid">
+              <label className="character-field">
+                Participants
+                <input
+                  value={participants}
+                  maxLength={160}
+                  onChange={(e) => setParticipants(e.target.value)}
+                  placeholder="Heeju, Rina, amis du groupe"
+                />
+              </label>
+              <label className="character-field">
+                Lieu
+                <input
+                  value={location}
+                  maxLength={120}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Studio de répétition"
+                />
+              </label>
+            </div>
             <button className="secondary" disabled={locked || !title.trim()}>
-              Ajouter le projet
+              {editing === null
+                ? "Ajouter à l’agenda"
+                : "Enregistrer la modification"}
             </button>
+            {editing !== null && (
+              <button type="button" className="text-button" onClick={resetForm}>
+                Annuler la modification
+              </button>
+            )}
           </fieldset>
         </form>
+      </details>
+      <details className="autonomy-threads">
+        <summary>Avancer dans le temps</summary>
+        {!data?.storyTime ? (
+          <p className="muted">
+            Enregistre d’abord la date et l’heure de l’histoire.
+          </p>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                await write({
+                  action: "timeskip",
+                  expectedTime: data.storyTime,
+                  minutes: skipMinutes,
+                  note: skipNote,
+                  acknowledgedIds: crossed.map((t) => t.id),
+                })
+              ) {
+                setAck(false);
+                setSkipNote("");
+                onTimeskip?.();
+              }
+            }}
+          >
+            <label className="character-field">
+              Durée
+              <select
+                value={skipMinutes}
+                onChange={(e) => {
+                  setSkipMinutes(Number(e.target.value));
+                  setAck(false);
+                }}
+              >
+                <option value={60}>1 heure</option>
+                <option value={360}>6 heures</option>
+                <option value={1440}>1 jour</option>
+                <option value={4320}>3 jours</option>
+                <option value={10080}>1 semaine</option>
+                <option value={43200}>30 jours</option>
+              </select>
+            </label>
+            <p className="muted">Arrivée : {nextTime.replace("T", " ")}</p>
+            {!!crossed.length && (
+              <div>
+                <strong>Engagements atteints pendant le saut</strong>
+                <ul>
+                  {crossed.map((t) => (
+                    <li key={t.id}>
+                      {t.title} · {t.due?.replace("T", " ")}
+                    </li>
+                  ))}
+                </ul>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={ack}
+                    onChange={(e) => setAck(e.target.checked)}
+                  />{" "}
+                  Je garde ces événements ouverts ; rien n’est considéré comme
+                  réalisé.
+                </label>
+              </div>
+            )}
+            <label className="character-field">
+              Repère de transition (facultatif)
+              <textarea
+                maxLength={500}
+                rows={2}
+                value={skipNote}
+                onChange={(e) => setSkipNote(e.target.value)}
+                placeholder="Le quotidien a été calme, sans événement particulier."
+              />
+            </label>
+            <button
+              className="secondary"
+              disabled={locked || !nextTime || (!!crossed.length && !ack)}
+            >
+              Confirmer le saut temporel
+            </button>
+            <p className="muted">
+              Aucune action ni parole n’est inventée pendant le saut. Les
+              engagements restent ouverts.
+            </p>
+          </form>
+        )}
       </details>
     </section>
   );

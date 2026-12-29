@@ -64,11 +64,13 @@ export function StoryEditor({
   conversationId,
   onBack,
   onChanged,
+  onTimeskip,
   model = "",
 }: {
   conversationId: number;
   onBack: () => void;
   onChanged: () => Promise<void>;
+  onTimeskip?: () => void;
   model?: string;
 }) {
   const [data, setData] = useState<Data | null>(null),
@@ -227,6 +229,7 @@ export function StoryEditor({
           <AutonomyPanel
             conversationId={conversationId}
             disabled={busy || summaryBusy}
+            onTimeskip={onTimeskip}
           />
           <form
             className="character-form"

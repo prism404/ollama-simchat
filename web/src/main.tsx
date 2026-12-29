@@ -1248,6 +1248,12 @@ function App() {
             conversationId={selected}
             model={model}
             onBack={() => setTab("chat")}
+            onTimeskip={() =>
+              setHistoryRevisions((previous) => ({
+                ...previous,
+                [selected]: (previous[selected] ?? 0) + 1,
+              }))
+            }
             onChanged={async () => {
               const data = await api<{ conversations: Conversation[] }>(
                 "/api/conversations",
