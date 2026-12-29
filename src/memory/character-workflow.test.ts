@@ -5,6 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
+import {
+  applyPreset,
+  splitPersonality,
+  toggleTrait,
+  composeTraits,
+} from "../../web/src/character-personality.ts";
 const directory = mkdtempSync(join(tmpdir(), "character-workflow-"));
 const previousPath = process.env.CHARACTER_CHAT_DB;
 process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
@@ -54,6 +60,44 @@ after(async () => {
   if (previousPath === undefined) delete process.env.CHARACTER_CHAT_DB;
   else process.env.CHARACTER_CHAT_DB = previousPath;
   rmSync(directory, { recursive: true, force: true });
+});
+
+test("personnalité rapide : archétype modifiable, nuances conservées et comportements transmis une seule fois", () => {
+  const custom = "Il apprécie les longues promenades.";
+  const initial = applyPreset(custom, "slow-burn");
+  assert.equal(splitPersonality(initial).selected.length, 5);
+  const changed = toggleTrait(initial, "outgoing");
+  assert.equal(splitPersonality(changed).custom, custom);
+  assert.ok(splitPersonality(changed).selected.includes("outgoing"));
+  assert.ok(!splitPersonality(changed).selected.includes("reserved"));
+  assert.equal(
+    splitPersonality(toggleTrait(changed, "outgoing")).selected.length,
+    4,
+  );
+  assert.equal(
+    splitPersonality(
+      composeTraits(splitPersonality(changed).selected, "Une nuance \n\n"),
+    ).custom,
+    "Une nuance \n\n",
+  );
+  assert.equal(splitPersonality(applyPreset(changed, "rival")).custom, custom);
+  const character = saveCharacter({ name: "Alex", personality: changed });
+  assert.equal(getCharacter(character.id).form.personality, changed);
+  const story = startStory(character.id, {
+    title: "Rencontre",
+    personaName: "Sam",
+    relationship: "Inconnus",
+    location: "Parc",
+    scene: "Ils se croisent.",
+  });
+  const prompt = buildModelMessages(
+    loadConversationContext(story.conversationId),
+    "Bonjour",
+  )[0].content;
+  for (const line of changed.split("\n"))
+    assert.equal(prompt.split(line).length, 2);
+  assert.ok(!prompt.includes("Observe et parle peu avec les inconnus"));
+  assert.ok(!prompt.includes("Slow burn"));
 });
 
 test("création HTTP UTF-8 : première fiche validée et exemple lié à sa version", async () => {

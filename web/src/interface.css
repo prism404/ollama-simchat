@@ -655,6 +655,109 @@ main {
 .character-form {
   max-width: 980px;
 }
+.character-form.character-creation-form {
+  max-width: none;
+}
+.character-personality {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.character-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.character-section-heading h3,
+.character-section-heading p {
+  margin: 0;
+}
+.character-preset-grid,
+.character-trait-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+button.character-preset {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 12px 14px;
+}
+.character-preset small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.character-trait-group {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.character-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.character-chip {
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+button.character-preset:hover:not(:disabled),
+button.character-chip:hover:not(:disabled),
+button.character-preset[aria-pressed="true"],
+button.character-chip[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--brand);
+  color: var(--ink);
+}
+.trait-count {
+  flex-shrink: 0;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+.character-personality .character-field {
+  margin-bottom: 0;
+}
+.trait-preview {
+  font-size: 12px;
+}
+.character-optional {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin: 10px 0;
+  padding: 14px 18px;
+}
+.character-optional > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.character-optional > summary small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 8px;
+}
+.character-optional[open] > summary {
+  margin-bottom: 16px;
+}
 .character-form fieldset,
 .memory-card,
 .character-chat-row,

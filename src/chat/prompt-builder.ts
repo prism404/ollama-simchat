@@ -174,6 +174,7 @@ ${formatData(context.character.core.biography)}
 
 Personnalité :
 ${formatData(context.character.core.personality)}
+Ces tendances ne sont pas un scénario : adapte-les à la situation, respecte les nuances explicites et ne cherche pas à toutes les manifester dans chaque réponse.
 
 Valeurs :
 ${formatData(context.character.core.values)}

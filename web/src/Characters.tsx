@@ -3,8 +3,7 @@ import { request } from "./api";
 import { createPortal } from "react-dom";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterEvolution } from "./CharacterEvolution";
-import { CHARACTER_TEMPLATE } from "./character-template";
-import { PersonalityGuide } from "./PersonalityGuide";
+import { CharacterPersonality } from "./CharacterPersonality";
 import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
 
@@ -57,12 +56,12 @@ const blank: Form = {
   examples: [],
   name: "",
   pronouns: "",
-  description: CHARACTER_TEMPLATE,
+  description: "",
   personality: "",
   values: "",
   motivations: "",
   tone: "Naturel et contemporain",
-  humor: "Sarcasme léger",
+  humor: "",
   responseLength: "1 à 3 phrases",
   boundaries: "",
   exampleSituation: "",
@@ -553,8 +552,8 @@ export function Characters({
               : "Un nouveau personnage"}
           </h2>
           <p className="muted">
-            Écris simplement ce qui compte. Tu pourras affiner sa fiche plus
-            tard.
+            Commence par son identité et quelques tendances. Tout le reste est
+            facultatif : tu pourras l’affiner au fil de l’histoire.
           </p>
           {detail && (
             <button
@@ -583,11 +582,15 @@ export function Characters({
             />
           )}
           <form
+            onInvalidCapture={(e) => {
+              const details = (e.target as HTMLElement).closest("details");
+              if (details) details.open = true;
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               void save();
             }}
-            className="character-form"
+            className="character-form character-creation-form"
           >
             <fieldset disabled={busy}>
               <legend>01 · Présentation</legend>
@@ -628,25 +631,51 @@ export function Characters({
               </div>
               {field(
                 "description",
-                "En quelques mots",
-                "Son identité, son quotidien, ce qui le rend unique.",
-                20,
+                "L’essentiel de son histoire · facultatif",
+                "Ex. 29 ans, guitariste, vient de rejoindre une nouvelle équipe. Quelques faits stables et un objectif suffisent.",
+                4,
               )}
               <p className="muted">
-                Remplace les indications entre crochets par des faits concrets.
-                Laisse indéterminé ce que tu ne souhaites pas définir. Ce modèle
-                guide la création ; il ne garantit pas à lui seul le réalisme du
-                modèle IA.
+                Garde ici les faits fondamentaux. Le contexte de sa rencontre
+                avec ton persona appartient à l’histoire, ses souvenirs se
+                construiront ensuite.
               </p>
+            </fieldset>
+            <fieldset disabled={busy}>
+              <legend>02 · Sa personnalité</legend>
+              <CharacterPersonality
+                value={form.personality}
+                onChange={(text) => update("personality", text)}
+                disabled={busy || mediaBusy}
+              />
+              <div className="field-row">
+                {field(
+                  "tone",
+                  "Sa voix · facultatif",
+                  "Naturel, direct, doux…",
+                  2,
+                )}
+                {field(
+                  "humor",
+                  "Humour · facultatif",
+                  "Sarcasme léger, humour sec…",
+                  2,
+                )}
+              </div>
+            </fieldset>
+            <details className="character-optional">
+              <summary>
+                Apparence et images{" "}
+                <small>
+                  Facultatif{mediaDirty ? " · images à enregistrer" : ""}
+                </small>
+              </summary>
               {field(
                 "appearance",
                 "Apparence physique",
-                "Âge apparent adulte, forme du visage, yeux, cheveux, silhouette, signes distinctifs et vêtements habituels. Sépare les traits stables de la tenue de la scène.",
-                10,
+                "Quelques détails stables : silhouette, cheveux, signes distinctifs…",
+                4,
               )}
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>Images et apparence</legend>
               <CharacterGallery
                 ref={gallery}
                 id={detail?.id}
@@ -656,60 +685,60 @@ export function Characters({
                 onAppearance={(text) => update("appearance", text)}
                 onChanged={onChanged}
               />
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>02 · Personnalité</legend>
-              <PersonalityGuide
-                disabled={busy || mediaBusy}
-                onApply={(text) => update("personality", text)}
-              />
-
-              {field(
-                "personality",
-                "Traits de caractère",
-                "Réservée, observatrice, attentionnée… Un trait par ligne ou séparé par une virgule.",
-              )}
-              {field(
-                "values",
-                "Valeurs",
-                "Exemple : loyauté — tient ses engagements même quand cela devient inconfortable. Choisis 2 ou 3 valeurs et montre comment elles influencent ses décisions.",
-              )}
-              {field(
-                "motivations",
-                "Motivations",
-                `Objectif concret : …
+            </details>
+            <details className="character-optional">
+              <summary>
+                Affiner le personnage{" "}
+                <small>Valeurs, motivations, limites et rythme</small>
+              </summary>
+              <p className="muted">
+                Ajoute uniquement les éléments qui changent réellement son
+                comportement. Pas besoin de répéter sa personnalité ou son
+                histoire.
+              </p>
+              {field("pronouns", "Pronoms", "il, elle, iel…", 1)}
+              <div className="field-row">
+                {field(
+                  "values",
+                  "Valeurs",
+                  "Exemple : loyauté — tient ses engagements même quand cela devient inconfortable. Choisis 2 ou 3 valeurs et montre comment elles influencent ses décisions.",
+                )}
+                {field(
+                  "motivations",
+                  "Motivations",
+                  `Objectif concret : …
 Pourquoi cela compte : …
 Obstacle ou hésitation : …
 Ce qui peut le faire évoluer : …`,
-              )}
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>03 · Sa façon de parler</legend>
-              {field("tone", "Ton", "Naturel, direct, doux…", 2)}
+                )}
+              </div>
               <div className="field-row">
-                {field("humor", "Humour", "Sarcasme léger", 2)}
                 {field(
                   "responseLength",
                   "Longueur des réponses",
                   "1 à 3 phrases",
                   2,
                 )}
+                {field(
+                  "boundaries",
+                  "Ses limites et refus",
+                  "Ce qu’il ne ferait pas ou ne dirait pas.",
+                )}
               </div>
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>04 · Limites</legend>
-              {field(
-                "boundaries",
-                "Ses limites et refus",
-                "Ce qu’il ne ferait pas ou ne dirait pas.",
-              )}
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>05 · Exemples de dialogue</legend>
+            </details>
+            <details className="character-optional">
+              <summary>
+                Exemples de dialogue{" "}
+                <small>
+                  {form.examples.length
+                    ? `${form.examples.length} enregistré(s) / en cours`
+                    : "Facultatif"}
+                </small>
+              </summary>
               <p className="muted">
                 Varie les situations : humour, désaccord, affection, moment
                 ordinaire. Chaque exemple reste fictif. Jusqu’à 12 exemples
-                conservés ; les 3 premiers servent au prompt pour limiter son
+                conservés ; un seul au maximum sert au prompt pour limiter son
                 poids.
               </p>
               {form.examples.map((example, index) => (
@@ -719,6 +748,7 @@ Ce qui peut le faire évoluer : …`,
                     <button
                       type="button"
                       className="text-button"
+                      disabled={busy}
                       onClick={() =>
                         setForm({
                           ...form,
@@ -740,6 +770,7 @@ Ce qui peut le faire évoluer : …`,
                       {label} {index + 1}
                       <textarea
                         required
+                        disabled={busy}
                         maxLength={2000}
                         rows={3}
                         value={example[key]}
@@ -761,7 +792,7 @@ Ce qui peut le faire évoluer : …`,
               <button
                 type="button"
                 className="secondary"
-                disabled={form.examples.length >= 12}
+                disabled={busy || form.examples.length >= 12}
                 onClick={() =>
                   setForm({
                     ...form,
@@ -774,7 +805,7 @@ Ce qui peut le faire évoluer : …`,
               >
                 + Ajouter un exemple
               </button>
-            </fieldset>
+            </details>
             <div className="actions">
               <button disabled={busy || mediaBusy || !form.name.trim()}>
                 {busy ? "Enregistrement…" : "Enregistrer la fiche"}

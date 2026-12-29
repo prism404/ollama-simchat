@@ -358,7 +358,12 @@ Dans l'onglet **Personnages**, choisir **Créer un personnage**. Seul le nom est
 obligatoire : pronoms, description, traits, valeurs, motivations, ton, humour,
 longueur des réponses et limites peuvent être précisés progressivement.
 L'exemple de dialogue est facultatif ; si utilisé, remplir ses trois champs.
-Le sarcasme léger est proposé comme valeur initiale, modifiable librement.
+Pour démarrer rapidement, choisir un archétype facultatif (réservé, rival,
+confident, mystérieux, charmeur, compagnon), puis modifier ou désélectionner
+ses tendances dans cinq dimensions. Les choix sont convertis en comportements
+contextuels, sans appel Ollama, sans passé ni romance imposés. Les nuances
+libres et les anciennes fiches restent conservées. Les réglages avancés,
+l'apparence et les exemples sont accessibles dans des sections facultatives.
 
 **Enregistrer la fiche** valide une version rédigée manuellement. Une modification
 ajoute une nouvelle ligne dans `character_core_versions` sans réécrire l'ancienne.
@@ -412,10 +417,8 @@ base sauvegarde aussi la galerie. Les anciennes valeurs `avatar_path` restent in
 
 - La fiche utilise toute la largeur disponible et propose Homme/Femme. Le choix
   renseigne automatiquement les pronoms ; les anciennes versions restent conservées.
-- Le champ de description des **nouveaux** personnages contient un canevas à compléter :
-  quotidien, expériences formatrices, qualités, défauts, motivations, émotions,
-  relations et habitudes. Les anciennes descriptions ne sont jamais remplacées.
-  Les crochets signalent un fait non renseigné ; le prompt interdit de l'inventer.
+- Le champ de description des **nouveaux** personnages est vide : quelques faits
+  stables suffisent. Les anciennes descriptions ne sont jamais remplacées.
 - Jusqu'à 12 exemples sont conservés par version. Les trois premiers sont fournis
   au chat pour limiter le contexte. Retirer un exemple de la fiche courante n'efface
   pas les versions précédentes. L'ancien format à un seul exemple reste accepté.
@@ -493,13 +496,14 @@ La proposition est modifiable. **Remplacer l'apparence du brouillon** est une
 étape explicite, puis l'enregistrement crée la version habituelle de la fiche.
 L'analyse seule ne modifie ni la fiche, ni les images, ni la base.
 
-Le guide de personnalité est local, sans appel IA. Il propose une tendance par
-situation : inconnus, affection, désaccord et confiance. Deux choix minimum
-produisent une proposition contextualisée à relire, éditer et appliquer aux traits.
-Cela évite de juxtaposer des opposés sans contexte ; ce n'est pas une preuve
-universelle de cohérence d'une biographie libre. Les valeurs et motivations
-restent éditables avec des pistes concrètes. Aucun texte existant n'est remplacé
-sans un clic d'application. Aucune nouvelle migration n'est nécessaire après v3.
+Le sélecteur de personnalité des personnages est local, sans appel IA. Un
+archétype préremplit cinq tendances (sociabilité, affection, tensions, confiance,
+quotidien) ; chacune peut être remplacée ou retirée. L'aperçu affiche exactement
+les comportements transmis au modèle. Les nuances libres sont conservées lors
+d'un changement d'archétype. Cela évite de juxtaposer des choix opposés dans une
+même dimension, sans garantir la cohérence de tout texte libre. Les valeurs et
+motivations restent éditables dans les réglages facultatifs. Le guide existant
+reste disponible pour les personas. Aucune migration n'est nécessaire.
 
 Routes de lecture/analyse ajoutées : `GET /api/vision/models`,
 `POST /api/vision/appearance` avec `{ model, images: [dataUrl, ...] }`.
