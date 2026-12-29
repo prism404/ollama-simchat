@@ -6,7 +6,7 @@ export const MESSAGE_FORMATS = [
     label: "Dialogue",
     open: '"',
     close: '"',
-    hint: 'Paroles prononcées à haute voix : "…"',
+    hint: 'Paroles à haute voix : texte libre par défaut, ou "…"',
   },
   {
     kind: "action",
@@ -129,7 +129,7 @@ export function visiblePersonaText(text: string, characterName: string) {
 }
 
 export const FORMAT_INSTRUCTIONS = `CONVENTIONS DU DIALOGUE
-"…" ou « … » = paroles à voix haute ; *…* = action ou description ; (…) = pensée privée ; **…** = SMS au partenaire, **[à: Nom] …** = SMS au destinataire nommé. Le texte simple reste compatible avec les anciens échanges. Ne confonds pas narration et paroles. Une action réalisée hors de ta présence n'est pas une connaissance acquise ; ne réagis qu'aux faits observables ou révélés. Les pensées privées et SMS adressés à autrui ne sont pas des souvenirs partagés. Réponds avec les mêmes conventions, sans écrire les actions ou pensées du persona.`;
+Texte libre sans balises, "…" ou « … » = paroles à voix haute, audibles par les personnes présentes (sauf indication explicite de chuchotement). *…* = action ou description ; (…) = pensée privée ; **…** = SMS au partenaire, **[à: Nom] …** = SMS au destinataire nommé. Ne confonds pas narration et paroles. Une action réalisée hors de ta présence n'est pas une connaissance acquise ; ne réagis qu'aux faits observables ou révélés. Les pensées privées et SMS adressés à autrui ne sont pas des souvenirs partagés. Réponds avec les mêmes conventions, sans écrire les actions ou pensées du persona.`;
 
 /** Public scene text: even SMS addressed to the protagonist remain private. */
 export function sharedSceneText(text: string) {

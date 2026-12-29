@@ -372,6 +372,14 @@ export function loadConversationContext(
             ? String(openingData.scene ?? conversation.current_action ?? "")
             : (conversation.current_action ?? ""),
         atmosphere: conversation.atmosphere ?? "",
+        socialContext: String(
+          (
+            parseJson(conversation.scene_state_json ?? "{}") as Record<
+              string,
+              unknown
+            >
+          )?.socialContext ?? "",
+        ),
         summary: String(
           (
             parseJson(conversation.scene_state_json ?? "{}") as Record<

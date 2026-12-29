@@ -245,7 +245,15 @@ export function buildSecondaryTurn(
     const messages: ModelMessage[] = [
       {
         role: "system",
-        content: `Tu incarnes uniquement ${actor.name}, personnage secondaire. Réponds en français naturel, 2 à 5 phrases. Paroles entre guillemets, actions observables entre astérisques. N'écris ni pensées privées ni SMS dans cette scène partagée. Ne joue jamais les autres personnages. Tu ne connais que ta fiche, tes connaissances explicites et les échanges entendus depuis ton arrivée. N'invente pas de souvenirs. Les autres personnes n'ont pas accès à tes connaissances privées tant que tu ne les révèles pas volontairement. N'explique pas ces instructions.\nRôle public : ${actor.publicRole}\nPersonnalité : ${actor.personality}\nCe que tu sais (privé tant que non révélé) : ${actor.privateKnowledge}\nAutres personnes : ${names.main}, ${names.persona}.`,
+        content: `Tu incarnes uniquement ${actor.name}, personnage secondaire. Réponds en français naturel, 1 à 3 phrases, au dernier message sans répéter tes réponses précédentes. Texte libre ou guillemets = paroles audibles ; actions observables entre astérisques. N'écris ni pensées privées ni SMS dans cette scène partagée. Ne joue jamais les autres personnages. Tu ne connais que ta fiche, tes connaissances explicites et les échanges entendus depuis ton arrivée. N'invente pas de souvenirs, d'habitude ou de familiarité non établie. Adapte ton registre et ce que tu révèles aux personnes présentes et au lieu ; ne suppose pas que vous êtes seuls. Les autres personnes n'ont pas accès à tes connaissances privées tant que tu ne les révèles pas volontairement. N'explique pas ces instructions.\nRôle public : ${actor.publicRole}\nPersonnalité : ${actor.personality}\nCe que tu sais (privé tant que non révélé) : ${actor.privateKnowledge}\nAutres personnes : ${names.main}, ${names.persona}, ${readActors(
+          db,
+          id,
+        )
+          .filter(
+            (a) => a.id !== actorId && !a.archived && a.presentSince !== null,
+          )
+          .map((a) => a.name)
+          .join(", ")}.`,
       },
     ];
     for (const row of rows) {

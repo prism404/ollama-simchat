@@ -53,6 +53,9 @@ function scenes(db: DatabaseSync, storyId: unknown) {
         location: String(row.location ?? ""),
         scene: String(row.current_action ?? ""),
         atmosphere: String(row.atmosphere ?? ""),
+        ...(typeof parse(row.state_json).socialContext === "string"
+          ? { socialContext: String(parse(row.state_json).socialContext) }
+          : {}),
         summary: String(parse(row.state_json).continuitySummary ?? ""),
       },
     }));
@@ -96,7 +99,13 @@ export function saveStory(conversationId: number, value: unknown) {
   const keys =
     section === "setup"
       ? ["title", "relationship", "initialContext", "location", "scene"]
-      : ["location", "scene", "atmosphere", "summary"];
+      : [
+          "location",
+          "scene",
+          "atmosphere",
+          "summary",
+          ...(body.socialContext !== undefined ? ["socialContext"] : []),
+        ];
   if (
     Object.keys(body).some(
       (key) => !["section", "expectedVersion", ...keys].includes(key),
@@ -173,6 +182,9 @@ export function saveStory(conversationId: number, value: unknown) {
         JSON.stringify({
           ...parse(previous?.state_json),
           continuitySummary: form.summary,
+          ...(form.socialContext !== undefined
+            ? { socialContext: form.socialContext }
+            : {}),
         }),
       );
     }

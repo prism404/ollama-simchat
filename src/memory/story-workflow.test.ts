@@ -132,6 +132,7 @@ test("continuité : récapitulatif au-delà de la fenêtre récente, scène vers
     location: "Voiture à Yeoksam",
     scene: "Ils rentrent du bureau",
     atmosphere: "Un silence apaisé",
+    socialContext: "Ils sont seuls, sans collègues.",
     summary,
   };
   assert.equal(
@@ -159,6 +160,7 @@ test("continuité : récapitulatif au-delà de la fenêtre récente, scène vers
     .content;
   assert.ok(prompt.includes(summary));
   assert.ok(prompt.includes("Voiture à Yeoksam"));
+  assert.ok(prompt.includes("Ils sont seuls, sans collègues."));
   assert.ok(prompt.includes("sans relancer la scène"));
   assert.ok(
     !buildModelMessages(

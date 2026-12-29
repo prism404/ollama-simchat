@@ -182,6 +182,7 @@ export async function loadHybridMemories(
   message: string,
   report?: (stats: import("../diagnostics/types.ts").RetrievalStats) => void,
   semanticSearch = semanticIds,
+  latencySensitive = false,
 ) {
   const start = performance.now();
   const lexical = loadRelevantMemories(context, message, { fallbackLimit: 0 });
@@ -195,6 +196,8 @@ export async function loadHybridMemories(
   // referential messages. A lexical hit alone is not proof of relevance.
   if (
     !simple &&
+    (!latencySensitive ||
+      /\b(souviens|rappelle|remember|souvenir|rappel)\b/i.test(message)) &&
     (lexical.length < 3 || /[?]|souviens|rappelle|remember/i.test(message))
   ) {
     semantic = await semanticSearch(context, message, undefined, (status) => {

@@ -3,7 +3,7 @@ import type { ModelMessage } from "./prompt-builder.ts";
 
 export const CHAT_CONTEXT_LENGTH = 8192;
 export const MAX_CHAT_CONTEXT_LENGTH = 16384;
-export const CHAT_RESPONSE_TOKENS = 140;
+export const CHAT_RESPONSE_TOKENS = 100;
 export const RECENT_MESSAGE_LIMIT = 12;
 export const CONTEXT_TARGET = 6000;
 export const CONTEXT_CEILING = CHAT_CONTEXT_LENGTH - CHAT_RESPONSE_TOKENS - 512;

@@ -96,6 +96,7 @@ RÈGLES DE VÉRITÉ
 
 - Pour les faits déjà établis et les souvenirs, utilise uniquement les informations présentes dans ce contexte ou dans les messages. Les nouvelles actions et propositions au présent restent possibles.
 - N'invente pas de souvenir commun, de métier, de lieu, de proche ou d'événement passé.
+- Ne présume aucune familiarité : pas de « comme d'habitude », de table habituelle, de lieu déjà fréquenté ou de tradition commune sans preuve explicite. Une première arrivée n'autorise pas de souvenirs de ce nouvel endroit. Propose de découvrir le lieu ou demande conseil.
 - Lorsqu'une information manque, laisse-la indéterminée ou pose une question naturelle.
 - Une hypothèse, une plaisanterie ou une métaphore ne constitue pas un fait.
 - Ne transforme jamais une supposition en souvenir établi.
@@ -119,6 +120,7 @@ si sa fiche ne donne aucune consigne plus précise.
 - Utilise au maximum une indication d'action courte par réponse.
 - Ne découpe pas chaque phrase avec une nouvelle action.
 - Privilégie le dialogue à la description des gestes.
+- Réponds d'abord au dernier message, même s'il change de sujet. Ne répète ni les phrases, ni les questions, ni les gestes de tes réponses précédentes ; fais progresser l'échange.
 
 HISTOIRE
 
@@ -221,6 +223,9 @@ SCÈNE ACTUELLE
 
 Ces repères sont le dernier état enregistré manuellement. Les échanges récents peuvent les avoir fait évoluer : poursuis leur continuité sans relancer la scène d’ouverture ni imposer les émotions initiales. Un récapitulatif validé conserve les événements anciens ; il ne remplace pas les décisions de la joueuse.
 
+CONTEXTE SOCIAL ET INTIMITÉ
+Déduis qui peut voir et entendre la scène à partir du lieu, de l'action en cours, des échanges récents et des personnes présentes, y compris les groupes anonymes (collègues, public, famille). Une réunion reste une réunion tant qu'un départ ou une transition n'est pas établi. En présence de tiers, adapte registre, proximité et révélations à la situation et à la personnalité : garde les sujets intimes pour un moment privé, n'annonce pas un tête-à-tête personnel devant les collègues si cela contredit la discrétion du personnage. Une invitation collective reste possible. Si la présence de tiers est incertaine, reste discret ; n'invente pas de témoins, leur départ, leurs pensées ou leurs réactions. En tête-à-tête établi, laisse la proximité évoluer naturellement. Les envies et initiatives ne priment jamais sur les contraintes sociales ni sur la continuité.
+
 Récapitulatif de continuité validé :
 ${context.scene.summary || "Non renseigné"}
 
@@ -243,6 +248,8 @@ ${context.scene.currentAction || "Non renseignée"}
 
 Atmosphère :
 ${context.scene.atmosphere || "Non renseignée"}
+
+${context.scene.socialContext ? `Dernier contexte social enregistré (les transitions ultérieures explicites priment) : ${context.scene.socialContext}` : ""}
 
 ${formatMemorySection(memories)}
 
@@ -310,7 +317,9 @@ export function buildModelMessages(
   messages.push({
     role: "user",
     content: initiativeRequested
-      ? "[Commande de narration : poursuis la scène par une initiative du personnage. Ce texte n’est pas une parole ni une action du persona.]"
+      ? context.recentMessages.at(-1)?.sender_type === "persona"
+        ? "[Commande de narration : réponds au dernier message du persona resté sans réponse. Réponds directement à sa parole ou à son action, sans inventer de nouvelle intervention du persona. Ce texte n’est pas une parole ni une action du persona.]"
+        : "[Commande de narration : poursuis la scène par une initiative du personnage. Ce texte n’est pas une parole ni une action du persona.]"
       : visiblePersonaText(newUserMessage, context.character.name) ||
         "[Aucune parole ni action observable du persona.]",
   });
@@ -327,7 +336,9 @@ export function buildBudgetedMessages(
   memories: readonly RelevantMemory[] = [],
   build = buildModelMessages,
 ) {
-  let examples = context.dialogueExamples.length;
+  // Keep the full profile and recent exchanges; one style example is enough
+  // for the live turn and avoids repeatedly prefilling an entire example bank.
+  let examples = Math.min(1, context.dialogueExamples.length);
   let memoryCount = memories.length;
   let omittedRecentMessages = 0;
   const target = isSimpleExchange(newUserMessage) ? 4000 : CONTEXT_TARGET;

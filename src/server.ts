@@ -79,6 +79,7 @@ import {
 } from "./memory/conflicts.ts";
 import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
 import { visiblePersonaText } from "./chat/message-format.ts";
+import { repeatsRecentReply } from "./chat/repetition.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
 import { analyzeNewMemories, createMaintenance } from "./memory/maintenance.ts";
 import {
@@ -755,6 +756,11 @@ export function createAppServer(
             } catch {
               throw new MemoryWorkflowError(400, "Objet JSON invalide.");
             }
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Tu peux consulter l’histoire pendant la réponse ; attends sa fin pour modifier la scène.",
+              );
             sendJson(response, 200, saveStory(id, body));
           } else sendJson(response, 405, { error: "Méthode non autorisée." });
         } catch (error) {
@@ -1267,6 +1273,8 @@ export function createAppServer(
             (stats) => {
               retrieval = stats;
             },
+            undefined,
+            true,
           );
           const budget = buildBudgetedMessages(
             context,
@@ -1418,6 +1426,8 @@ export function createAppServer(
             (stats) => {
               retrieval = stats;
             },
+            undefined,
+            true,
           );
           const budget = buildBudgetedMessages(
             context,
@@ -1444,11 +1454,12 @@ export function createAppServer(
 
           try {
             if (!requested)
-              savePersonaMessage(
-                conversationId,
-                context.persona.id,
-                userMessage,
-              );
+              nextSequence =
+                savePersonaMessage(
+                  conversationId,
+                  context.persona.id,
+                  userMessage,
+                ).sequenceNumber + 1;
           } catch (error) {
             await stream.cancel().catch(() => {});
             throw error;
@@ -1458,6 +1469,15 @@ export function createAppServer(
             stream,
             response,
             (characterResponse, complete) => {
+              if (
+                repeatsRecentReply(
+                  characterResponse,
+                  context.recentMessages
+                    .filter((m) => m.sender_type === "character")
+                    .map((m) => m.content),
+                )
+              )
+                throw new Error("Réponse répétée : non enregistrée.");
               if (characterResponse)
                 saveCharacterMessage(
                   conversationId,

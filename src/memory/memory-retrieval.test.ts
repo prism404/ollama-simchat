@@ -462,12 +462,12 @@ test("HTTP embeddings : indexation locale, rappel sémantique et pensées privé
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message:
-          '"Un endroit paisible ?" (secret intérieur) **[à: Alice] secret SMS**',
+          '"Tu te souviens d’un endroit paisible ?" (secret intérieur) **[à: Alice] secret SMS**',
       }),
     });
     assert.equal(reply.status, 200);
     await reply.text();
-    assert.deepEqual(inputs[1], ['"Un endroit paisible ?"']);
+    assert.deepEqual(inputs[1], ['"Tu te souviens d’un endroit paisible ?"']);
     assert.match(captured[0].content, /Le persona fuit le vacarme/);
     assert.doesNotMatch(
       captured.map((m) => m.content).join("\n"),

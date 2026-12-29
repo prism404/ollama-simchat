@@ -14,16 +14,16 @@ import {
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "mistral-small3.2:24b";
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "mistral-nemo:12b";
 
 const KEEP_ALIVE = process.env.OLLAMA_KEEP_ALIVE ?? "30m";
 
 const GENERATION_OPTIONS = {
-  temperature: 0.2,
-  top_p: 0.75,
-  top_k: 20,
+  temperature: 0.65,
+  top_p: 0.85,
+  top_k: 40,
   min_p: 0.05,
-  repeat_penalty: 1.05,
+  repeat_penalty: 1.12,
   num_predict: CHAT_RESPONSE_TOKENS,
   num_ctx: CHAT_CONTEXT_LENGTH,
 };

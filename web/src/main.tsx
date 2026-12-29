@@ -479,6 +479,17 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [dialogue, setDialogue] = useState<{
+    conversationId: number;
+    label: string;
+    baseline: number;
+    pending: Message[];
+  } | null>(null);
+  const dialogueInFlight = useRef(false);
+  const currentSelection = useRef<number | null>(null);
+  currentSelection.current = selected;
+  const readyHistory = useRef<string | null>(null);
+  readyHistory.current = historyReady;
   const [loading, setLoading] = useState(true);
   const [model, setModel] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -505,6 +516,11 @@ function App() {
   const visibleOpening = opening?.conversationId === selected ? opening : null;
   const working =
     busy ||
+    (dialogue
+      ? dialogue.conversationId === selected && tab === "chat"
+        ? dialogue.label
+        : "Une réponse se génère en arrière-plan. Tu peux continuer à naviguer."
+      : "") ||
     (opening
       ? visibleOpening && tab === "chat"
         ? "Le personnage ouvre la scène… Tu peux continuer à naviguer."
@@ -567,7 +583,21 @@ function App() {
   // Keep the navigation available; only concurrent chat writes are disabled.
   const navigationLocked = !!busy || olderLoading;
   const locked =
-    navigationLocked || loading || !!opening || historyReady !== historyKey;
+    navigationLocked ||
+    loading ||
+    !!opening ||
+    !!dialogue ||
+    historyReady !== historyKey;
+  const visibleDialogue =
+    dialogue?.conversationId === selected ? dialogue : null;
+  const displayedMessages = visibleDialogue
+    ? [
+        ...messages.filter(
+          (m) => (m.sequenceNumber ?? 0) <= visibleDialogue.baseline,
+        ),
+        ...visibleDialogue.pending,
+      ]
+    : messages;
   async function checkHealth() {
     try {
       setHealth(await api<Health>("/api/health"));
@@ -610,6 +640,11 @@ function App() {
     return () => controller.abort();
   }, []);
   useEffect(() => {
+    setDraft("");
+    setError("");
+    setNotice("");
+  }, [selected]);
+  useEffect(() => {
     if (selected === null) {
       setMessages([]);
       setMemories([]);
@@ -621,9 +656,6 @@ function App() {
     }
     const controller = new AbortController();
     setLoading(true);
-    setError("");
-    setNotice("");
-    setDraft("");
     setMessages([]);
     setHistoryReady(null);
     setOlderCursor(null);
@@ -668,7 +700,7 @@ function App() {
     }
     const list = messageList.current;
     if (list && followLatestMessage.current) list.scrollTop = list.scrollHeight;
-  }, [messages, tab, visibleOpening?.text]);
+  }, [messages, tab, visibleOpening?.text, visibleDialogue?.pending]);
   async function loadOlder() {
     if (locked || selected === null || olderCursor === null) return;
     const conversationId = selected;
@@ -750,6 +782,7 @@ function App() {
     const actor = secondaryActors.find((a) => a.id === secondaryId);
     if (
       locked ||
+      dialogueInFlight.current ||
       selected === null ||
       (!initiative && !draft.trim()) ||
       (initiative && (!messages.length || draft.trim())) ||
@@ -757,38 +790,42 @@ function App() {
     )
       return;
     const text = initiative ? "" : draft.trim();
+    const conversationId = selected;
+    dialogueInFlight.current = true;
     followLatestMessage.current = true;
     setDraft("");
     setError("");
     setNotice("");
-    setBusy(
-      initiative
-        ? "Le personnage prend l’initiative…"
-        : "Le personnage réfléchit…",
-    );
     const replyId = -Date.now();
     let contextRejected = false;
-    setMessages((previous) => [
-      ...previous,
-      ...(!initiative
-        ? [
-            {
-              id: replyId - 1,
-              senderType: "persona",
-              content: text,
-              authorName: current?.personaName,
-              avatarUrl: current?.personaAvatarUrl,
-              avatarCrop: current?.personaAvatarCrop,
-            },
-          ]
-        : []),
-      {
-        id: replyId,
-        senderType: actor ? "narrator" : "character",
-        authorName: actor?.name,
-        content: "",
-      },
-    ]);
+    let historyRefreshed = false;
+    setDialogue({
+      conversationId,
+      label: initiative
+        ? "Le personnage prend l’initiative…"
+        : "Le personnage réfléchit…",
+      baseline: messages.at(-1)?.sequenceNumber ?? 0,
+      pending: [
+        ...(!initiative
+          ? [
+              {
+                id: replyId - 1,
+                senderType: "persona",
+                content: text,
+                authorName: current?.personaName,
+                avatarUrl: current?.personaAvatarUrl,
+                avatarCrop: current?.personaAvatarCrop,
+              },
+            ]
+          : []),
+        {
+          id: replyId,
+          senderType: actor ? "narrator" : "character",
+          authorName: actor?.name,
+          content: "",
+        },
+      ],
+    });
     try {
       const response = await fetch(
         `/api/conversations/${selected}/${actor ? "secondary-turn" : initiative ? "initiative" : "messages"}`,
@@ -813,20 +850,30 @@ function App() {
           if (done) break;
           const chunk = decoder.decode(value, { stream: true });
           receivedText += chunk;
-          setBusy("Réponse en cours…");
-          setMessages((previous) =>
-            previous.map((m) =>
-              m.id === replyId ? { ...m, content: m.content + chunk } : m,
-            ),
+          setDialogue((previous) =>
+            previous?.conversationId === conversationId
+              ? {
+                  ...previous,
+                  label: "Réponse en cours…",
+                  pending: previous.pending.map((m) =>
+                    m.id === replyId ? { ...m, content: m.content + chunk } : m,
+                  ),
+                }
+              : previous,
           );
         }
         const tail = decoder.decode();
         receivedText += tail;
         if (tail)
-          setMessages((previous) =>
-            previous.map((m) =>
-              m.id === replyId ? { ...m, content: m.content + tail } : m,
-            ),
+          setDialogue((previous) =>
+            previous?.conversationId === conversationId
+              ? {
+                  ...previous,
+                  pending: previous.pending.map((m) =>
+                    m.id === replyId ? { ...m, content: m.content + tail } : m,
+                  ),
+                }
+              : previous,
           );
       } finally {
         reader.releaseLock();
@@ -834,34 +881,58 @@ function App() {
       const history = await api<MessagePage>(
         `/api/conversations/${selected}/messages`,
       );
-      mergeRecent(history);
       if (
-        (initiative || actor) &&
-        (!receivedText.trim() ||
-          receivedText.includes("[La génération a été interrompue.]"))
+        currentSelection.current === conversationId &&
+        readyHistory.current === historyKey
       ) {
-        setError("L’intervention n’a pas été enregistrée. Tu peux réessayer.");
-        if (actor) setDraft(text);
+        mergeRecent(history);
+        historyRefreshed = true;
+      }
+      if (
+        !receivedText.trim() ||
+        receivedText.includes("[La génération a été interrompue.]")
+      ) {
+        if (currentSelection.current === conversationId) {
+          setError(
+            "La réponse n’a pas été enregistrée. Une répétition ou une interruption a pu être détectée. Vérifie le dernier échange avant de réessayer.",
+          );
+          if (actor) setDraft((previous) => previous || text);
+        }
       }
     } catch (e) {
-      setError(
-        contextRejected
-          ? (e as Error).message
-          : `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
-      );
-      setDraft(text);
+      if (currentSelection.current === conversationId)
+        setError(
+          contextRejected
+            ? (e as Error).message
+            : `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
+        );
+      if (currentSelection.current === conversationId)
+        setDraft((previous) => previous || text);
       try {
         const history = await api<MessagePage>(
           `/api/conversations/${selected}/messages`,
         );
-        mergeRecent(history);
+        if (
+          currentSelection.current === conversationId &&
+          readyHistory.current === historyKey
+        ) {
+          mergeRecent(history);
+          historyRefreshed = true;
+        }
       } catch {
-        setNotice(
-          "Historique indisponible. Actualise la page avant de renvoyer le message.",
-        );
+        if (currentSelection.current === conversationId)
+          setNotice(
+            "Historique indisponible. Actualise la page avant de renvoyer le message.",
+          );
       }
     } finally {
-      setBusy("");
+      dialogueInFlight.current = false;
+      setDialogue(null);
+      if (!historyRefreshed)
+        setHistoryRevisions((previous) => ({
+          ...previous,
+          [conversationId]: (previous[conversationId] ?? 0) + 1,
+        }));
     }
   }
   async function startOpening() {
@@ -1380,7 +1451,7 @@ function App() {
                     : "Afficher les messages précédents"}
                 </button>
               )}
-              {messages.map((m) => (
+              {displayedMessages.map((m) => (
                 <article key={m.id} className={`message ${m.senderType}`}>
                   <div className="sender">
                     {m.senderType === "character" && activeCharacter && (
@@ -1507,7 +1578,11 @@ function App() {
                 }
                 value={draft}
                 rows={2}
-                disabled={locked || current?.status !== "active"}
+                disabled={
+                  loading ||
+                  historyReady !== historyKey ||
+                  current?.status !== "active"
+                }
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (
@@ -1541,7 +1616,7 @@ function App() {
                         key={format.kind}
                         aria-label={format.hint}
                         title={format.hint}
-                        disabled={locked}
+                        disabled={loading || historyReady !== historyKey}
                         onClick={() => insertFormat(format.open, format.close)}
                       >
                         <svg
@@ -1654,7 +1729,6 @@ function App() {
               Afficher
               <select
                 value={filter}
-                disabled={locked}
                 onChange={(e) => setFilter(e.target.value)}
               >
                 <option value="pending">À valider ({pending})</option>

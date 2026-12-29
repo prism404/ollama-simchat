@@ -4,6 +4,7 @@ import {
   parseMessage,
   visiblePersonaText,
   sharedSceneText,
+  FORMAT_INSTRUCTIONS,
 } from "../chat/message-format.ts";
 test("conventions : dialogue, narration, SMS, pensées et conservation du texte", () => {
   const text =
@@ -36,6 +37,14 @@ test("conventions : dialogue, narration, SMS, pensées et conservation du texte"
   );
 });
 test("scène partagée : aucun SMS ni monologue privé, même non fermé", () => {
+  assert.match(
+    FORMAT_INSTRUCTIONS,
+    /Texte libre sans balises.*paroles à voix haute/,
+  );
+  assert.equal(
+    sharedSceneText("On va manger ? (je suis inquiète)"),
+    "On va manger ?",
+  );
   assert.equal(
     sharedSceneText('"Salut" (secret) **[à: Heeju] privé**'),
     '"Salut"',

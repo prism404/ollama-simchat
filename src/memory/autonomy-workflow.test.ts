@@ -358,6 +358,11 @@ test("initiative : un seul message personnage, pas de fausse parole, modèle et 
     model: "test:9b",
   });
   await started;
+  assert.equal((await fetch(`${root}/${a.conversationId}/story`)).status, 200);
+  assert.equal(
+    (await fetch(`${root}/${a.conversationId}/messages`)).status,
+    200,
+  );
   assert.equal((await post(root, a.conversationId, "initiative")).status, 409);
   assert.equal(
     (await post(root, a.conversationId, "messages", { message: "Test" }))
@@ -382,6 +387,46 @@ test("initiative : un seul message personnage, pas de fausse parole, modèle et 
   assert.equal(saved.length, 2);
   assert.ok(saved.every((row) => row.sender_type === "character"));
   assert.equal(JSON.parse(String(saved[1].metadata_json)).kind, "initiative");
+});
+test("réponse répétée non enregistrée, reprise du dernier message sans le dupliquer", async () => {
+  const { conversationId: id } = story();
+  const repeated =
+    "Heeju range ses affaires avec précision. Je vais me concentrer sur l’intégration des nouveaux projets et la coordination entre les équipes. Et toi, quelles sont tes priorités pour cette semaine ?";
+  saveCharacterMessage(id, character.id, repeated);
+  let calls = 0;
+  const root = await app(async (m) => {
+    calls++;
+    assert.ok(
+      m.some((x) => x.role === "user" && x.content === "On va manger ?"),
+    );
+    if (calls === 2) assert.match(m.at(-1)!.content, /resté sans réponse/);
+    const text =
+      calls === 1
+        ? repeated
+        : "Oui, tu connais un bon restaurant dans le quartier ?";
+    return new ReadableStream({
+      start(c) {
+        c.enqueue(
+          new TextEncoder().encode(
+            JSON.stringify({ message: { content: text }, done: true }) + "\n",
+          ),
+        );
+        c.close();
+      },
+    });
+  });
+  const first = await post(root, id, "messages", { message: "On va manger ?" });
+  assert.match(await first.text(), /interrompue/);
+  assert.deepEqual(
+    rows(id).map((r) => r.sender_type),
+    ["character", "persona"],
+  );
+  const second = await post(root, id, "initiative");
+  assert.match(await second.text(), /restaurant/);
+  assert.deepEqual(
+    rows(id).map((r) => r.sender_type),
+    ["character", "persona", "character"],
+  );
 });
 test("initiative : refus, flux incomplet et nouvelle tentative sans écriture partielle", async () => {
   const a = story();

@@ -16,6 +16,7 @@ type Current = {
   scene: string;
   atmosphere: string;
   summary: string;
+  socialContext?: string;
 };
 type Version<T> = {
   version: number;
@@ -343,6 +344,7 @@ export function StoryEditor({
                   ["location", "Lieu actuel"],
                   ["scene", "Situation en cours"],
                   ["atmosphere", "Atmosphère"],
+                  ["socialContext", "Personnes présentes et degré d’intimité"],
                   ["summary", "Récapitulatif de continuité"],
                 ] as const
               ).map(([key, label]) => (
@@ -352,11 +354,13 @@ export function StoryEditor({
                     aria-label={label}
                     rows={key === "summary" ? 10 : 4}
                     maxLength={8000}
-                    value={current[key]}
+                    value={current[key] ?? ""}
                     placeholder={
                       key === "summary"
                         ? "Faits importants déjà joués, décisions, promesses, changements de relation et questions encore ouvertes. Ne transforme pas une supposition en fait."
-                        : undefined
+                        : key === "socialContext"
+                          ? "Ex. réunion avec les collègues : échanges professionnels ; seuls après leur départ."
+                          : undefined
                     }
                     onChange={(e) =>
                       setCurrent({ ...current, [key]: e.target.value })
@@ -394,6 +398,7 @@ export function StoryEditor({
                             location: "Lieu actuel",
                             scene: "Situation",
                             atmosphere: "Atmosphère",
+                            socialContext: "Contexte social",
                             summary: "Récapitulatif",
                           } as Record<string, string>
                         )[key]
