@@ -9,10 +9,11 @@ export const CURRENT_MEMORY_SOURCES_SQL = `NOT EXISTS (
  SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id
  WHERE ms.memory_id=m.id
 )`;
-export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND m.lifecycle_status='active'
+export const MEMORY_SCOPE_SQL = `m.lifecycle_status='active'
  AND ${CURRENT_MEMORY_SOURCES_SQL}
  AND ((m.scope='global_character' AND m.character_id=?) OR (m.scope='story' AND m.story_id=?) OR (m.scope='relationship' AND m.relationship_id=?) OR (m.scope='persona' AND m.persona_id=?))
  AND (m.story_id IS NULL OR m.story_id=?) AND (m.character_id IS NULL OR m.character_id=?) AND (m.persona_id IS NULL OR m.persona_id=?) AND (m.relationship_id IS NULL OR m.relationship_id=?)`;
+export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL}`;
 export function memoryScopeParams(ctx: ConversationContext) {
   return [
     ctx.character.id,

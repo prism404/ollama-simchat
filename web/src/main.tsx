@@ -4,6 +4,7 @@ import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
 import { EmbeddingPanel } from "./EmbeddingPanel";
+import { ContradictionPanel } from "./ContradictionPanel";
 import type { SecondaryActor } from "./SecondaryCast";
 import { api, post } from "./api";
 import { MESSAGE_FORMATS, parseMessage } from "../../src/chat/message-format";
@@ -1608,6 +1609,17 @@ function App() {
           </>
         ) : (
           <section className="memory-panel">
+            {selected !== null && (
+              <ContradictionPanel
+                key={`conflict-${selected}`}
+                conversationId={selected}
+                model={model}
+                disabled={locked}
+                onChanged={() => {
+                  void refreshMemories().catch(() => {});
+                }}
+              />
+            )}
             {selected !== null && (
               <EmbeddingPanel
                 key={selected}

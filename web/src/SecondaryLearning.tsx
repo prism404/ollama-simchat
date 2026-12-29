@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, request } from "./api";
+import { ContradictionPanel } from "./ContradictionPanel";
 type Memory = {
   id: number;
   kind: string;
@@ -125,6 +126,18 @@ export function SecondaryLearning({
         Les souvenirs ne sont accessibles qu’à ce personnage. L’analyse peut
         aussi se faire en arrière-plan.
       </p>
+      <ContradictionPanel
+        key={`${conversationId}-${actorId}`}
+        conversationId={conversationId}
+        actorId={actorId}
+        model={model}
+        disabled={disabled || busy}
+        onChanged={() => {
+          void api<Data>(path)
+            .then(setData)
+            .catch(() => {});
+        }}
+      />
       {error && (
         <p className="error" role="alert">
           {error}

@@ -26,6 +26,8 @@ const {
   nextSecondaryLearning,
 } = await import("./secondary-learning.ts");
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
+const { analyzeConflicts, getConflicts, reviewConflict } =
+  await import("./conflicts.ts");
 const { createAppServer } = await import("../server.ts");
 const db = openDatabase();
 const character = saveCharacter({ name: "Heeju" });
@@ -44,6 +46,80 @@ const result = (memories: unknown[], done = true) =>
     metrics: {},
     totalDurationMs: 1,
   }) as Awaited<ReturnType<typeof generateStructuredReply>>;
+test("contradictions individuelles : sources visibles, acteur isolé et archivage audité", async () => {
+  const c = story(),
+    persona = loadConversationContext(c).persona.id;
+  const a = saveSecondaryActor(c, { name: "Mina", present: true }).actors[0];
+  const s1 = savePersonaMessage(
+    c,
+    persona,
+    '"Ma sœur vit à Osaka." (PRIVATE THOUGHT)',
+  );
+  const s2 = savePersonaMessage(c, persona, '"Ma sœur vit à Kyoto."');
+  const b = saveSecondaryActor(c, { name: "Jin", present: true }).actors[1];
+  const memories = await proposeSecondaryLearning(
+    c,
+    a.id,
+    names,
+    undefined,
+    undefined,
+    async () =>
+      result([
+        {
+          kind: "fact",
+          content: "Sa sœur vit à Osaka.",
+          importance: 4,
+          sourceIds: [s1.id],
+        },
+        {
+          kind: "fact",
+          content: "Sa sœur vit à Kyoto.",
+          importance: 4,
+          sourceIds: [s2.id],
+        },
+      ]),
+  );
+  for (const m of memories.memories)
+    reviewSecondaryLearning(c, a.id, m.id, { decision: "accepted" });
+  const analyzed = await analyzeConflicts(
+    c,
+    a.id,
+    undefined,
+    undefined,
+    async ({ messages }) => {
+      assert.ok(!JSON.stringify(messages).includes("PRIVATE THOUGHT"));
+      return {
+        ...result([]),
+        content: JSON.stringify({
+          findings: [
+            {
+              pair: 1,
+              classification: "contradiction",
+              category: "fact",
+              severity: 3,
+              explanation: "Deux lieux",
+              suggestion: "Vérifier la date",
+            },
+          ],
+        }),
+      };
+    },
+  );
+  assert.equal(analyzed.reports.length, 1);
+  assert.equal(getConflicts(c, b.id).reports.length, 0);
+  assert.equal(getConflicts(c).reports.length, 0);
+  assert.throws(
+    () => reviewConflict(c, b.id, analyzed.reports[0].id, "keep_left"),
+    /introuvable/,
+  );
+  reviewConflict(c, a.id, analyzed.reports[0].id, "keep_left");
+  assert.equal(
+    getSecondaryLearning(c, a.id).memories.find(
+      (m) => m.id === analyzed.reports[0].right.id,
+    )?.status,
+    "archived",
+  );
+});
 after(() => {
   db.close();
   rmSync(directory, { recursive: true, force: true });
@@ -53,7 +129,7 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
     supportedSchemaVersion(String(CURRENT_SCHEMA_VERSION)),
     CURRENT_SCHEMA_VERSION,
   );
-  for (const invalid of [null, "01", "0", "11", "1.5", "1e0", 1])
+  for (const invalid of [null, "01", "0", "12", "1.5", "1e0", 1])
     assert.equal(supportedSchemaVersion(invalid), null);
   const c = story();
   const actor = saveSecondaryActor(c, {
@@ -80,7 +156,7 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
       copy
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "10",
+      "11",
     );
     assert.equal(
       copy

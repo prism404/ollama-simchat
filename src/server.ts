@@ -72,6 +72,11 @@ import {
 } from "./chat/prompt-builder.ts";
 
 import { loadHybridMemories } from "./memory/memory-retrieval.ts";
+import {
+  getConflicts,
+  analyzeConflicts,
+  reviewConflict,
+} from "./memory/conflicts.ts";
 import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
 import { visiblePersonaText } from "./chat/message-format.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
@@ -355,6 +360,77 @@ export function createAppServer(
       const learningRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/secondary-cast\/([^/]+)\/memories(?:\/(propose|([^/]+)\/review))?$/,
       );
+      const conflictRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/contradictions(?:\/(analyze|([^/]+)\/review))?$/,
+      );
+      if (conflictRoute) {
+        let lockedId: number | undefined;
+        try {
+          const id = parsePositiveId(conflictRoute[1]);
+          const actor = url.searchParams.has("actorId")
+            ? parsePositiveId(url.searchParams.get("actorId")!)
+            : 0;
+          if (!conflictRoute[2] && request.method === "GET")
+            sendJson(response, 200, getConflicts(id, actor));
+          else if (conflictRoute[2] && request.method === "POST") {
+            const body = (await readJsonBody(request).catch(() => {
+              throw new MemoryWorkflowError(400, "JSON invalide.");
+            })) as Record<string, unknown>;
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Une génération est en cours.",
+              );
+            if (conflictRoute[2] === "analyze") {
+              if (
+                Object.keys(body).some((k) => k !== "model") ||
+                (body.model !== undefined &&
+                  (typeof body.model !== "string" ||
+                    !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
+              )
+                throw new MemoryWorkflowError(400, "Modèle invalide.");
+              dialogueInFlight.add(id);
+              lockedId = id;
+              sendJson(
+                response,
+                200,
+                await analyzeConflicts(
+                  id,
+                  actor,
+                  body.model as string | undefined,
+                ),
+              );
+            } else {
+              if (Object.keys(body).some((k) => k !== "decision"))
+                throw new MemoryWorkflowError(400, "Décision invalide.");
+              sendJson(
+                response,
+                200,
+                reviewConflict(
+                  id,
+                  actor,
+                  parsePositiveId(conflictRoute[3]),
+                  body.decision,
+                ),
+              );
+            }
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (e) {
+          sendJson(
+            response,
+            e instanceof MemoryWorkflowError ? e.status : 502,
+            {
+              error:
+                e instanceof MemoryWorkflowError
+                  ? e.message
+                  : "Analyse des contradictions impossible. Vérifie Ollama puis réessaie.",
+            },
+          );
+        } finally {
+          if (lockedId !== undefined) dialogueInFlight.delete(lockedId);
+        }
+        return;
+      }
       if (learningRoute) {
         let lockedId: number | undefined;
         try {

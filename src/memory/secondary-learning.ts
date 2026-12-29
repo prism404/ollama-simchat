@@ -162,6 +162,24 @@ function memoryRows(db: DatabaseSync, actor: number) {
     )
     .all(actor) as Memory[];
 }
+export function secondaryConflictCandidates(
+  db: DatabaseSync,
+  conversation: number,
+  actorId: number,
+) {
+  const actor = actorFor(db, conversation, actorId);
+  return memoryRows(db, actorId)
+    .filter(
+      (m) => (approved(m) || m.status === "pending") && fresh(db, actor, m.id),
+    )
+    .map((m) => ({
+      ...m,
+      sources: sourceRows(db, m.id).map((s) => ({
+        id: s.id,
+        excerpt: s.excerpt,
+      })),
+    }));
+}
 function commonTerms(a: string, b: string) {
   const words = (s: string) =>
     new Set(

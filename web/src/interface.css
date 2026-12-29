@@ -1552,3 +1552,33 @@ blockquote {
   padding-left: 0.75rem;
   border-left: 2px solid #aebdb4;
 }
+.contradiction-panel {
+  border: 1px solid var(--border, #dce1dc);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 12px;
+}
+.contradiction-panel p {
+  margin: 0;
+}
+.contradiction-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.contradiction-pair > div {
+  border: 1px solid var(--border, #dce1dc);
+  border-radius: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.contradiction-pair p {
+  margin: 6px 0;
+}
+.contradiction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

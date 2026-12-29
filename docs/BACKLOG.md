@@ -90,7 +90,7 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 | P05 | À définir | Statistiques de rappel | Définir quand comptabiliser une utilisation avant d'écrire `recall_count`/`last_recalled_at` |
 | P10 | À définir | Génération d’images fidèle au personnage | Choisir le moteur, ses références d’identité et le passage conversation → scène visuelle ; aucune intégration IA image actuellement |
 | P06 | Livré, à tester avec Ollama | Embeddings BGE-M3 et recherche hybride | Indexation locale manuelle ; comparer qualité et latence à FTS + fallback sur des scénarios reproductibles |
-| P07 | À définir | Synthèses automatiques et contradictions | Synthèses cumulatives à la demande livrées ; planification et rapports structurés de contradictions à définir |
+| P07 | Livré, à tester | Synthèses automatiques et contradictions | Synthèses cumulatives et rapports de contradictions versionnés ; comparaison locale en arrière-plan et décisions manuelles |
 | P08 | À définir | Propositions automatiques d’évolution | V1 manuelle livrée ; définir les preuves, contradictions et validation avant toute synthèse IA |
 | P09 | À définir | Souvenirs persona transversaux | Réévaluer explicitement les règles d'isolation avant tout assouplissement |
 
@@ -98,6 +98,6 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 Priorité 1 : autonomie. V1 livrée : rythme par histoire, relance sans message persona, projets ouverts et horloge fictive manuelle. À tester avec Ollama réel ; à compléter ensuite par l'extraction/évolution automatique des engagements et le déclenchement d'événements sans intervention.
 
-Priorité 2 : secondaires et apprentissage individuel durable livrés — observations filtrées, extraction incrémentale, maintenance inactive, sources, validation, historique et rappel lexical propre à chaque secondaire. À tester avec Ollama ; restent les scènes privées, la détection approfondie des contradictions et les bilans périodiques individuels.
+Priorité 2 : secondaires et apprentissage individuel durable livrés — observations filtrées, extraction incrémentale, maintenance inactive, sources, validation, historique, rappel lexical propre à chaque secondaire et détection approfondie des contradictions. À tester avec Ollama ; restent les scènes privées et les bilans périodiques individuels.
 
 Priorité 3 : téléphone virtuel, répertoire et notifications. Tester également le budget de contexte et les embeddings sur Windows.

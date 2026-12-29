@@ -54,9 +54,7 @@ L'extraction n'est pas automatique après chaque message. Le script
 
 ## Périmètre restant
 
-Les tables préparent déjà plusieurs usages futurs, mais leur présence ne signifie
-pas que les workflows correspondants sont implémentés : contradictions et
-propositions automatiques d’évolution restent à définir ou à développer.
+Les contradictions entre souvenirs sont analysées par lots, avec rapports conservés et résolution manuelle. Les propositions automatiques d’évolution restent à définir ou à développer.
 L’interface permet désormais de créer et modifier les personnages, puis de
 commencer une histoire avec un persona existant ou nouveau. L’histoire déjà commencée peut être consultée et corrigée, avec versions du point de départ et du suivi actuel conservées. Voir le [backlog](BACKLOG.md).
 

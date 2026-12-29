@@ -8,6 +8,7 @@ import { getSummaryState, proposeSummary } from "./summary-workflow.ts";
 import { MemoryWorkflowError } from "./memory-types.ts";
 import { loadConversationContext } from "../db/chat-repository.ts";
 import { embeddingStatus, indexMemories } from "./embeddings.ts";
+import { getConflicts, analyzeConflicts } from "./conflicts.ts";
 import {
   nextSecondaryLearning,
   proposeSecondaryLearning,
@@ -145,6 +146,29 @@ export function createMaintenance(idleMs = 120_000, intervalMs = 15_000) {
                   embeddingRetryAt = Date.now() + 15 * 60_000;
                 throw error;
               }
+              break;
+            }
+          }
+          if (Date.now() - lastForeground >= 10 * 60_000) {
+            const db = openDatabase();
+            let actors: number[];
+            try {
+              actors = (
+                db
+                  .prepare(
+                    "SELECT id FROM conversation_secondary_cast WHERE conversation_id=? AND archived=0 ORDER BY id",
+                  )
+                  .all(id) as { id: number }[]
+              ).map((a) => a.id);
+            } finally {
+              db.close();
+            }
+            const scope = [0, ...actors].find(
+              (a) => getConflicts(id, a).hasMore,
+            );
+            if (scope !== undefined) {
+              cursor = (index + 1) % ids.length;
+              await analyzeConflicts(id, scope, model, controller.signal);
               break;
             }
           }
