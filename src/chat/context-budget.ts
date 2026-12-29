@@ -2,6 +2,7 @@ import { MemoryWorkflowError } from "../memory/memory-types.ts";
 import type { ModelMessage } from "./prompt-builder.ts";
 
 export const CHAT_CONTEXT_LENGTH = 8192;
+export const MAX_CHAT_CONTEXT_LENGTH = 16384;
 export const CHAT_RESPONSE_TOKENS = 140;
 export const RECENT_MESSAGE_LIMIT = 12;
 export const CONTEXT_TARGET = 6000;
@@ -24,11 +25,17 @@ export function estimateMessagesTokens(messages: readonly ModelMessage[]) {
   );
 }
 
+export function contextLengthFor(messages: readonly ModelMessage[]) {
+  const required =
+    estimateMessagesTokens(messages) + CHAT_RESPONSE_TOKENS + 512;
+  return Math.max(CHAT_CONTEXT_LENGTH, Math.ceil(required / 4096) * 4096);
+}
+
 export function assertContextFits(messages: readonly ModelMessage[]) {
-  if (estimateMessagesTokens(messages) > CONTEXT_CEILING) {
+  if (contextLengthFor(messages) > MAX_CHAT_CONTEXT_LENGTH) {
     throw new MemoryWorkflowError(
       422,
-      "Le contexte estimé dépasse la capacité prévue. Raccourcis les descriptions trop longues, le récapitulatif manuel ou le dernier message. Aucune donnée n’a été supprimée.",
+      "Même la fenêtre étendue de 16 384 tokens ne suffit pas pour le contexte essentiel. Raccourcis exceptionnellement le dernier message ou les descriptions très longues. Ton message n’a pas été enregistré et aucune donnée n’a été supprimée.",
     );
   }
 }

@@ -11,6 +11,7 @@ import {
   CONTEXT_CEILING,
   CONTEXT_TARGET,
   estimateMessagesTokens,
+  MAX_CHAT_CONTEXT_LENGTH,
 } from "../chat/context-budget.ts";
 import type { OllamaMessage } from "../ollama/client.ts";
 
@@ -413,4 +414,60 @@ test("budget de contexte : compaction sans altérer la fiche ni les messages ré
       .get(id)?.n,
     14,
   );
+});
+
+test("contexte étendu : fiche longue et historique restent intacts, envoi accepté au-delà de 8192", async () => {
+  const { id } = fixture(12);
+  const longMessage = "Repère narratif précis. ".repeat(110);
+  db.prepare("UPDATE messages SET content=? WHERE conversation_id=?").run(
+    longMessage,
+    id,
+  );
+  const ctx = loadConversationContext(id);
+  const budget = buildBudgetedMessages(ctx, "Message exact");
+  assert.ok(budget.stats.estimatedPromptTokens > CONTEXT_CEILING);
+  assert.ok(
+    budget.stats.contextLength > 8192 &&
+      budget.stats.contextLength <= MAX_CHAT_CONTEXT_LENGTH,
+  );
+  assert.equal(budget.stats.omittedRecentMessages, 0);
+  assert.deepEqual(
+    budget.messages.slice(1),
+    buildModelMessages(ctx, "Message exact").slice(1),
+  );
+  const response = await fetch(`${root}/api/conversations/${id}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Message exact" }),
+  });
+  assert.equal(response.status, 200);
+  await response.text();
+  assert.deepEqual(dialoguePrompt, budget.messages);
+  assert.equal(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM messages WHERE conversation_id=? AND content=?",
+      )
+      .get(id, longMessage)?.n,
+    12,
+  );
+});
+
+test("contexte extrême : seuls les échanges les plus anciens sont écartés du prompt", () => {
+  const { id } = fixture(12);
+  const ctx = loadConversationContext(id);
+  const long = {
+    ...ctx,
+    recentMessages: ctx.recentMessages.map((m, i) => ({
+      ...m,
+      content: `Échange ${i} : ` + "Un fait narratif. ".repeat(400),
+    })),
+  };
+  const budget = buildBudgetedMessages(long, "Dernier message exact");
+  assert.ok(budget.stats.omittedRecentMessages > 0);
+  assert.ok(budget.stats.contextLength <= MAX_CHAT_CONTEXT_LENGTH);
+  assert.match(budget.messages[0].content, /Fait permanent/);
+  assert.equal(budget.messages.at(-1)?.content, "Dernier message exact");
+  assert.match(budget.messages.at(-2)?.content ?? "", /Échange 11/);
+  assert.equal(long.recentMessages.length, 12);
 });

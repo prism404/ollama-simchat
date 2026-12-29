@@ -91,8 +91,19 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
           <>
             Budget estimé : {count(item.contextBudget.estimatedPromptTokens)}{" "}
             tokens · {item.contextBudget.omittedExamples} exemple(s) et{" "}
-            {item.contextBudget.omittedMemories} souvenir(s) optionnels
-            écartés.{" "}
+            {item.contextBudget.omittedMemories} souvenir(s) optionnels écartés.{" "}
+            {item.contextBudget.contextLength && (
+              <>
+                Fenêtre utilisée : {count(item.contextBudget.contextLength)}{" "}
+                tokens.{" "}
+              </>
+            )}
+            {!!item.contextBudget.omittedRecentMessages && (
+              <>
+                {item.contextBudget.omittedRecentMessages} ancien(s) message(s)
+                non transmis (conservés en base).{" "}
+              </>
+            )}
           </>
         )}
         Répartition du modèle après l’opération :{" "}
@@ -219,8 +230,16 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
             </p>
             <p>
               Modèle par défaut : {report.settings.model} · contexte configuré :{" "}
-              {count(report.settings.contextLength)} tokens · réponse de chat :{" "}
-              {count(report.settings.maxResponseTokens)} tokens max.
+              {count(report.settings.contextLength)} tokens
+              {report.settings.maxContextLength && (
+                <>
+                  {" "}
+                  (jusqu’à {count(report.settings.maxContextLength)} si
+                  nécessaire)
+                </>
+              )}{" "}
+              · réponse de chat : {count(report.settings.maxResponseTokens)}{" "}
+              tokens max.
             </p>
             {report.settings.singleModel !== undefined && (
               <p className="muted">

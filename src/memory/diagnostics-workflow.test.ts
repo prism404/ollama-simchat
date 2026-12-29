@@ -17,6 +17,7 @@ process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
 process.env.OLLAMA_MODEL = "test:9b";
 let fail = false;
 let psUnavailable = false;
+let lastContextLength: number | undefined;
 const finalMetrics = {
   model: "test:9b",
   done: true,
@@ -52,6 +53,7 @@ const mock = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const body = JSON.parse(Buffer.concat(chunks).toString());
+    if (body.stream === true) lastContextLength = body.options?.num_ctx;
     if (fail) {
       res.writeHead(503).end("SECRET-ERREUR");
     } else if (body.stream === false) {
@@ -173,6 +175,7 @@ test("diagnostics : mesures Ollama réelles simulées, historique et export sans
   assert.equal(dialogue.runningModel?.gpuPercent, 0);
   assert.equal(current.ollama.version, "0.40.26");
   assert.equal(current.settings.contextLength, 8192);
+  assert.equal(lastContextLength, 8192);
   assert.ok(existsSync(diagnosticPath));
   assert.deepEqual(readDiagnostics().history, current.history);
   assert.ok(!JSON.stringify(current).includes("SECRET-"));
@@ -195,6 +198,17 @@ test("diagnostics : mesures Ollama réelles simulées, historique et export sans
   assert.equal(offline.history[0].promptMs, null);
   assert.equal(offline.ollama.connected, false);
   assert.ok(!JSON.stringify(offline).includes("SECRET-"));
+});
+
+test("Ollama reçoit réellement la fenêtre étendue lorsque le prompt le nécessite", async () => {
+  fail = false;
+  psUnavailable = false;
+  const { generateMessagesStream } = await import("../ollama/client.ts");
+  const stream = await generateMessagesStream([
+    { role: "user", content: "Narration détaillée. ".repeat(1400) },
+  ]);
+  await new Response(stream).text();
+  assert.equal(lastContextLength, 12288);
 });
 
 test("diagnostics : mesures manquantes non inventées et historique borné", () => {

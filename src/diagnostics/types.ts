@@ -12,6 +12,8 @@ export type ContextBudgetStats = {
   estimatedPromptTokens: number;
   omittedExamples: number;
   omittedMemories: number;
+  omittedRecentMessages?: number;
+  contextLength?: number;
 };
 export type RetrievalStats = {
   mode:
@@ -56,6 +58,7 @@ export type DiagnosticsReport = {
   settings: {
     model: string;
     contextLength: number;
+    maxContextLength?: number;
     maxResponseTokens: number;
     singleModel?: boolean;
     keepAlive: string;

@@ -7,6 +7,9 @@ import { managedChat, singleModelEnabled } from "./model-manager.ts";
 import {
   CHAT_CONTEXT_LENGTH,
   CHAT_RESPONSE_TOKENS,
+  MAX_CHAT_CONTEXT_LENGTH,
+  contextLengthFor,
+  assertContextFits,
 } from "../chat/context-budget.ts";
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
@@ -29,6 +32,7 @@ export function getOllamaSettings() {
   return {
     model: safeModelName(OLLAMA_MODEL),
     contextLength: GENERATION_OPTIONS.num_ctx,
+    maxContextLength: MAX_CHAT_CONTEXT_LENGTH,
     maxResponseTokens: GENERATION_OPTIONS.num_predict,
     singleModel: singleModelEnabled,
     keepAlive: /^-?\d+(?:\.\d+)?(?:ms|s|m|h)?$/.test(KEEP_ALIVE)
@@ -227,6 +231,7 @@ export async function generateMessagesStream(
   messages: OllamaMessage[],
   model = OLLAMA_MODEL,
 ) {
+  assertContextFits(messages);
   const response = await managedChat(model, {
     method: "POST",
 
@@ -243,7 +248,7 @@ export async function generateMessagesStream(
       keep_alive: KEEP_ALIVE,
       messages,
 
-      options: GENERATION_OPTIONS,
+      options: { ...GENERATION_OPTIONS, num_ctx: contextLengthFor(messages) },
     }),
   });
 

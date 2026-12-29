@@ -753,6 +753,7 @@ function App() {
         : "Le personnage réfléchit…",
     );
     const replyId = -Date.now();
+    let contextRejected = false;
     setMessages((previous) => [
       ...previous,
       ...(!initiative
@@ -779,6 +780,7 @@ function App() {
       );
       if (!response.ok) {
         const data = await response.json();
+        contextRejected = response.status === 422;
         throw new Error(data.error || "Génération impossible.");
       }
       if (!response.body) throw new Error("Réponse vide du serveur.");
@@ -822,7 +824,9 @@ function App() {
       }
     } catch (e) {
       setError(
-        `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
+        contextRejected
+          ? (e as Error).message
+          : `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
       );
       setDraft(text);
       try {

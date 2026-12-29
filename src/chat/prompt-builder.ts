@@ -10,6 +10,8 @@ import {
   assertContextFits,
   CONTEXT_TARGET,
   estimateMessagesTokens,
+  contextLengthFor,
+  MAX_CHAT_CONTEXT_LENGTH,
 } from "./context-budget.ts";
 
 export type ModelMessage = {
@@ -312,9 +314,9 @@ export function buildModelMessages(
   return messages;
 }
 
-// Keep all permanent facts, the current user message, recent verbatim turns,
-// manual continuity and the approved summary. Reduce only optional examples
-// and lower-ranked retrieved memories. Never silently chop a fact or message.
+// Prefer keeping all recent turns. Expand the window only after removing
+// optional context; if even the largest window overflows, defer older turns
+// (still stored verbatim). Never truncate the profile or the newest exchange.
 export function buildBudgetedMessages(
   context: ConversationContext,
   newUserMessage: string,
@@ -323,12 +325,14 @@ export function buildBudgetedMessages(
 ) {
   let examples = context.dialogueExamples.length;
   let memoryCount = memories.length;
+  let omittedRecentMessages = 0;
   const target = isSimpleExchange(newUserMessage) ? 4000 : CONTEXT_TARGET;
   const assemble = () =>
     build(
       {
         ...context,
         dialogueExamples: context.dialogueExamples.slice(0, examples),
+        recentMessages: context.recentMessages.slice(omittedRecentMessages),
       },
       newUserMessage,
       memories.slice(0, memoryCount),
@@ -342,13 +346,30 @@ export function buildBudgetedMessages(
     memoryCount--;
     messages = assemble();
   }
+  while (
+    contextLengthFor(messages) > MAX_CHAT_CONTEXT_LENGTH &&
+    memoryCount > 0
+  ) {
+    memoryCount--;
+    messages = assemble();
+  }
+  while (
+    contextLengthFor(messages) > MAX_CHAT_CONTEXT_LENGTH &&
+    context.recentMessages.length - omittedRecentMessages > 2
+  ) {
+    omittedRecentMessages++;
+    messages = assemble();
+  }
   assertContextFits(messages);
+  const contextLength = contextLengthFor(messages);
   return {
     messages,
     stats: {
       estimatedPromptTokens: estimateMessagesTokens(messages),
       omittedExamples: context.dialogueExamples.length - examples,
       omittedMemories: memories.length - memoryCount,
+      omittedRecentMessages,
+      contextLength,
     },
     memories: memories.slice(0, memoryCount),
   };
