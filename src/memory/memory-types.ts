@@ -286,4 +286,5 @@ export type RelevantMemory = {
   title: string;
   content: string;
   eventDatetime: string | null;
+  acquiredStoryTime?: string | null;
 };

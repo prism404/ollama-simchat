@@ -3,7 +3,11 @@ import { createHash } from "node:crypto";
 import { openDatabase } from "./connection.ts";
 import { readAutonomySettings, validStoryTime } from "../chat/autonomy.ts";
 import { MemoryWorkflowError } from "../memory/memory-types.ts";
-import { CURRENT_MEMORY_SOURCES_SQL } from "../memory/embeddings.ts";
+import {
+  CURRENT_MEMORY_SOURCES_SQL,
+  HISTORICAL_MEMORY_SQL,
+  historicalMemoryParams,
+} from "../memory/embeddings.ts";
 
 function scope(db: DatabaseSync, id: number) {
   const row = db
@@ -78,6 +82,23 @@ export function getFlashbacks(id: number) {
       FROM story_flashbacks f JOIN stories s ON s.id=f.story_id WHERE f.parent_story_id=? ORDER BY f.starts_at,f.story_id`,
       )
       .all(root.storyId);
+    const inherited = fb
+      ? db
+          .prepare(
+            `SELECT m.id,m.title,m.content,earlier.title AS chapterTitle,
+      (SELECT MAX(msg.narrative_time) FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id) AS acquiredStoryTime
+      FROM memory_items m JOIN stories earlier ON earlier.id=m.story_id
+      WHERE ${HISTORICAL_MEMORY_SQL} ORDER BY acquiredStoryTime DESC,m.id DESC LIMIT 20`,
+          )
+          .all(
+            ...historicalMemoryParams(
+              s.storyId,
+              s.characterId,
+              s.personaId,
+              s.time,
+            ),
+          )
+      : [];
     return {
       parentConversationId: root.id,
       parentTitle: root.title,
@@ -86,6 +107,7 @@ export function getFlashbacks(id: number) {
       canCreate: !fb && s.writable && !!start,
       chapters,
       memories: fb ? candidates(db, id, root.id) : [],
+      inherited,
     };
   } finally {
     db.close();

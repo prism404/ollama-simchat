@@ -210,3 +210,156 @@ test("routes flashbacks : création et retour parent, validations HTTP", async (
     await new Promise<void>((r) => server.close(() => r()));
   }
 });
+
+test("continuité chronologique : rappel lexical et sémantique sans fuite, copie ni appel supplémentaire", async () => {
+  const root = startStory(character.id, {
+    title: "Chronologie partagée",
+    personaName: "Rina",
+    scene: "Bureau",
+    storyTime: "2026-03-01T10:00",
+  }).conversationId;
+  const chapter = (startsAt: string, title: string, parentId = root) =>
+    createFlashback(parentId, { ...form, startsAt, title }).conversationId;
+  const first = chapter("2020-01-01T10:00", "Première rencontre"),
+    next = chapter("2020-01-01T12:00", "Déjeuner"),
+    simultaneous = chapter("2020-01-01T12:00", "Même heure"),
+    future = chapter("2020-01-02T10:00", "Le lendemain");
+  const otherRoot = startStory(character.id, {
+    title: "Univers parallèle",
+    personaId: loadConversationContext(root).persona.id,
+    scene: "Bureau",
+    storyTime: "2026-03-01T10:00",
+  }).conversationId;
+  const foreign = chapter("2019-01-01T10:00", "Autre histoire", otherRoot);
+  const source = (id: number, content: string) =>
+    savePersonaMessage(id, loadConversationContext(id).persona.id, content).id;
+  const proposal = (
+    id: number,
+    title: string,
+    sourceIds: number[],
+    approved = true,
+  ) => {
+    const m = saveMemoryProposals(loadMemoryExtractionContext(id), {
+      memories: [
+        {
+          memoryType: "preference",
+          scope: "relationship",
+          title,
+          content: title,
+          keywords: ["chronologie"],
+          eventDatetime: null,
+          importance: 4,
+          emotionalWeight: 0,
+          confidence: 1,
+          sourceMessageIds: sourceIds,
+        },
+      ],
+    }).created[0];
+    if (approved) reviewMemory(m.id, { decision: "accept" });
+    return m.id;
+  };
+  const firstSource = source(first, "Rina aime les romans policiers.");
+  const early = proposal(first, "Romans policiers", [firstSource]);
+  const pending = proposal(
+    first,
+    "Information non validée",
+    [source(first, "Information non validée")],
+    false,
+  );
+  const equalDate = proposal(simultaneous, "Scène simultanée", [
+    source(simultaneous, "Scène simultanée"),
+  ]);
+  const later = proposal(future, "Événement futur", [
+    source(future, "Événement futur"),
+  ]);
+  const unrelated = proposal(foreign, "Univers étranger", [
+    source(foreign, "Univers étranger"),
+  ]);
+  const atSameTime = loadConversationContext(next);
+  assert.deepEqual(ids(next, "chronologie"), [early]);
+  assert.deepEqual(
+    getFlashbacks(next).inherited.map((m) => m.id),
+    [early],
+  );
+  assert.deepEqual(ids(root, "Romans policiers"), []);
+  assert.ok(!ids(first, "chronologie").includes(equalDate));
+  assert.ok(
+    !ids(next, "chronologie").some((id) =>
+      [pending, equalDate, later, unrelated].includes(id),
+    ),
+  );
+  assert.equal(embeddingStatus(atSameTime).total, 1);
+  await indexMemories(loadConversationContext(first), async (texts) =>
+    texts.map(() => [1, 0]),
+  );
+  assert.deepEqual(
+    await semanticIds(atSameTime, "livres", async () => [[1, 0]]),
+    [early],
+  );
+  assert.equal(embeddingStatus(atSameTime).indexed, 1);
+  const prompt = JSON.stringify(
+    buildModelMessages(
+      atSameTime,
+      "Tu te rappelles ?",
+      loadRelevantMemories(atSameTime, "romans"),
+    ),
+  );
+  assert.ok(
+    prompt.includes("Romans policiers") && prompt.includes("2020-01-01T10:00"),
+  );
+  assert.ok(!prompt.includes("Événement futur"));
+  // Two overlapping scenes: the date of the last source is authoritative.
+  updateAutonomy(first, {
+    action: "timeskip",
+    expectedTime: "2020-01-01T10:00",
+    minutes: 120,
+    note: "",
+    acknowledgedIds: [],
+  });
+  const equalitySource = source(first, "Connu à midi");
+  const simultaneousSource = proposal(first, "Connu à midi", [
+    firstSource,
+    equalitySource,
+  ]);
+  assert.ok(!ids(next, "Connu à midi").includes(simultaneousSource));
+  updateAutonomy(first, {
+    action: "timeskip",
+    expectedTime: "2020-01-01T12:00",
+    minutes: 60,
+    note: "",
+    acknowledgedIds: [],
+  });
+  const mixed = proposal(first, "Fait appris à treize heures", [
+    firstSource,
+    source(first, "Fait appris à treize heures"),
+  ]);
+  assert.ok(!ids(next, "Fait appris à treize heures").includes(mixed));
+  source(next, "Déjeuner");
+  updateAutonomy(next, {
+    action: "timeskip",
+    expectedTime: "2020-01-01T12:00",
+    minutes: 120,
+    note: "",
+    acknowledgedIds: [],
+  });
+  assert.ok(ids(next, "Fait appris à treize heures").includes(mixed));
+  assert.ok(!ids(next, "Scène simultanée").includes(equalDate));
+  assert.ok(!ids(next, "Événement futur").includes(later));
+  const unknown = source(first, "Date inconnue");
+  db.prepare("UPDATE messages SET narrative_time=NULL WHERE id=?").run(unknown);
+  const undated = proposal(first, "Date inconnue", [unknown]);
+  assert.ok(!ids(next, "Date inconnue").includes(undated));
+  // A correction invalidates the historical memory everywhere, including indexed recall.
+  db.prepare(
+    "INSERT INTO messages(conversation_id,sequence_number,sender_type,persona_id,content,supersedes_message_id) VALUES(?,999,'persona',?,'Correction',?)",
+  ).run(first, loadConversationContext(first).persona.id, firstSource);
+  assert.ok(!ids(next, "Romans policiers").includes(early));
+  assert.ok(!getFlashbacks(next).inherited.some((m) => m.id === early));
+  assert.ok(
+    !(
+      await semanticIds(loadConversationContext(next), "livres", async () => [
+        [1, 0],
+      ])
+    ).includes(early),
+  );
+});

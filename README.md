@@ -232,12 +232,19 @@ Dans **Histoire et continuité → Flashbacks**, crée une scène datée avant l
 début de l’histoire principale. Renseigne uniquement les faits et la personnalité
 de cette époque. Chaque flashback a ses propres messages, relation, scène,
 agenda, résumés et personnages secondaires. Les fiches actuelles et les
-souvenirs des autres scènes ne sont pas injectés dans son prompt.
+souvenirs des scènes futures ne sont pas injectés dans son prompt.
 Le retour au présent ne modifie pas son horloge. Les souvenirs datés et validés
 du flashback peuvent être proposés au présent individuellement, avec leurs
 sources d’origine, puis validés dans l’onglet Souvenirs du présent.
-Les flashbacks sont indépendants les uns des autres dans cette première version.
-Aucun appel supplémentaire à Ollama n'est nécessaire pour les créer ou les relier.
+Les flashbacks antérieurs d'une même histoire partagent automatiquement leurs
+souvenirs approuvés ou corrigés, quand toutes les sources sont strictement
+antérieures à l'horloge de la scène ouverte. Un souvenir provenant d'une
+scène qui commence à la même date ou plus tard reste exclu, même si sa date
+d'événement est ancienne. Les fiches, résumés, relations et agendas restent
+indépendants. Les souvenirs hérités sont consultables dans le panneau Flashbacks
+et recherchés par FTS, fallback et embeddings sous le même budget de contexte.
+Les invalidations et corrections des sources s'appliquent immédiatement ;
+aucune copie et aucun appel supplémentaire à Ollama ne sont nécessaires.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

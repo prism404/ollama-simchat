@@ -3,7 +3,7 @@ import { databasePath } from "../db/connection.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
 import type { RelevantMemory } from "./memory-types.ts";
 import {
-  ELIGIBLE_MEMORY_SQL,
+  eligibleMemorySql,
   eligibleMemoryParams,
   semanticIds,
 } from "./embeddings.ts";
@@ -26,6 +26,7 @@ type MemoryRow = {
   title: string;
   content: string;
   eventDatetime: string | null;
+  acquiredStoryTime?: string | null;
 };
 
 const STOP_WORDS = new Set(
@@ -85,6 +86,9 @@ export function formatMemorySection(
           scope: memory.scope,
           titre: memory.title,
           contenu: memory.content,
+          ...(memory.acquiredStoryTime
+            ? { connuDepuis: memory.acquiredStoryTime }
+            : {}),
           ...(memory.eventDatetime
             ? { dateEvenement: memory.eventDatetime }
             : {}),
@@ -114,9 +118,9 @@ export function loadRelevantMemories(
     const parameters = eligibleMemoryParams(context);
     // Strict v1 isolation: every non-null attachment must match, even for
     // persona/global scopes. Prefer missing a memory to leaking another story.
-    const eligible = ELIGIBLE_MEMORY_SQL;
+    const eligible = eligibleMemorySql(context);
     const columns = `m.id, m.memory_type AS memoryType, m.scope, m.title, m.content,
-      m.event_datetime AS eventDatetime`;
+      m.event_datetime AS eventDatetime${context.isFlashback ? ", (SELECT MAX(msg.narrative_time) FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id) AS acquiredStoryTime" : ""}`;
     const lexical = query
       ? (db
           .prepare(
@@ -185,21 +189,36 @@ export async function loadHybridMemories(
   latencySensitive = false,
 ) {
   const start = performance.now();
+  const simple = isSimpleExchange(message);
+  const maySearch =
+    !simple &&
+    (!latencySensitive ||
+      /\b(souviens|rappelle|remember|souvenir|rappel)\b/i.test(message));
+  if (!maySearch) {
+    const result = loadRelevantMemories(
+      context,
+      message,
+      simple ? { maxMemories: 3 } : {},
+    );
+    const elapsed = Math.round(performance.now() - start);
+    report?.({
+      mode: "lexical",
+      lexicalMs: elapsed,
+      semanticMs: 0,
+      totalMs: elapsed,
+      selected: result.length,
+    });
+    return result;
+  }
   const lexical = loadRelevantMemories(context, message, { fallbackLimit: 0 });
   const lexicalMs = Math.round(performance.now() - start);
-  const simple = isSimpleExchange(message);
   let mode: import("../diagnostics/types.ts").RetrievalStats["mode"] =
     "lexical";
   let semantic: number[] = [];
   const semanticStart = performance.now();
   // Keep the semantic rescue for reformulations, questions and short
   // referential messages. A lexical hit alone is not proof of relevance.
-  if (
-    !simple &&
-    (!latencySensitive ||
-      /\b(souviens|rappelle|remember|souvenir|rappel)\b/i.test(message)) &&
-    (lexical.length < 3 || /[?]|souviens|rappelle|remember/i.test(message))
-  ) {
+  if (lexical.length < 3 || /[?]|souviens|rappelle|remember/i.test(message)) {
     semantic = await semanticSearch(context, message, undefined, (status) => {
       mode = status;
     });

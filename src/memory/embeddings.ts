@@ -22,9 +22,49 @@ export const MEMORY_TIME_SQL = `(?='' OR NOT EXISTS (
  SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id
  WHERE ms.memory_id=m.id AND msg.narrative_time>?
 ))`;
-export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL} AND ${MEMORY_TIME_SQL}
- AND (?=0 OR (m.story_id=? AND m.source_conversation_id=? AND EXISTS (SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
- AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL))))`;
+export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL} AND ${MEMORY_TIME_SQL}`;
+// Only original memories from an earlier chapter of the SAME narrative,
+// for the same protagonists, with every source strictly before the current clock.
+// Shared by lexical retrieval, vector retrieval and the read-only timeline UI.
+export const HISTORICAL_MEMORY_SQL = `m.review_status IN ('approved','corrected')
+ AND m.lifecycle_status='active' AND ${CURRENT_MEMORY_SOURCES_SQL}
+ AND m.scope IN ('story','relationship','persona')
+ AND EXISTS (
+   SELECT 1 FROM story_flashbacks current
+   JOIN story_flashbacks earlier ON earlier.parent_story_id=current.parent_story_id
+     AND earlier.parent_conversation_id=current.parent_conversation_id
+     AND earlier.starts_at<current.starts_at
+   JOIN relationships r ON r.story_id=earlier.story_id
+     AND r.character_id=m.character_id AND r.persona_id=m.persona_id
+   WHERE current.story_id=? AND earlier.story_id=m.story_id
+     AND earlier.conversation_id=m.source_conversation_id
+     AND r.id=m.relationship_id AND m.character_id=? AND m.persona_id=?
+     AND EXISTS (SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
+     AND NOT EXISTS (
+       SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id
+       WHERE ms.memory_id=m.id AND (
+         msg.conversation_id<>earlier.conversation_id OR msg.narrative_time IS NULL
+         OR msg.narrative_time<earlier.starts_at OR msg.narrative_time>=?
+       )
+     )
+ )`;
+const OWN_FLASHBACK_SQL = `m.story_id=? AND m.source_conversation_id=?
+ AND EXISTS (SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
+ AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id
+ WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL))`;
+export function eligibleMemorySql(ctx: ConversationContext) {
+  return ctx.isFlashback
+    ? `((${ELIGIBLE_MEMORY_SQL} AND ${OWN_FLASHBACK_SQL}) OR (${HISTORICAL_MEMORY_SQL}))`
+    : ELIGIBLE_MEMORY_SQL;
+}
+export function historicalMemoryParams(
+  storyId: number,
+  characterId: number,
+  personaId: number,
+  time: string,
+) {
+  return [storyId, characterId, personaId, time];
+}
 export function memoryScopeParams(ctx: ConversationContext) {
   return [
     ctx.character.id,
@@ -39,15 +79,21 @@ export function memoryScopeParams(ctx: ConversationContext) {
 }
 export function eligibleMemoryParams(ctx: ConversationContext) {
   const time = ctx.autonomy.storyTime || "";
-  return [
-    ...memoryScopeParams(ctx),
-    time,
-    time,
-    ctx.isFlashback ? 1 : 0,
-    ctx.story.id,
-    ctx.conversation.id,
-    ctx.conversation.id,
-  ];
+  const normal = [...memoryScopeParams(ctx), time, time];
+  return ctx.isFlashback
+    ? [
+        ...normal,
+        ctx.story.id,
+        ctx.conversation.id,
+        ctx.conversation.id,
+        ...historicalMemoryParams(
+          ctx.story.id,
+          ctx.character.id,
+          ctx.persona.id,
+          time,
+        ),
+      ]
+    : normal;
 }
 type Row = {
   id: number;
@@ -69,7 +115,7 @@ function rows(ctx: ConversationContext) {
   try {
     return db
       .prepare(
-        `SELECT m.id,m.title,m.content,m.keywords,e.model_name AS model,e.content_hash AS hash,e.dimensions,e.vector_blob AS vector FROM memory_items m LEFT JOIN memory_embeddings e ON e.memory_id=m.id WHERE ${ELIGIBLE_MEMORY_SQL} ORDER BY m.id`,
+        `SELECT m.id,m.title,m.content,m.keywords,e.model_name AS model,e.content_hash AS hash,e.dimensions,e.vector_blob AS vector FROM memory_items m LEFT JOIN memory_embeddings e ON e.memory_id=m.id WHERE ${eligibleMemorySql(ctx)} ORDER BY m.id`,
       )
       .all(...eligibleMemoryParams(ctx)) as Row[];
   } finally {
@@ -160,7 +206,7 @@ export async function indexMemories(
       for (const [i, row] of pending.entries()) {
         const current = db
           .prepare(
-            `SELECT m.id,m.title,m.content,m.keywords FROM memory_items m WHERE m.id=? AND ${ELIGIBLE_MEMORY_SQL}`,
+            `SELECT m.id,m.title,m.content,m.keywords FROM memory_items m WHERE m.id=? AND ${eligibleMemorySql(ctx)}`,
           )
           .get(row.id, ...eligibleMemoryParams(ctx)) as Row | undefined;
         if (!current || hash(current) !== hash(row)) continue;

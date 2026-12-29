@@ -20,6 +20,13 @@ type Data = {
     acquiredStoryTime: string;
     transferredId: number | null;
   }[];
+  inherited: {
+    id: number;
+    title: string;
+    content: string;
+    chapterTitle: string;
+    acquiredStoryTime: string;
+  }[];
 };
 const empty = {
   title: "",
@@ -239,6 +246,30 @@ export function Flashbacks({
           )}
           {data.isFlashback && (
             <>
+              <details className="flashback-memory">
+                <summary>
+                  Souvenirs des scènes antérieures ·{" "}
+                  {data.inherited.length === 20 ? "20+" : data.inherited.length}
+                </summary>
+                <p>
+                  Les souvenirs validés et connus avant l’heure actuelle peuvent
+                  être rappelés automatiquement s’ils sont pertinents. Ils
+                  restent liés à leur scène d’origine.
+                </p>
+                {data.inherited.length === 0 && (
+                  <p>Aucun souvenir antérieur disponible à cette date.</p>
+                )}
+                {data.inherited.map((m) => (
+                  <div key={m.id} className="flashback-memory">
+                    <strong>{m.title}</strong>
+                    <p>{m.content}</p>
+                    <small>
+                      {m.chapterTitle} · Connu depuis{" "}
+                      {m.acquiredStoryTime.replace("T", " · ")}
+                    </small>
+                  </div>
+                ))}
+              </details>
               <h4>Souvenirs à transmettre au présent</h4>
               <p>
                 Valide d’abord les souvenirs dans l’onglet Souvenirs de ce

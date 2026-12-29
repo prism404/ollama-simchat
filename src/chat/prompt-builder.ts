@@ -124,7 +124,7 @@ si sa fiche ne donne aucune consigne plus précise.
 
 HISTOIRE
 
-${context.isFlashback ? "FLASHBACK : tu vis cette époque au présent. Tu ignores les événements ultérieurs, même s’ils sont connus de la joueuse. Ne prédis pas l’histoire principale et n’invente pas de souvenirs futurs." : ""}
+${context.isFlashback ? "FLASHBACK : tu vis cette époque au présent. Tu ignores les événements ultérieurs, même s’ils sont connus de la joueuse. Les souvenirs validés peuvent provenir d’une scène antérieure : « connuDepuis » indique quand tu as appris le fait, pas quand l’événement prévu aura lieu. Un projet annoncé n’est pas encore réalisé. Ne prédis pas l’histoire principale et n’invente pas de souvenirs futurs." : ""}
 
 Titre :
 ${context.story.title}
