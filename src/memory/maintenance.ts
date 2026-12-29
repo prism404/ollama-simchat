@@ -8,6 +8,10 @@ import { getSummaryState, proposeSummary } from "./summary-workflow.ts";
 import { MemoryWorkflowError } from "./memory-types.ts";
 import { loadConversationContext } from "../db/chat-repository.ts";
 import { embeddingStatus, indexMemories } from "./embeddings.ts";
+import {
+  nextSecondaryLearning,
+  proposeSecondaryLearning,
+} from "./secondary-learning.ts";
 
 const analyzing = new Set<number>();
 export async function analyzeNewMemories(
@@ -85,6 +89,22 @@ export function createMaintenance(idleMs = 120_000, intervalMs = 15_000) {
             break;
           }
           const summary = getSummaryState(id);
+          const actor = nextSecondaryLearning(
+            id,
+            Date.now() - lastForeground >= 10 * 60_000 ? 1 : 8,
+          );
+          if (actor !== undefined) {
+            cursor = (index + 1) % ids.length;
+            const context = loadConversationContext(id, 0);
+            await proposeSecondaryLearning(
+              id,
+              actor,
+              { main: context.character.name, persona: context.persona.name },
+              model,
+              controller.signal,
+            );
+            break;
+          }
           const db = openDatabase();
           let lastReview: number;
           try {

@@ -23,7 +23,7 @@ try {
     const version = db
       .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
       .get()?.value;
-    if (typeof version === "string" && /^[1-8]$/.test(version)) {
+    if (typeof version === "string" && /^[1-9]$/.test(version)) {
       const backupPath =
         databasePath + ".backup-v" + version + "-" + randomUUID() + ".db";
       await backup(db, backupPath);

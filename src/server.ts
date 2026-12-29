@@ -12,6 +12,11 @@ import {
   saveSecondaryTurn,
 } from "./db/secondary-cast.ts";
 import { chooseInitiative } from "./chat/autonomy.ts";
+import {
+  getSecondaryLearning,
+  proposeSecondaryLearning,
+  reviewSecondaryLearning,
+} from "./memory/secondary-learning.ts";
 import { openDatabase } from "./db/connection.ts";
 import {
   getSummaryState,
@@ -347,6 +352,77 @@ export function createAppServer(
       const castRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/secondary-cast$/,
       );
+      const learningRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/secondary-cast\/([^/]+)\/memories(?:\/(propose|([^/]+)\/review))?$/,
+      );
+      if (learningRoute) {
+        let lockedId: number | undefined;
+        try {
+          const id = parsePositiveId(learningRoute[1]),
+            actor = parsePositiveId(learningRoute[2]);
+          if (!learningRoute[3] && request.method === "GET")
+            sendJson(response, 200, getSecondaryLearning(id, actor));
+          else if (learningRoute[3] && request.method === "POST") {
+            const body = (await readJsonBody(request).catch(() => {
+              throw new MemoryWorkflowError(400, "JSON invalide.");
+            })) as Record<string, unknown>;
+            if (dialogueInFlight.has(id) || openingInFlight.has(id))
+              throw new MemoryWorkflowError(
+                409,
+                "Une génération est en cours.",
+              );
+            if (learningRoute[3] === "propose") {
+              if (
+                Object.keys(body).some((k) => k !== "model") ||
+                (body.model !== undefined &&
+                  (typeof body.model !== "string" ||
+                    !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
+              )
+                throw new MemoryWorkflowError(400, "Modèle invalide.");
+              dialogueInFlight.add(id);
+              lockedId = id;
+              const context = loadConversationContext(id, 0);
+              sendJson(
+                response,
+                200,
+                await proposeSecondaryLearning(
+                  id,
+                  actor,
+                  {
+                    main: context.character.name,
+                    persona: context.persona.name,
+                  },
+                  body.model as string | undefined,
+                ),
+              );
+            } else
+              sendJson(
+                response,
+                200,
+                reviewSecondaryLearning(
+                  id,
+                  actor,
+                  parsePositiveId(learningRoute[4]),
+                  body,
+                ),
+              );
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (e) {
+          sendJson(
+            response,
+            e instanceof MemoryWorkflowError ? e.status : 502,
+            {
+              error:
+                e instanceof MemoryWorkflowError
+                  ? e.message
+                  : "Analyse individuelle impossible. Vérifie Ollama puis réessaie.",
+            },
+          );
+        } finally {
+          if (lockedId !== undefined) dialogueInFlight.delete(lockedId);
+        }
+        return;
+      }
       if (castRoute) {
         try {
           const id = parsePositiveId(castRoute[1]);
@@ -425,6 +501,10 @@ export function createAppServer(
           );
           const stream = await streamMessages(
             turn.messages,
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          maintenance?.rememberModel(
+            id,
             typeof body.model === "string" ? body.model : undefined,
           );
           await streamOllamaResponse(

@@ -103,7 +103,7 @@ test("migration v1 → v9 répétable sans altérer les anciennes lignes", () =>
   assert.equal(
     db.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get()
       ?.value,
-    "9",
+    "10",
   );
   const migrated = db
     .prepare("SELECT * FROM memory_items WHERE id = 50")

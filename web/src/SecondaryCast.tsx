@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SecondaryLearning } from "./SecondaryLearning";
 
 export type SecondaryActor = {
   id: number;
@@ -20,11 +21,14 @@ const empty = {
 export function SecondaryCast({
   conversationId,
   disabled,
+  model = "",
 }: {
   conversationId: number;
   disabled: boolean;
+  model?: string;
 }) {
   const [actors, setActors] = useState<SecondaryActor[]>([]);
+  const [learningActor, setLearningActor] = useState<number | null>(null);
   const [form, setForm] = useState(empty),
     [editing, setEditing] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
@@ -97,48 +101,70 @@ export function SecondaryCast({
       {actors
         .filter((a) => !a.archived)
         .map((a) => (
-          <div className="secondary-cast-row" key={a.id}>
-            <div>
-              <strong>{a.name}</strong>
-              <p className="muted">{a.publicRole || "Rôle non renseigné"}</p>
-            </div>
-            <label>
-              <input
-                type="checkbox"
-                checked={a.presentSince !== null}
+          <div key={a.id}>
+            <div className="secondary-cast-row">
+              <div>
+                <strong>{a.name}</strong>
+                <p className="muted">{a.publicRole || "Rôle non renseigné"}</p>
+              </div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={a.presentSince !== null}
+                  disabled={disabled || busy}
+                  onChange={(e) =>
+                    void save({ id: a.id, present: e.target.checked })
+                  }
+                />{" "}
+                Dans la scène
+              </label>
+              <button
+                type="button"
+                className="secondary"
                 disabled={disabled || busy}
-                onChange={(e) =>
-                  void save({ id: a.id, present: e.target.checked })
+                onClick={() =>
+                  setLearningActor(learningActor === a.id ? null : a.id)
                 }
-              />{" "}
-              Dans la scène
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              disabled={disabled || busy}
-              onClick={() => {
-                setEditing(a.id);
-                setForm({
-                  name: a.name,
-                  publicRole: a.publicRole,
-                  personality: a.personality,
-                  privateKnowledge: a.privateKnowledge,
-                  mainKnowledge: a.mainKnowledge,
-                });
-                setShow(true);
-              }}
-            >
-              Modifier
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={disabled || busy}
-              onClick={() => void save({ id: a.id, archived: true })}
-            >
-              Archiver
-            </button>
+                aria-expanded={learningActor === a.id}
+              >
+                Souvenirs
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={disabled || busy}
+                onClick={() => {
+                  setEditing(a.id);
+                  setForm({
+                    name: a.name,
+                    publicRole: a.publicRole,
+                    personality: a.personality,
+                    privateKnowledge: a.privateKnowledge,
+                    mainKnowledge: a.mainKnowledge,
+                  });
+                  setShow(true);
+                }}
+              >
+                Modifier
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={disabled || busy}
+                onClick={() => void save({ id: a.id, archived: true })}
+              >
+                Archiver
+              </button>
+            </div>
+            {learningActor === a.id && (
+              <SecondaryLearning
+                key={a.id}
+                conversationId={conversationId}
+                actorId={a.id}
+                model={model}
+                disabled={disabled || busy}
+              />
+            )}
           </div>
         ))}
       {show && (

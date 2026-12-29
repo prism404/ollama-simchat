@@ -14,7 +14,8 @@ export function migrateDatabase(db: DatabaseSync) {
     version !== "6" &&
     version !== "7" &&
     version !== "8" &&
-    version !== "9"
+    version !== "9" &&
+    version !== "10"
   ) {
     throw new Error(
       `Version de schéma non prise en charge : ${String(version)}`,
@@ -76,7 +77,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value='6',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
-  if (!["7", "8", "9"].includes(version)) {
+  if (!["7", "8", "9", "10"].includes(version)) {
     db.exec(
       readFileSync(
         new URL("./migrations/007-summary-sources.sql", import.meta.url),
@@ -87,7 +88,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value='7',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
-  if (!["8", "9"].includes(version)) {
+  if (!["8", "9", "10"].includes(version)) {
     db.exec(
       readFileSync(
         new URL("./migrations/008-memory-analysis.sql", import.meta.url),
@@ -98,7 +99,7 @@ export function migrateDatabase(db: DatabaseSync) {
       "UPDATE app_meta SET value='8',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
-  if (version !== "9") {
+  if (!["9", "10"].includes(version)) {
     db.exec(
       readFileSync(
         new URL("./migrations/009-secondary-cast.sql", import.meta.url),
@@ -107,6 +108,17 @@ export function migrateDatabase(db: DatabaseSync) {
     );
     db.prepare(
       "UPDATE app_meta SET value='9',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
+    ).run();
+  }
+  if (version !== "10") {
+    db.exec(
+      readFileSync(
+        new URL("./migrations/010-secondary-learning.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+    db.prepare(
+      "UPDATE app_meta SET value='10',updated_at=CURRENT_TIMESTAMP WHERE key='schema_version'",
     ).run();
   }
 }

@@ -5,6 +5,10 @@ import {
   parsePositiveId,
 } from "../memory/memory-types.ts";
 import { parseMessage } from "../chat/message-format.ts";
+import {
+  relevantSecondaryMemories,
+  witnessedSql,
+} from "../memory/secondary-learning.ts";
 import type { ModelMessage } from "../chat/prompt-builder.ts";
 import { assertContextFits } from "../chat/context-budget.ts";
 import {
@@ -241,7 +245,7 @@ export function buildSecondaryTurn(
     const sequence = nextSequence(db, id);
     const rows = db
       .prepare(
-        `SELECT sender_type,content,metadata_json FROM messages WHERE conversation_id=? AND EXISTS(SELECT 1 FROM secondary_presence_intervals i WHERE i.actor_id=? AND messages.sequence_number>=i.start_sequence AND (i.end_sequence IS NULL OR messages.sequence_number<i.end_sequence)) AND NOT EXISTS(SELECT 1 FROM messages correction WHERE correction.supersedes_message_id=messages.id) ORDER BY sequence_number DESC LIMIT 12`,
+        `SELECT sender_type,content,metadata_json FROM messages m WHERE conversation_id=? AND ${witnessedSql} ORDER BY sequence_number DESC LIMIT 12`,
       )
       .all(id, actor.id)
       .reverse();
@@ -288,6 +292,22 @@ export function buildSecondaryTurn(
         content:
           "[Interviens naturellement dans la scène, sans inventer ce qui n'a pas été observé.]",
       });
+    const learned = relevantSecondaryMemories(
+      db,
+      id,
+      actorId,
+      visible ||
+        messages
+          .slice(-3, -1)
+          .map((m) => m.content)
+          .join(" "),
+    );
+    if (learned.length) {
+      const section =
+        "\n\nSOUVENIRS INDIVIDUELS VALIDÉS (utilise uniquement si pertinent ; une croyance n'est pas une certitude, une promesse n'est pas accomplie) :\n" +
+        learned.map((m) => `- [${m.kind}] ${m.content}`).join("\n");
+      messages[0].content += section;
+    }
     while (
       messages.length > 3 &&
       estimateMessagesTokens(messages) > CONTEXT_TARGET

@@ -475,7 +475,7 @@ test("migration v2 → v9 répétable : avatar et anciennes données conservés"
       legacy
         .prepare("SELECT value FROM app_meta WHERE key = 'schema_version'")
         .get()?.value,
-      "9",
+      "10",
     );
     assert.equal(
       legacy.prepare("SELECT COUNT(*) AS n FROM character_images").get()?.n,
@@ -1422,7 +1422,7 @@ test("migration v4 → v9 : personas, préférences et images de personnages con
       legacy
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "9",
+      "10",
     );
     assert.equal(
       legacy.prepare("SELECT COUNT(*) AS n FROM persona_images").get()?.n,

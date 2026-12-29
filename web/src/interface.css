@@ -1527,3 +1527,28 @@ blockquote {
 .secondary-cast-row input[type="checkbox"] {
   width: auto;
 }
+.secondary-learning {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  margin: 0.5rem 0;
+  border: 1px solid #dfe3dd;
+  border-radius: 10px;
+}
+.secondary-learning-memory {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid #dfe3dd;
+  border-radius: 8px;
+}
+.secondary-learning-memory p {
+  margin: 0.25rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.secondary-learning-memory blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid #aebdb4;
+}

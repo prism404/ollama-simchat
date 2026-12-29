@@ -237,6 +237,7 @@ export function StoryEditor({
             }}
           />
           <SecondaryCast
+            model={model}
             key={castRevision}
             conversationId={conversationId}
             disabled={busy || summaryBusy}
