@@ -1,6 +1,7 @@
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { PersonalityGuide } from "./PersonalityGuide";
 import {
   PERSONA_FIELDS,
@@ -70,7 +71,17 @@ const sections = [
     help: "Le dossier sert de repère de cohérence au modèle. Il ne signifie pas que le personnage sait déjà tout de ton persona.",
   },
 ] as const;
-export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
+function searchKey(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
+}
+
+export function Personas({
+  onChanged,
+  headerActions,
+}: {
+  onChanged?: () => Promise<void>;
+  headerActions?: HTMLElement | null;
+}) {
   const [items, setItems] = useState<Persona[]>([]),
     [id, setId] = useState<number | null>(null),
     [form, setForm] = useState<Form>(blank),
@@ -79,6 +90,11 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const gallery = useRef<GalleryHandle>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const picker = useRef<HTMLDivElement>(null);
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
   const stepHeading = useRef<HTMLDivElement>(null);
   const [mediaBusy, setMediaBusy] = useState(false),
@@ -94,6 +110,36 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     ...PERSONA_FIELDS.map((field) => form.profile[field.key]),
   ].filter((value) => value.trim()).length;
   const fieldCount = PERSONA_FIELDS.length + 4;
+  const currentPersona = items.find((item) => item.id === id);
+  const filteredItems = items
+    .filter((item) => searchKey(item.name).includes(searchKey(query.trim())))
+    .sort(
+      (a, b) => b.isDefault - a.isDefault || a.name.localeCompare(b.name, "fr"),
+    );
+  const locked = busy || mediaBusy;
+  function closePicker(restoreFocus = false) {
+    setPickerOpen(false);
+    setQuery("");
+    if (restoreFocus) pickerTrigger.current?.focus();
+  }
+  useEffect(() => {
+    if (!pickerOpen) return;
+    search.current?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!picker.current?.contains(event.target as Node)) {
+        setPickerOpen(false);
+        setQuery("");
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [pickerOpen]);
+  useEffect(() => {
+    if (locked) {
+      setPickerOpen(false);
+      setQuery("");
+    }
+  }, [locked]);
   function navigateStep(next: number) {
     setStep(next);
     stepHeading.current?.scrollIntoView({
@@ -126,7 +172,7 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
         "Abandonner les modifications non enregistrées de ce persona ?",
       )
     )
-      return;
+      return false;
     const next = item
       ? {
           name: item.name,
@@ -144,6 +190,7 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     setBaseline(JSON.stringify(next));
     setNotice("");
     setError("");
+    return true;
   }
   function profileField(key: keyof PersonaProfile, value: string) {
     setForm((previous) => ({
@@ -151,19 +198,138 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
       profile: { ...previous.profile, [key]: value },
     }));
   }
+  const actions = (
+    <div className="persona-directory-actions">
+      <div
+        className="persona-picker"
+        ref={picker}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && pickerOpen) {
+            event.stopPropagation();
+            closePicker(true);
+          }
+        }}
+        onBlur={(event) => {
+          if (
+            event.relatedTarget &&
+            !event.currentTarget.contains(event.relatedTarget)
+          ) {
+            closePicker();
+          }
+        }}
+      >
+        <button
+          ref={pickerTrigger}
+          type="button"
+          className="secondary persona-picker-trigger"
+          aria-label="Choisir un persona"
+          aria-expanded={pickerOpen}
+          aria-controls="persona-picker-options"
+          disabled={locked}
+          onClick={() => {
+            if (pickerOpen) closePicker();
+            else setPickerOpen(true);
+          }}
+        >
+          <Avatar
+            src={currentPersona?.avatarUrl}
+            name={currentPersona?.name || "Nouveau persona"}
+            crop={currentPersona?.avatarCrop}
+            className="persona-list-avatar"
+          />
+          <span className="persona-picker-label">
+            <strong title={currentPersona?.name}>
+              {currentPersona?.name || "Nouveau persona"}
+            </strong>
+            <small>
+              {items.length} persona{items.length !== 1 ? "s" : ""}
+              {currentPersona?.isDefault ? " · Par défaut" : ""}
+            </small>
+          </span>
+          <svg
+            className="persona-picker-chevron"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {pickerOpen && (
+          <div
+            className="persona-picker-panel"
+            id="persona-picker-options"
+            role="region"
+            aria-label="Mes personas enregistrés"
+          >
+            <input
+              ref={search}
+              type="search"
+              placeholder="Rechercher un persona…"
+              aria-label="Rechercher un persona"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className="persona-list">
+              {filteredItems.map((item) => (
+                <button
+                  type="button"
+                  className={id === item.id ? "persona-selected" : "secondary"}
+                  aria-pressed={id === item.id}
+                  disabled={locked}
+                  key={item.id}
+                  aria-label={`${item.name}${item.isDefault ? " · par défaut" : ""}`}
+                  onClick={() => {
+                    if (id === item.id || choose(item)) closePicker(true);
+                  }}
+                >
+                  <Avatar
+                    src={item.avatarUrl}
+                    name={item.name}
+                    crop={item.avatarCrop}
+                    className="persona-list-avatar"
+                  />
+                  <span className="persona-picker-label">
+                    <strong title={item.name}>{item.name}</strong>
+                    {item.isDefault ? <small>Par défaut</small> : null}
+                  </span>
+                  {id === item.id && (
+                    <span className="persona-picker-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+              {filteredItems.length === 0 && (
+                <p className="persona-picker-empty muted">
+                  {items.length
+                    ? "Aucun résultat."
+                    : "Aucun persona enregistré."}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        className="persona-create"
+        disabled={locked}
+        onClick={() => {
+          if (choose()) closePicker();
+        }}
+      >
+        + Créer un persona
+      </button>
+    </div>
+  );
   return (
     <section className="persona-workspace">
-      <div className="persona-intro">
-        <div>
-          <h2>La personne que tu incarnes</h2>
-          <p className="muted">
-            Imagine son univers à ton rythme. Seul le nom est obligatoire.
-          </p>
-        </div>
-        <button disabled={busy || mediaBusy} onClick={() => choose()}>
-          + Créer un persona
-        </button>
-      </div>
+      {headerActions ? createPortal(actions, headerActions) : actions}
       {error && (
         <div className="error" role="alert">
           {error}
@@ -174,29 +340,6 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
           {notice}
         </div>
       )}
-      <div className="persona-list">
-        {items.map((item) => (
-          <button
-            className={id === item.id ? "persona-selected" : "secondary"}
-            aria-pressed={id === item.id}
-            disabled={busy || mediaBusy}
-            key={item.id}
-            aria-label={`${item.name}${item.isDefault ? " · par défaut" : ""}`}
-            onClick={() => choose(item)}
-          >
-            <Avatar
-              src={item.avatarUrl}
-              name={item.name}
-              crop={item.avatarCrop}
-              className="persona-list-avatar"
-            />
-            <span>
-              {item.name}
-              {item.isDefault ? " · par défaut" : ""}
-            </span>
-          </button>
-        ))}
-      </div>
       <form
         className="character-form persona-form"
         onSubmit={async (e) => {
@@ -259,11 +402,15 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
         }}
       >
         <div className="persona-editor-heading" ref={stepHeading}>
-          <div>
-            <span className="eyebrow">
-              {id === null ? "NOUVEAU PERSONA" : "FICHE DU PERSONA"}
-            </span>
-            <h2>{form.name.trim() || "À toi de jouer"}</h2>
+          <div className="persona-editing-label">
+            <h2>
+              {id === null
+                ? "Nouveau persona"
+                : form.name.trim() || "Fiche du persona"}
+            </h2>
+            {dirty && (
+              <span className="persona-draft-indicator">Non enregistré</span>
+            )}
           </div>
           <div className="persona-progress">
             <div>
@@ -277,7 +424,6 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
               max={fieldCount}
               aria-label="Champs renseignés"
             />
-            <small>Tous les champs facultatifs peuvent rester vides.</small>
           </div>
         </div>
         <div className="persona-editor">

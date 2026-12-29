@@ -999,7 +999,11 @@ function App() {
           tab === "chat" && selected !== null ? "chat-view" : "workspace-view"
         }
       >
-        <header className="page-header">
+        <header
+          className={
+            tab === "personas" ? "page-header personas-header" : "page-header"
+          }
+        >
           <div className="page-heading">
             {tab === "chat" && activeCharacter && (
               <Avatar
@@ -1010,15 +1014,15 @@ function App() {
               />
             )}
             <div className="page-heading-text">
-              <span className="eyebrow">
-                {tab === "diagnostics"
-                  ? "PARAMÈTRES"
-                  : tab === "personas"
-                    ? "PERSONAS"
+              {tab !== "personas" && (
+                <span className="eyebrow">
+                  {tab === "diagnostics"
+                    ? "PARAMÈTRES"
                     : tab === "characters"
                       ? "PERSONNAGES"
                       : current?.storyTitle || "TON ESPACE"}
-              </span>
+                </span>
+              )}
               <h1>
                 {tab === "chat"
                   ? characterName || "Choisis un personnage"
@@ -1092,6 +1096,7 @@ function App() {
           />
         ) : tab === "personas" ? (
           <Personas
+            headerActions={headerActions}
             onChanged={async () => {
               const data = await api<{ conversations: Conversation[] }>(
                 "/api/conversations",
