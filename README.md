@@ -293,6 +293,26 @@ ouvrir Souvenirs, chercher des propositions, consulter une source puis valider
 une proposition. Recharger la page pour vérifier la persistance. Utiliser une base
 séparée pour les scénarios expérimentaux.
 
+### Diagnostics locaux et rapport de performance
+
+Dans le menu **Diagnostics**, consulte les modèles chargés, la mémoire
+disponible et les 200 dernières générations de dialogue, d'ouverture et
+d'extraction de souvenirs (y compris le preview CLI). Le premier texte est
+mesuré pour les flux de chat ; les durées, tokens et vitesse proviennent de la
+réponse finale d'Ollama. Une mesure absente reste inconnue. La répartition
+CPU/GPU est une estimation à partir de la mémoire allouée au modèle par
+`/api/ps`, pas une mesure d'utilisation instantanée.
+
+L'historique persiste dans un fichier SQLite distinct à côté de la base
+principale (`character-chat.db.diagnostics.sqlite` par défaut), sans migration
+de cette dernière. Aucune nouvelle génération IA n'est nécessaire pour lire
+les diagnostics. La lecture est automatique toutes les 5 secondes lorsque
+l'écran est ouvert. Le bouton **Exporter le rapport JSON** télécharge un rapport
+technique de l'ordinateur, des réglages et de l'historique, sans messages,
+souvenirs, fiches, identifiants de conversation ni erreurs brutes. Il ne publie
+rien automatiquement : joins le fichier à Codex uniquement si tu souhaites
+partager les mesures. Les anciennes performances ne sont pas reconstituées.
+
 ## Créer un personnage et commencer une histoire
 
 Dans l'onglet **Personnages**, choisir **Créer un personnage**. Seul le nom est

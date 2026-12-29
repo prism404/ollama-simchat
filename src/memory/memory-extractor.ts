@@ -2,6 +2,7 @@ import {
   generateStructuredReply,
   type OllamaMessage,
 } from "../ollama/client.ts";
+import { beginGeneration } from "../diagnostics/service.ts";
 import {
   loadMemoryExtractionContext,
   type MemorySourceMessage,
@@ -335,22 +336,29 @@ ${formatMessages(context)}
     },
   ];
 
-  const result = await generateStructuredReply({
-    messages,
-    jsonSchema: MEMORY_OUTPUT_SCHEMA,
-  });
-
-  const allowedMessageIds = new Set(
-    context.messages.map((message) => message.id),
-  );
-
-  return {
-    context,
-    proposals: validateMemoryEventDatetimes(
+  const tracker = beginGeneration("memory");
+  try {
+    const result = await generateStructuredReply({
+      messages,
+      jsonSchema: MEMORY_OUTPUT_SCHEMA,
+    });
+    tracker.done(result.metrics);
+    const allowedMessageIds = new Set(
+      context.messages.map((message) => message.id),
+    );
+    const proposals = validateMemoryEventDatetimes(
       parseMemoryProposalResult(result.content, allowedMessageIds),
       context.messages,
-    ),
-    model: result.model,
-    totalDurationMs: result.totalDurationMs,
-  };
+    );
+    tracker.finish(result.done ? "completed" : "incomplete");
+    return {
+      context,
+      proposals,
+      model: result.model,
+      totalDurationMs: result.totalDurationMs,
+    };
+  } catch (error) {
+    tracker.finish("failed");
+    throw error;
+  }
 }

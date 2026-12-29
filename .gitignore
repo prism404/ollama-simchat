@@ -7,7 +7,9 @@ data/
 *.db-wal
 *.db-shm
 *.sqlite
+*.sqlite-journal
 *.sqlite3
+/simchat-diagnostics-*.json
 
 # Variables d'environnement et secrets
 .env

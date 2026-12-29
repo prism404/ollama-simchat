@@ -2,6 +2,7 @@ import { StoryEditor } from "./StoryEditor";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
+import { Diagnostics } from "./Diagnostics";
 import {
   StrictMode,
   useEffect,
@@ -313,8 +314,10 @@ function App() {
   );
   const [selected, setSelected] = useState<number | null>(null);
   const [tab, setTab] = useState<
-    "chat" | "memories" | "characters" | "personas" | "story"
+    "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
+  const beforeDiagnostics =
+    useRef<Exclude<typeof tab, "diagnostics">>("characters");
   const [messages, setMessages] = useState<Message[]>([]);
   const [historyReady, setHistoryReady] = useState<string | null>(null);
   const [olderCursor, setOlderCursor] = useState<number | null>(null),
@@ -867,6 +870,15 @@ function App() {
             </button>
           </div>
         )}
+        <button
+          className={tab === "diagnostics" ? "nav-item active" : "nav-item"}
+          onClick={() => {
+            if (tab !== "diagnostics") beforeDiagnostics.current = tab;
+            setTab("diagnostics");
+          }}
+        >
+          Diagnostics
+        </button>
         <div className="connection">
           <div>
             <span
@@ -892,11 +904,13 @@ function App() {
         <header>
           <div>
             <span className="eyebrow">
-              {tab === "personas"
-                ? "PERSONAS"
-                : tab === "characters"
-                  ? "PERSONNAGES"
-                  : current?.storyTitle || "TON ESPACE"}
+              {tab === "diagnostics"
+                ? "PARAMÈTRES"
+                : tab === "personas"
+                  ? "PERSONAS"
+                  : tab === "characters"
+                    ? "PERSONNAGES"
+                    : current?.storyTitle || "TON ESPACE"}
             </span>
             <h1>
               {tab === "chat"
@@ -907,7 +921,9 @@ function App() {
                     ? "Les personnages"
                     : tab === "story"
                       ? "L’histoire"
-                      : "Les souvenirs"}
+                      : tab === "diagnostics"
+                        ? "Diagnostics"
+                        : "Les souvenirs"}
             </h1>
           </div>
           <div className="header-actions">
@@ -946,7 +962,9 @@ function App() {
             </div>
           )}
         </div>
-        {tab === "story" && selected ? (
+        {tab === "diagnostics" ? (
+          <Diagnostics onBack={() => setTab(beforeDiagnostics.current)} />
+        ) : tab === "story" && selected ? (
           <StoryEditor
             key={selected}
             conversationId={selected}

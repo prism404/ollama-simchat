@@ -1206,3 +1206,74 @@ main {
   gap: 12px;
   margin: 24px 0;
 }
+
+.diagnostics {
+  display: grid;
+  gap: 18px;
+  padding: 18px 0 30px;
+  min-width: 0;
+}
+.diagnostic-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.diagnostics p {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.diagnostic-card {
+  background: white;
+  border: 1px solid #dfe3d8;
+  border-radius: 12px;
+  padding: clamp(14px, 2vw, 24px);
+  min-width: 0;
+}
+.diagnostic-card h2 {
+  margin-bottom: 14px;
+}
+.diagnostic-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.diagnostic-metrics > div {
+  background: #f3f5ef;
+  border-radius: 9px;
+  padding: 12px;
+}
+.diagnostic-metrics span,
+.diagnostic-model span {
+  display: block;
+  font-size: 13px;
+}
+.diagnostic-metrics strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.diagnostic-model {
+  border-top: 1px solid #dfe3d8;
+  margin: 12px 0;
+  padding: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.diagnostic-table-wrap {
+  overflow-x: auto;
+}
+.diagnostic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.diagnostic-table th,
+.diagnostic-table td {
+  text-align: left;
+  border-bottom: 1px solid #e4e6df;
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+.diagnostic-table th {
+  background: #f3f5ef;
+}

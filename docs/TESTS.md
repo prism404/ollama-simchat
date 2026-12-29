@@ -333,3 +333,10 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 - Essai complémentaire avec le vrai Vite et l'API sur une base temporaire : index web et requête API via le proxy accessibles, arrêt propre par `q`.
 - Aucune migration supplémentaire ni nouvelle dépendance. Utilisation sous Windows/Git Bash à confirmer sur le PC de l'utilisatrice.
 - `format:check`, `typecheck`, `test:memory` (72/72), `test:launcher` et `web:build` réussis.
+
+## Diagnostics locaux — 29 décembre 2026
+
+- Tests HTTP avec API Ollama simulée : statistiques de dialogue, d'ouverture et d'extraction mémoire, historique persistant, limite des 200 entrées, calcul des durées et de la vitesse, mesures manquantes non inventées, panne préservant l'historique et absence de contenu privé dans le rapport.
+- Parcours du bundle de production dans un DOM simulé : ouverture de Diagnostics, mesure CPU et temps de contexte affichés, téléchargement JSON identique au rapport API, retour au menu précédent.
+- Aucun changement de schéma principal ni ajout de dépendance. Les mesures réelles de performance restent à collecter sur le PC Windows.
+- `format:check`, `typecheck`, `test:memory` (74/74), `test:launcher` et `web:build` réussis.

@@ -60,6 +60,11 @@ import {
   parsePositiveId,
   parseMemoryStatus,
 } from "./memory/memory-types.ts";
+import {
+  beginGeneration,
+  getDiagnostics,
+  type GenerationTracker,
+} from "./diagnostics/service.ts";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 3000);
@@ -77,6 +82,14 @@ type OllamaStreamChunk = {
   done?: boolean;
   done_reason?: string;
   error?: string;
+  model?: string;
+  total_duration?: number;
+  load_duration?: number;
+  prompt_eval_count?: number;
+  prompt_eval_cached_count?: number;
+  prompt_eval_duration?: number;
+  eval_count?: number;
+  eval_duration?: number;
 };
 
 async function streamOllamaResponse(
@@ -84,6 +97,7 @@ async function streamOllamaResponse(
   response: ServerResponse,
   onComplete?: (text: string) => void,
   requireComplete = false,
+  tracker?: GenerationTracker,
 ) {
   response.writeHead(200, {
     "Content-Type": "text/plain; charset=utf-8",
@@ -99,6 +113,7 @@ async function streamOllamaResponse(
   let buffer = "";
   let completeResponse = "";
   let receivedDone = false;
+  let reachedLimit = false;
 
   function processLine(line: string) {
     if (!line.trim()) {
@@ -111,6 +126,8 @@ async function streamOllamaResponse(
       throw new Error(chunk.error);
     }
 
+    if (chunk.done === true) tracker?.done(chunk);
+    if (chunk.done_reason === "length") reachedLimit = true;
     if (requireComplete && chunk.done_reason === "length")
       throw new Error(
         "L’ouverture a été interrompue par la limite du modèle. Réessaie.",
@@ -119,6 +136,7 @@ async function streamOllamaResponse(
     const text = chunk.message?.content;
 
     if (text) {
+      tracker?.text();
       completeResponse += text;
       response.write(text);
     }
@@ -153,6 +171,11 @@ async function streamOllamaResponse(
     if (requireComplete && (!receivedDone || !completeResponse.trim()))
       throw new Error("L’ouverture n’a pas été reçue entièrement. Réessaie.");
     onComplete?.(completeResponse.trim());
+    tracker?.finish(
+      receivedDone && !reachedLimit && completeResponse.trim()
+        ? "completed"
+        : "incomplete",
+    );
     response.end();
 
     return completeResponse.trim();
@@ -261,6 +284,16 @@ export function createAppServer(
           ollama,
         });
 
+        return;
+      }
+
+      if (url.pathname === "/api/diagnostics") {
+        if (request.method !== "GET") {
+          sendJson(response, 405, { error: "Méthode non autorisée." });
+          return;
+        }
+        response.setHeader("Cache-Control", "no-store");
+        sendJson(response, 200, await getDiagnostics());
         return;
       }
 
@@ -737,6 +770,7 @@ export function createAppServer(
       );
       if (openingRoute) {
         let lockedId: number | undefined;
+        let tracker: GenerationTracker | undefined;
         try {
           const id = parsePositiveId(openingRoute[1]);
           if (request.method !== "POST") {
@@ -784,6 +818,10 @@ export function createAppServer(
             context,
             context.story.opening.scene || context.scene.currentAction,
           );
+          tracker = beginGeneration(
+            "opening",
+            typeof model === "string" ? model : undefined,
+          );
           const stream = await streamMessages(
             buildOpeningMessages(context, memories),
             typeof model === "string" ? model : undefined,
@@ -795,8 +833,10 @@ export function createAppServer(
               saveOpeningMessage(id, context.character.id, text);
             },
             true,
+            tracker,
           );
         } catch (error) {
+          tracker?.finish("failed");
           if (!response.headersSent)
             sendJson(
               response,
@@ -823,6 +863,7 @@ export function createAppServer(
       );
 
       if (request.method === "POST" && conversationMessagesMatch) {
+        let tracker: GenerationTracker | undefined;
         try {
           const conversationId = Number(conversationMessagesMatch[1]);
           if (openingInFlight.has(conversationId)) {
@@ -865,6 +906,10 @@ export function createAppServer(
             memories,
           );
 
+          tracker = beginGeneration(
+            "chat",
+            typeof body.model === "string" ? body.model : undefined,
+          );
           const stream = await streamMessages(
             modelMessages,
             typeof body.model === "string" ? body.model : undefined,
@@ -872,19 +917,22 @@ export function createAppServer(
 
           savePersonaMessage(conversationId, context.persona.id, userMessage);
 
-          const characterResponse = await streamOllamaResponse(
+          await streamOllamaResponse(
             stream,
             response,
+            (characterResponse) => {
+              if (characterResponse)
+                saveCharacterMessage(
+                  conversationId,
+                  context.character.id,
+                  characterResponse,
+                );
+            },
+            false,
+            tracker,
           );
-
-          if (characterResponse) {
-            saveCharacterMessage(
-              conversationId,
-              context.character.id,
-              characterResponse,
-            );
-          }
         } catch (error) {
+          tracker?.finish("failed");
           console.error(error);
 
           if (!response.headersSent) {

@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- F42 : diagnostics locaux, historique des 200 dernières générations et export JSON technique explicite, sans données narratives ; comparaison des délais de lecture du contexte et de génération, allocation CPU/GPU estimée.
+
 - F41 : lanceur local unique, surveillance du backend et actualisation Vite ; mise à jour Git à la demande par `u`, redémarrage après les requêtes en cours, protection des modifications locales et migrations au démarrage.
 
 - F40 : navigation disponible pendant le chargement de l’historique et l’ouverture automatique ; texte, erreurs et rechargement isolés par conversation. Une seule ouverture à la fois, sans écriture de chat concurrente.

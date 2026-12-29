@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState } from "react";
+import type {
+  DiagnosticsReport,
+  GenerationDiagnostic,
+  RunningModel,
+} from "../../src/diagnostics/types";
+
+const seconds = (ms: number | null) =>
+  ms === null
+    ? "—"
+    : (ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " s";
+const count = (n: number | null) =>
+  n === null ? "—" : n.toLocaleString("fr-FR");
+const gb = (bytes: number | null) =>
+  bytes === null
+    ? "—"
+    : (bytes / 2 ** 30).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) +
+      " Gio";
+const kinds = { chat: "Dialogue", opening: "Ouverture", memory: "Souvenirs" };
+const statuses = {
+  completed: "Terminée",
+  incomplete: "Incomplète",
+  failed: "Échouée",
+};
+
+function allocation(model: RunningModel | null) {
+  const gpu = model?.gpuPercent;
+  if (gpu === undefined || gpu === null) return "Non mesurée";
+  if (gpu === 0) return "100 % CPU";
+  if (gpu === 100) return "100 % GPU (estimé)";
+  return `${100 - gpu} % CPU / ${gpu} % GPU (estimé)`;
+}
+
+async function fetchReport(signal?: AbortSignal): Promise<DiagnosticsReport> {
+  const response = await fetch("/api/diagnostics", {
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error("Impossible de charger les diagnostics.");
+  return response.json();
+}
+
+function Latest({ item }: { item: GenerationDiagnostic }) {
+  const parts = [
+    ["Premier texte", seconds(item.firstTextMs)],
+    ["Lecture du contexte", seconds(item.promptMs)],
+    ["Génération du texte", seconds(item.generationMs)],
+    ["Chargement du modèle", seconds(item.loadMs)],
+    ["Durée totale", seconds(item.wallTimeMs)],
+    [
+      "Vitesse de génération",
+      item.tokensPerSecond === null
+        ? "—"
+        : count(item.tokensPerSecond) + " tok/s",
+    ],
+    ["Tokens de contexte", count(item.promptTokens)],
+    ["Tokens générés", count(item.generatedTokens)],
+  ];
+  return (
+    <section className="diagnostic-card">
+      <h2>Dernière opération</h2>
+      <p>
+        {kinds[item.kind]} · {item.model} · {statuses[item.status]} ·{" "}
+        {new Date(item.at).toLocaleString("fr-FR")}
+      </p>
+      <div className="diagnostic-metrics">
+        {parts.map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="muted">
+        Répartition du modèle après l’opération :{" "}
+        {allocation(item.runningModel)}. Un « — » signifie qu’Ollama n’a pas
+        fourni la mesure.
+      </p>
+    </section>
+  );
+}
+
+export function Diagnostics({ onBack }: { onBack: () => void }) {
+  const [report, setReport] = useState<DiagnosticsReport | null>(null);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    let pending = false;
+    async function load() {
+      if (pending) return;
+      pending = true;
+      try {
+        const next = await fetchReport(controller.signal);
+        if (!controller.signal.aborted) {
+          setReport(next);
+          setError("");
+        }
+      } catch {
+        if (!controller.signal.aborted)
+          setError(
+            "Diagnostics indisponibles. Vérifie que l’API est démarrée.",
+          );
+      } finally {
+        pending = false;
+      }
+    }
+    void load();
+    const timer = setInterval(() => {
+      void load();
+    }, 5000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  async function exportReport() {
+    setExporting(true);
+    setExportNotice("");
+    try {
+      const current = await fetchReport(controllerRef.current?.signal);
+      setReport(current);
+      const blob = new Blob([JSON.stringify(current, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `simchat-diagnostics-${current.collectedAt.replace(/[:.]/g, "-")}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportNotice(
+        "Rapport téléchargé. Tu peux le joindre à notre échange avec Codex.",
+      );
+    } catch {
+      setExportNotice(
+        "Échec de l’export. Réessaie lorsque l’API est disponible.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section className="diagnostics">
+      <div className="diagnostic-toolbar">
+        <button className="secondary" onClick={onBack}>
+          ← Revenir
+        </button>
+        <button
+          className="secondary"
+          onClick={() => setRefresh((n) => n + 1)}
+          disabled={exporting}
+        >
+          Actualiser
+        </button>
+        <button onClick={() => void exportReport()} disabled={exporting}>
+          {exporting ? "Export…" : "Exporter le rapport JSON"}
+        </button>
+      </div>
+      <p className="muted">
+        Historique local des 200 dernières générations. Aucun message, souvenir,
+        nom de personnage ni fiche n’est inclus dans le rapport. Rien n’est
+        envoyé automatiquement.
+      </p>
+      {exportNotice && <p role="status">{exportNotice}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {!report && !error && <p>Chargement des diagnostics…</p>}
+      {report && (
+        <>
+          <section className="diagnostic-card">
+            <h2>Ton ordinateur et Ollama</h2>
+            <p>
+              {report.ollama.connected
+                ? "Ollama connecté"
+                : "État des modèles chargés indisponible"}
+              {report.ollama.version ? ` · v${report.ollama.version}` : ""}
+            </p>
+            <p>
+              {report.system.cpu ?? "Processeur inconnu"} ·{" "}
+              {report.system.logicalCores} cœurs logiques ·{" "}
+              {gb(report.system.ramBytes)} de RAM (
+              {gb(report.system.availableRamBytes)} libres)
+            </p>
+            <p>
+              Modèle par défaut : {report.settings.model} · contexte configuré :{" "}
+              {count(report.settings.contextLength)} tokens · réponse de chat :{" "}
+              {count(report.settings.maxResponseTokens)} tokens max.
+            </p>
+            {report.ollama.runningModels.length ? (
+              report.ollama.runningModels.map((model) => (
+                <div className="diagnostic-model" key={model.name}>
+                  <strong>{model.name}</strong>
+                  <span>
+                    {allocation(model)} · taille : {gb(model.sizeBytes)} · VRAM
+                    : {gb(model.vramBytes)} · contexte chargé :{" "}
+                    {count(model.contextLength)}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="muted">
+                {report.ollama.connected
+                  ? "Aucun modèle chargé actuellement."
+                  : "Répartition CPU/GPU inconnue."}
+              </p>
+            )}
+            <small>
+              La répartition CPU/GPU est estimée à partir de la mémoire allouée
+              au modèle, pas de l’utilisation instantanée du processeur.
+            </small>
+          </section>
+          {!report.historyAvailable && (
+            <p className="error">Historique local indisponible.</p>
+          )}
+          {report.history[0] ? (
+            <Latest item={report.history[0]} />
+          ) : (
+            <section className="diagnostic-card">
+              <h2>Pas encore de mesure</h2>
+              <p>
+                Envoie un message, lance une ouverture ou propose des souvenirs.
+                Les mesures apparaîtront ici à la fin de l’opération.
+              </p>
+            </section>
+          )}
+          {report.history.length > 0 && (
+            <section className="diagnostic-card">
+              <h2>Historique ({report.history.length})</h2>
+              <div className="diagnostic-table-wrap">
+                <table className="diagnostic-table">
+                  <thead>
+                    <tr>
+                      {[
+                        "Date",
+                        "Opération",
+                        "Modèle",
+                        "État",
+                        "Premier texte",
+                        "Total",
+                        "Contexte",
+                        "Génération",
+                        "Tokens contexte",
+                        "tok/s",
+                      ].map((label) => (
+                        <th key={label}>{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.history.map((item, index) => (
+                      <tr key={`${item.at}-${index}`}>
+                        <td>{new Date(item.at).toLocaleString("fr-FR")}</td>
+                        <td>{kinds[item.kind]}</td>
+                        <td>{item.model}</td>
+                        <td>{statuses[item.status]}</td>
+                        <td>{seconds(item.firstTextMs)}</td>
+                        <td>{seconds(item.wallTimeMs)}</td>
+                        <td>{seconds(item.promptMs)}</td>
+                        <td>{seconds(item.generationMs)}</td>
+                        <td>{count(item.promptTokens)}</td>
+                        <td>{count(item.tokensPerSecond)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          <p className="muted">
+            Actualisation automatique toutes les 5 secondes · dernière lecture :{" "}
+            {new Date(report.collectedAt).toLocaleTimeString("fr-FR")}.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
