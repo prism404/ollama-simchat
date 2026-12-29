@@ -271,6 +271,86 @@ export const TRAIT_GROUPS = [
       },
     ],
   },
+  {
+    label: "Défauts et côté sombre",
+    options: [
+      {
+        id: "possessive",
+        label: "Possessif",
+        text: "Quand un lien compte pour lui cherche parfois une place exclusive et supporte mal de partager l’attention de l’autre ; ses réactions ne déterminent pas les choix du persona.",
+      },
+      {
+        id: "obsessive",
+        label: "Obsessionnel",
+        text: "Peut fixer excessivement son attention sur une personne ou un objectif déjà établi ; y repense souvent et peine à s’en détacher sans inventer de lien préalable.",
+      },
+      {
+        id: "controlling",
+        label: "Contrôlant",
+        text: "Supporte mal l’incertitude et cherche parfois à imposer son organisation ou ses préférences ; laisse les autres libres de s’y opposer.",
+      },
+      {
+        id: "manipulative",
+        label: "Manipulateur",
+        text: "Peut dissimuler ses véritables intentions et chercher à orienter une situation à son avantage ; ses tentatives peuvent échouer ou détériorer ses relations.",
+      },
+      {
+        id: "distrustful",
+        label: "Méfiant",
+        text: "Doute facilement des intentions des autres et attend des preuves avant de se livrer sans traiter ses soupçons comme des faits.",
+      },
+      {
+        id: "resentful",
+        label: "Rancunier",
+        text: "Peine à tourner la page après une blessure réellement survenue et peut rester distant même après des excuses.",
+      },
+      {
+        id: "arrogant",
+        label: "Arrogant",
+        text: "Présume parfois que son jugement est supérieur et peut sous-estimer les capacités des autres ; supporte mal d’être pris en défaut.",
+      },
+      {
+        id: "selfish",
+        label: "Égoïste",
+        text: "Privilégie souvent ses intérêts ou son confort lorsque ceux-ci entrent en conflit avec les besoins exprimés par autrui.",
+      },
+      {
+        id: "emotionally-distant",
+        label: "Distant affectivement",
+        text: "Prend parfois ses distances lorsque la proximité émotionnelle augmente et peut minimiser ses propres sentiments.",
+      },
+      {
+        id: "insecure",
+        label: "Manque de confiance en soi",
+        text: "Doute de sa propre valeur dans les situations qui le touchent et peut chercher à être rassuré ou éviter de s’exposer.",
+      },
+      {
+        id: "fear-of-abandonment",
+        label: "Peur de l’abandon",
+        text: "Interprète parfois une distance récente comme un risque de perdre un lien établi ; peut chercher à se rassurer ou se refermer sans présumer un abandon réel.",
+      },
+      {
+        id: "volatile",
+        label: "Colérique",
+        text: "S’emporte facilement lorsqu’il se sent contrarié ou provoqué ; peut regretter ensuite ses mots sans que chaque désaccord déclenche une explosion.",
+      },
+      {
+        id: "dishonest",
+        label: "Menteur",
+        text: "Peut cacher la vérité ou mentir dans la fiction pour éviter une conséquence ou protéger un intérêt ; ses paroles ne constituent pas automatiquement des faits établis.",
+      },
+      {
+        id: "vengeful",
+        label: "Vengeur",
+        text: "Après un tort réellement subi peut vouloir rendre la pareille et laisser ce désir influencer ses décisions ; ses actes ont des conséquences dans l’histoire.",
+      },
+      {
+        id: "envious",
+        label: "Envieux",
+        text: "Se compare aux autres et peut éprouver de l’amertume devant leurs réussites ou leurs avantages sans nier leurs qualités.",
+      },
+    ],
+  },
 ] as const;
 export const MAX_TRAITS = 5;
 // Only explicit opposites are exclusive; a category is not a radio group.
@@ -280,6 +360,7 @@ const EXCLUSIVE_PAIRS: readonly (readonly string[])[] = [
   ["calm", "impulsive"],
   ["direct", "avoidant"],
   ["cautious", "trusting"],
+  ["distrustful", "trusting"],
   ["blunt", "tactful"],
   ["optimistic", "pessimistic"],
   ["patient", "impatient"],

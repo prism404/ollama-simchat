@@ -166,6 +166,39 @@ test("traits : cinq au total, choix compatibles dans une même catégorie et rem
   assert.equal(getCharacter(created.id).form.personality, added);
 });
 
+test("défauts : possessivité et obsession compatibles avec la pudeur ; seuls les traits sélectionnés entrent dans le prompt", () => {
+  const ids = ["possessive", "obsessive", "discreet", "jealous", "distrustful"];
+  const value = composeTraits(ids, "");
+  assert.deepEqual(new Set(splitPersonality(value).selected), new Set(ids));
+  assert.equal(toggleTrait(value, "controlling"), value);
+  const changed = toggleTrait(value, "trusting");
+  assert.ok(!splitPersonality(changed).selected.includes("distrustful"));
+  assert.ok(splitPersonality(changed).selected.includes("possessive"));
+  assert.equal(splitPersonality(changed).selected.length, MAX_TRAITS);
+  const character = saveCharacter({
+    name: "Profil nuancé",
+    personality: value,
+  });
+  assert.equal(getCharacter(character.id).form.personality, value);
+  const story = startStory(character.id, {
+    title: "Rencontre",
+    personaName: "Sam",
+    scene: "Ils se rencontrent.",
+  });
+  const prompt = buildModelMessages(
+    loadConversationContext(story.conversationId),
+    "Bonsoir",
+  )[0].content;
+  for (const group of TRAIT_GROUPS)
+    for (const trait of group.options) {
+      assert.equal(
+        prompt.includes(trait.text),
+        ids.includes(trait.id),
+        trait.id,
+      );
+    }
+});
+
 test("création HTTP UTF-8 : première fiche validée et exemple lié à sa version", async () => {
   const result = await request("/api/characters", form);
   assert.equal(result.status, 201);

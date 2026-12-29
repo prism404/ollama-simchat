@@ -499,13 +499,16 @@ L'analyse seule ne modifie ni la fiche, ni les images, ni la base.
 
 Le sélecteur de personnalité des personnages est local, sans appel IA. Un
 archétype préremplit cinq tendances. Les catégories (sociabilité, affection,
-tensions, confiance, quotidien, humour et expression, tempérament) permettent
+tensions, confiance, quotidien, humour et expression, tempérament, défauts et
+côté sombre) permettent
 de combiner plusieurs traits compatibles, même dans une seule catégorie, dans
 la limite de cinq au total. Un trait opposé remplace automatiquement son opposé
 déjà choisi ; les autres restent inchangés. L'aperçu affiche exactement
 les comportements transmis au modèle. Les nuances libres sont conservées lors
 d'un changement d'archétype. Cela évite de juxtaposer des opposés explicites,
-sans garantir la cohérence de tout texte libre. Les valeurs et
+sans garantir la cohérence de tout texte libre. Les défauts sont des tendances
+contextuelles : ils ne fixent pas les actions du persona ni les conséquences
+de la relation. Les valeurs et
 motivations restent éditables dans les réglages facultatifs. Le guide existant
 reste disponible pour les personas. Aucune migration n'est nécessaire.
 
