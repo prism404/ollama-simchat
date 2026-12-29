@@ -169,7 +169,7 @@ test("migration v6 → v9 et sauvegarde SQLite lisible : sources, images et mess
       migrated
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "12",
+      "13",
     );
     assert.deepEqual(
       restored.prepare("SELECT * FROM summary_sources").all(),

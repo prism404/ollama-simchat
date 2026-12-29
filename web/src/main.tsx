@@ -24,6 +24,7 @@ type Conversation = {
   title: string;
   storyTitle: string;
   storyTime?: string | null;
+  parentConversationId?: number | null;
   characterId: number | null;
   characterName: string | null;
   personaName?: string | null;
@@ -562,7 +563,11 @@ function App() {
     const stories = conversations.filter((c) => c.characterId === id);
     setSelectedCharacter(id);
     const next =
-      stories.find((c) => c.status === "active")?.id ?? stories[0]?.id ?? null;
+      stories.find((c) => c.status === "active" && !c.parentConversationId)
+        ?.id ??
+      stories.find((c) => c.status === "active")?.id ??
+      stories[0]?.id ??
+      null;
     if (next !== selected) {
       setMessages([]);
       setMemories([]);
@@ -1178,6 +1183,7 @@ function App() {
                 >
                   {characterStories.map((story) => (
                     <option key={story.id} value={story.id}>
+                      {story.parentConversationId ? "↶ Flashback · " : ""}
                       {story.storyTitle}
                       {story.status !== "active" ? " · archivée" : ""}
                     </option>
@@ -1296,6 +1302,7 @@ function App() {
               </h1>
               {tab === "chat" && current && (
                 <p className="chat-subtitle">
+                  {current.parentConversationId ? "↶ Flashback · " : ""}
                   {current.storyTitle}
                   {current.personaName && ` · Avec ${current.personaName}`}
                   {current.storyTime &&
@@ -1349,6 +1356,22 @@ function App() {
             conversationId={selected}
             model={model}
             onBack={() => setTab("chat")}
+            onOpenConversation={async (id) => {
+              const data = await api<{ conversations: Conversation[] }>(
+                "/api/conversations",
+              );
+              setConversations(data.conversations);
+              setMessages([]);
+              setMemories([]);
+              setDraft("");
+              setLoading(true);
+              setSelected(id);
+              setSelectedCharacter(
+                data.conversations.find((c) => c.id === id)?.characterId ??
+                  null,
+              );
+              setTab("chat");
+            }}
             onTimeskip={() => {
               setHistoryRevisions((previous) => ({
                 ...previous,

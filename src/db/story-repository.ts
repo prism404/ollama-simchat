@@ -8,10 +8,11 @@ function scope(db: DatabaseSync, conversationId: number) {
   parsePositiveId(String(conversationId));
   const row = db
     .prepare(
-      `SELECT conv.id AS conversationId,conv.story_id AS storyId,r.id AS relationshipId,c.id AS characterId,c.name AS characterName,p.id AS personaId,p.name AS personaName,p.avatar_path AS personaAvatarUrl,p.avatar_crop_json AS personaAvatarCrop
+      `SELECT conv.id AS conversationId,conv.story_id AS storyId,r.id AS relationshipId,c.id AS characterId,COALESCE(f.character_name,c.name) AS characterName,p.id AS personaId,COALESCE(f.persona_name,p.name) AS personaName,p.avatar_path AS personaAvatarUrl,p.avatar_crop_json AS personaAvatarCrop
     FROM conversations conv JOIN story_cast member ON member.story_id=conv.story_id
     JOIN characters c ON c.id=member.character_id JOIN story_personas sp ON sp.story_id=conv.story_id JOIN personas p ON p.id=sp.persona_id
     JOIN relationships r ON r.story_id=conv.story_id AND r.character_id=c.id AND r.persona_id=p.id
+    LEFT JOIN story_flashbacks f ON f.story_id=conv.story_id
     WHERE conv.id=? ORDER BY CASE WHEN member.role='main' THEN 0 ELSE 1 END,p.is_default DESC,c.id,p.id LIMIT 1`,
     )
     .get(conversationId);

@@ -226,9 +226,18 @@ connue avant son échéance). La recherche FTS, le fallback et les embeddings
 excluent les souvenirs dont une source datée est postérieure à l'horloge.
 Les souvenirs historiques non datés restent disponibles dans le présent ; ils
 devront être exclus des flashbacks tant que leur époque n'est pas établie.
-Ce socle ne permet pas encore de jouer le passé : il faudra aussi isoler les
-résumés, les fiches par époque, les relations, la scène et l'agenda. Aucun
-appel supplémentaire à Ollama.
+### Flashbacks jouables (v13)
+
+Dans **Histoire et continuité → Flashbacks**, crée une scène datée avant le
+début de l’histoire principale. Renseigne uniquement les faits et la personnalité
+de cette époque. Chaque flashback a ses propres messages, relation, scène,
+agenda, résumés et personnages secondaires. Les fiches actuelles et les
+souvenirs des autres scènes ne sont pas injectés dans son prompt.
+Le retour au présent ne modifie pas son horloge. Les souvenirs datés et validés
+du flashback peuvent être proposés au présent individuellement, avec leurs
+sources d’origine, puis validés dans l’onglet Souvenirs du présent.
+Les flashbacks sont indépendants les uns des autres dans cette première version.
+Aucun appel supplémentaire à Ollama n'est nécessaire pour les créer ou les relier.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

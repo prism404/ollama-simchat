@@ -329,6 +329,16 @@ export function updateAutonomy(id: number, body: unknown) {
       const next = advanceStoryTime(state.storyTime, Number(b.minutes));
       if (!next || !validStoryTime(next))
         throw new MemoryWorkflowError(400, "Date d’arrivée invalide.");
+      const cutoff = db
+        .prepare(
+          "SELECT mark.to_time FROM story_flashbacks f JOIN story_time_markers mark ON mark.story_id=f.parent_story_id AND mark.kind='anchor' WHERE f.story_id=? ORDER BY mark.id LIMIT 1",
+        )
+        .get(s.storyId)?.to_time;
+      if (typeof cutoff === "string" && next >= cutoff)
+        throw new MemoryWorkflowError(
+          409,
+          "Ce saut atteindrait le début de l’histoire principale. Reviens au présent pour continuer.",
+        );
       const crossed = dueBetween(state.threads, state.storyTime, next);
       const acknowledged = new Set(b.acknowledgedIds);
       if (crossed.some((t) => !acknowledged.has(t.id)))

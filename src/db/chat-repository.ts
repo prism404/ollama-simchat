@@ -278,7 +278,11 @@ export function loadConversationContext(
       characterId: conversation.character_id,
       relationshipId: conversation.relationship_id,
     });
+    const flashback = db
+      .prepare("SELECT * FROM story_flashbacks WHERE story_id=?")
+      .get(conversation.story_id);
     return {
+      isFlashback: !!flashback,
       secondaryCast: mainCastContext(db, conversationId),
       autonomy: readAutonomy(
         db,
@@ -327,32 +331,55 @@ export function loadConversationContext(
 
       persona: {
         id: conversation.persona_id,
-        name: conversation.persona_name,
-        pronouns: conversation.persona_pronouns ?? "",
-        description: conversation.persona_description,
-        preferences: otherPreferences,
-        profile: personaProfileText(readPersonaProfile(personaProfile)),
+        name: flashback
+          ? String(flashback.persona_name)
+          : conversation.persona_name,
+        pronouns: flashback ? "" : (conversation.persona_pronouns ?? ""),
+        description: flashback
+          ? String(flashback.persona_profile)
+          : conversation.persona_description,
+        preferences: flashback ? {} : otherPreferences,
+        profile: flashback
+          ? ""
+          : personaProfileText(readPersonaProfile(personaProfile)),
       },
 
       character: {
         id: conversation.character_id,
-        name: conversation.character_name,
-        label: conversation.character_label,
+        name: flashback
+          ? String(flashback.character_name)
+          : conversation.character_name,
+        label: flashback ? "" : conversation.character_label,
 
-        core: {
-          identity: parseJson(conversation.identity_json),
-          appearance: parseJson(conversation.appearance_json),
-          biography: parseJson(conversation.biography_json),
-          personality: parseJson(conversation.personality_json),
-          values: parseJson(conversation.values_json),
-          motivations: parseJson(conversation.motivations_json),
-          fears: parseJson(conversation.fears_json),
-          flaws: parseJson(conversation.flaws_json),
-          boundaries: parseJson(conversation.boundaries_json),
-          speechStyle: parseJson(conversation.speech_style_json),
-          behaviorRules: parseJson(conversation.behavior_rules_json),
-          immutableFacts: parseJson(conversation.immutable_facts_json),
-        },
+        core: flashback
+          ? {
+              identity: {},
+              appearance: {},
+              biography: { description: String(flashback.character_profile) },
+              personality: { description: String(flashback.personality) },
+              values: [],
+              motivations: [],
+              fears: [],
+              flaws: [],
+              boundaries: [],
+              speechStyle: {},
+              behaviorRules: [],
+              immutableFacts: [],
+            }
+          : {
+              identity: parseJson(conversation.identity_json),
+              appearance: parseJson(conversation.appearance_json),
+              biography: parseJson(conversation.biography_json),
+              personality: parseJson(conversation.personality_json),
+              values: parseJson(conversation.values_json),
+              motivations: parseJson(conversation.motivations_json),
+              fears: parseJson(conversation.fears_json),
+              flaws: parseJson(conversation.flaws_json),
+              boundaries: parseJson(conversation.boundaries_json),
+              speechStyle: parseJson(conversation.speech_style_json),
+              behaviorRules: parseJson(conversation.behavior_rules_json),
+              immutableFacts: parseJson(conversation.immutable_facts_json),
+            },
       },
 
       relationship: {
@@ -390,7 +417,7 @@ export function loadConversationContext(
         ),
       },
 
-      dialogueExamples,
+      dialogueExamples: flashback ? [] : dialogueExamples,
 
       recentMessages,
     };

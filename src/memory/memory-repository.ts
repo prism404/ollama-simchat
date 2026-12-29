@@ -62,15 +62,16 @@ export function loadMemoryExtractionContext(
             story.id AS story_id,
             story.title AS story_title,
             character.id AS character_id,
-            character.name AS character_name,
+            COALESCE(f.character_name,character.name) AS character_name,
             persona.id AS persona_id,
-            persona.name AS persona_name,
+            COALESCE(f.persona_name,persona.name) AS persona_name,
             relationship.id AS relationship_id
 
           FROM conversations AS conv
 
           JOIN stories AS story
             ON story.id = conv.story_id
+          LEFT JOIN story_flashbacks f ON f.story_id=story.id
 
           JOIN story_cast AS story_character
             ON story_character.story_id = story.id

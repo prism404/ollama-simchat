@@ -8,6 +8,9 @@ export const EMBEDDING_MODEL = "bge-m3:latest";
 export const CURRENT_MEMORY_SOURCES_SQL = `NOT EXISTS (
  SELECT 1 FROM memory_sources ms JOIN messages correction ON correction.supersedes_message_id=ms.message_id
  WHERE ms.memory_id=m.id
+) AND NOT EXISTS (
+ SELECT 1 FROM flashback_memory_transfers t JOIN memory_items original ON original.id=t.source_memory_id
+ WHERE t.target_memory_id=m.id AND (original.review_status NOT IN ('approved','corrected') OR original.lifecycle_status<>'active')
 )`;
 export const MEMORY_SCOPE_SQL = `m.lifecycle_status='active'
  AND ${CURRENT_MEMORY_SOURCES_SQL}
@@ -19,7 +22,9 @@ export const MEMORY_TIME_SQL = `(?='' OR NOT EXISTS (
  SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id
  WHERE ms.memory_id=m.id AND msg.narrative_time>?
 ))`;
-export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL} AND ${MEMORY_TIME_SQL}`;
+export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL} AND ${MEMORY_TIME_SQL}
+ AND (?=0 OR (m.story_id=? AND m.source_conversation_id=? AND EXISTS (SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
+ AND NOT EXISTS (SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL))))`;
 export function memoryScopeParams(ctx: ConversationContext) {
   return [
     ctx.character.id,
@@ -34,7 +39,15 @@ export function memoryScopeParams(ctx: ConversationContext) {
 }
 export function eligibleMemoryParams(ctx: ConversationContext) {
   const time = ctx.autonomy.storyTime || "";
-  return [...memoryScopeParams(ctx), time, time];
+  return [
+    ...memoryScopeParams(ctx),
+    time,
+    time,
+    ctx.isFlashback ? 1 : 0,
+    ctx.story.id,
+    ctx.conversation.id,
+    ctx.conversation.id,
+  ];
 }
 type Row = {
   id: number;

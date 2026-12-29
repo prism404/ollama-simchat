@@ -1,0 +1,288 @@
+import type { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { openDatabase } from "./connection.ts";
+import { readAutonomySettings, validStoryTime } from "../chat/autonomy.ts";
+import { MemoryWorkflowError } from "../memory/memory-types.ts";
+import { CURRENT_MEMORY_SOURCES_SQL } from "../memory/embeddings.ts";
+
+function scope(db: DatabaseSync, id: number) {
+  const row = db
+    .prepare(
+      `SELECT c.id, c.story_id AS storyId,c.status,s.status AS storyStatus,s.title,s.tone_json AS tone,
+    ch.id AS characterId,ch.name AS characterName,ch.status AS characterStatus,p.id AS personaId,p.name AS personaName,r.id AS relationshipId
+    FROM conversations c JOIN stories s ON s.id=c.story_id JOIN story_cast sc ON sc.story_id=s.id JOIN characters ch ON ch.id=sc.character_id
+    JOIN story_personas sp ON sp.story_id=s.id JOIN personas p ON p.id=sp.persona_id
+    JOIN relationships r ON r.story_id=s.id AND r.character_id=ch.id AND r.persona_id=p.id
+    WHERE c.id=? ORDER BY CASE WHEN sc.role='main' THEN 0 ELSE 1 END,p.is_default DESC,ch.id,p.id LIMIT 1`,
+    )
+    .get(id);
+  if (!row) throw new MemoryWorkflowError(404, "Histoire introuvable.");
+  return {
+    id: Number(row.id),
+    storyId: Number(row.storyId),
+    title: String(row.title),
+    characterId: Number(row.characterId),
+    personaId: Number(row.personaId),
+    relationshipId: Number(row.relationshipId),
+    characterName: String(row.characterName),
+    personaName: String(row.personaName),
+    writable:
+      row.status === "active" &&
+      row.storyStatus === "active" &&
+      row.characterStatus !== "archived",
+    time: readAutonomySettings(JSON.parse(String(row.tone))).storyTime,
+  };
+}
+function parentStart(db: DatabaseSync, storyId: number) {
+  const time = db
+    .prepare(
+      "SELECT to_time FROM story_time_markers WHERE story_id=? AND kind='anchor' ORDER BY id LIMIT 1",
+    )
+    .get(storyId)?.to_time;
+  return typeof time === "string" && validStoryTime(time) ? time : "";
+}
+function link(db: DatabaseSync, storyId: number) {
+  return db
+    .prepare("SELECT * FROM story_flashbacks WHERE story_id=?")
+    .get(storyId);
+}
+function requireWritable(s: ReturnType<typeof scope>) {
+  if (!s.writable)
+    throw new MemoryWorkflowError(409, "Cette histoire est en lecture seule.");
+}
+function candidates(db: DatabaseSync, flashback: number, parent: number) {
+  return db
+    .prepare(
+      `SELECT m.id,m.title,m.content,m.memory_type AS memoryType,
+    (SELECT MAX(msg.narrative_time) FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id) AS acquiredStoryTime,
+    t.target_memory_id AS transferredId
+    FROM memory_items m LEFT JOIN flashback_memory_transfers t ON t.source_memory_id=m.id AND t.parent_conversation_id=?
+    WHERE m.source_conversation_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND ${CURRENT_MEMORY_SOURCES_SQL}
+    AND EXISTS(SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
+    AND NOT EXISTS(SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL))
+    ORDER BY m.id DESC`,
+    )
+    .all(parent, flashback, flashback);
+}
+export function getFlashbacks(id: number) {
+  const db = openDatabase();
+  try {
+    const s = scope(db, id),
+      fb = link(db, s.storyId),
+      root = fb ? scope(db, Number(fb.parent_conversation_id)) : s;
+    const start = parentStart(db, root.storyId);
+    const chapters = db
+      .prepare(
+        `SELECT f.conversation_id AS conversationId,f.starts_at AS startsAt,s.title,
+      (SELECT COUNT(*) FROM messages m WHERE m.conversation_id=f.conversation_id) AS messageCount
+      FROM story_flashbacks f JOIN stories s ON s.id=f.story_id WHERE f.parent_story_id=? ORDER BY f.starts_at,f.story_id`,
+      )
+      .all(root.storyId);
+    return {
+      parentConversationId: root.id,
+      parentTitle: root.title,
+      parentStart: start,
+      isFlashback: !!fb,
+      canCreate: !fb && s.writable && !!start,
+      chapters,
+      memories: fb ? candidates(db, id, root.id) : [],
+    };
+  } finally {
+    db.close();
+  }
+}
+export function createFlashback(id: number, value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new MemoryWorkflowError(400, "Flashback invalide.");
+  const body = value as Record<string, unknown>;
+  const fields = [
+    "title",
+    "startsAt",
+    "relationship",
+    "initialContext",
+    "location",
+    "scene",
+    "characterProfile",
+    "personality",
+    "personaProfile",
+  ];
+  if (Object.keys(body).some((k) => !fields.includes(k)))
+    throw new MemoryWorkflowError(400, "Champ de flashback inconnu.");
+  const read = (key: string, max = 2000, required = false) => {
+    const v = body[key] ?? "";
+    if (typeof v !== "string" || v.length > max || (required && !v.trim()))
+      throw new MemoryWorkflowError(400, `Champ ${key} invalide.`);
+    return v.trim();
+  };
+  const title = read("title", 200, true),
+    startsAt = read("startsAt", 16, true),
+    relationship = read("relationship", 200),
+    initialContext = read("initialContext"),
+    location = read("location", 200),
+    scene = read("scene", 2000, true),
+    characterProfile = read("characterProfile"),
+    personality = read("personality"),
+    personaProfile = read("personaProfile");
+  if (!startsAt || !validStoryTime(startsAt))
+    throw new MemoryWorkflowError(400, "Date de flashback invalide.");
+  const db = openDatabase();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const parent = scope(db, id);
+    requireWritable(parent);
+    if (link(db, parent.storyId))
+      throw new MemoryWorkflowError(
+        409,
+        "Crée les flashbacks depuis l’histoire principale.",
+      );
+    const cutoff = parentStart(db, parent.storyId);
+    if (!cutoff || startsAt >= cutoff)
+      throw new MemoryWorkflowError(
+        400,
+        "Le flashback doit précéder la date initiale de l’histoire principale.",
+      );
+    const storyId = Number(
+      db.prepare("INSERT INTO stories(title,tone_json) VALUES(?,?)").run(
+        title,
+        JSON.stringify({
+          simchatAutonomy: { level: "balanced", storyTime: startsAt },
+        }),
+      ).lastInsertRowid,
+    );
+    db.prepare("INSERT INTO story_cast(story_id,character_id) VALUES(?,?)").run(
+      storyId,
+      parent.characterId,
+    );
+    db.prepare(
+      "INSERT INTO story_personas(story_id,persona_id) VALUES(?,?)",
+    ).run(storyId, parent.personaId);
+    const relation = Number(
+      db
+        .prepare(
+          "INSERT INTO relationships(story_id,character_id,persona_id,current_label,initial_context) VALUES(?,?,?,?,?)",
+        )
+        .run(
+          storyId,
+          parent.characterId,
+          parent.personaId,
+          relationship,
+          initialContext,
+        ).lastInsertRowid,
+    );
+    const conversationId = Number(
+      db
+        .prepare("INSERT INTO conversations(story_id,title) VALUES(?,?)")
+        .run(storyId, title).lastInsertRowid,
+    );
+    db.prepare(
+      "INSERT INTO scene_state_versions(story_id,version_number,source_conversation_id,location,current_action,present_character_ids_json,created_by) VALUES(?,1,?,?,?,?,'user')",
+    ).run(
+      storyId,
+      conversationId,
+      location,
+      scene,
+      JSON.stringify([parent.characterId]),
+    );
+    db.prepare(
+      "INSERT INTO story_setup_versions(story_id,relationship_id,version_number,snapshot_json,reason) VALUES(?,?,1,?,'Création du flashback')",
+    ).run(
+      storyId,
+      relation,
+      JSON.stringify({ title, relationship, initialContext, location, scene }),
+    );
+    db.prepare(
+      "INSERT INTO story_time_markers(story_id,conversation_id,kind,to_time) VALUES(?,?,'anchor',?)",
+    ).run(storyId, conversationId, startsAt);
+    db.prepare(
+      "INSERT INTO story_flashbacks(story_id,parent_story_id,parent_conversation_id,conversation_id,starts_at,character_name,persona_name,character_profile,personality,persona_profile) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      storyId,
+      parent.storyId,
+      id,
+      conversationId,
+      startsAt,
+      parent.characterName,
+      parent.personaName,
+      characterProfile,
+      personality,
+      personaProfile,
+    );
+    db.exec("COMMIT");
+    return { conversationId };
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  } finally {
+    db.close();
+  }
+}
+export function transferFlashbackMemory(id: number, memoryId: number) {
+  if (!Number.isSafeInteger(memoryId) || memoryId < 1)
+    throw new MemoryWorkflowError(400, "Souvenir invalide.");
+  const db = openDatabase();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const flash = scope(db, id),
+      fb = link(db, flash.storyId);
+    if (!fb)
+      throw new MemoryWorkflowError(
+        409,
+        "Cette conversation n’est pas un flashback.",
+      );
+    const parent = scope(db, Number(fb.parent_conversation_id));
+    requireWritable(parent);
+    const candidate = candidates(db, id, parent.id).find(
+      (m) => m.id === memoryId,
+    );
+    const cutoff = parentStart(db, parent.storyId);
+    if (
+      !candidate ||
+      !cutoff ||
+      typeof candidate.acquiredStoryTime !== "string" ||
+      candidate.acquiredStoryTime >= cutoff
+    )
+      throw new MemoryWorkflowError(
+        409,
+        "Ce souvenir ne peut pas être transféré : il doit être validé et intégralement daté avant le présent.",
+      );
+    if (candidate.transferredId !== null) {
+      db.exec("COMMIT");
+      return {
+        memoryId: Number(candidate.transferredId),
+        alreadyTransferred: true,
+      };
+    }
+    const key = createHash("sha256")
+      .update(`flashback:${memoryId}:${parent.id}`)
+      .digest("hex");
+    const target = Number(
+      db
+        .prepare(
+          `INSERT INTO memory_items(story_id,character_id,persona_id,relationship_id,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,source_conversation_id,proposal_key,review_status)
+      SELECT ?,?,?,?,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,?,?,'proposed' FROM memory_items WHERE id=?`,
+        )
+        .run(
+          parent.storyId,
+          parent.characterId,
+          parent.personaId,
+          parent.relationshipId,
+          parent.id,
+          key,
+          memoryId,
+        ).lastInsertRowid,
+    );
+    db.prepare(
+      "INSERT INTO memory_sources(memory_id,message_id,source_excerpt) SELECT ?,message_id,source_excerpt FROM memory_sources WHERE memory_id=?",
+    ).run(target, memoryId);
+    db.prepare(
+      "INSERT INTO flashback_memory_transfers(source_memory_id,target_memory_id,parent_conversation_id) VALUES(?,?,?)",
+    ).run(memoryId, target, parent.id);
+    db.exec("COMMIT");
+    return { memoryId: target, alreadyTransferred: false };
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  } finally {
+    db.close();
+  }
+}

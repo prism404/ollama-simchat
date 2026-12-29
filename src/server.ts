@@ -4,6 +4,11 @@ import {
   saveOpeningMessage,
 } from "./chat/opening.ts";
 import { getStory, saveStory } from "./db/story-repository.ts";
+import {
+  getFlashbacks,
+  createFlashback,
+  transferFlashbackMemory,
+} from "./db/flashback-repository.ts";
 import { getAutonomy, updateAutonomy } from "./db/autonomy-repository.ts";
 import {
   getSecondaryCast,
@@ -740,6 +745,60 @@ export function createAppServer(
                 error instanceof MemoryWorkflowError
                   ? error.message
                   : "Impossible de générer ou consulter la synthèse. Vérifie Ollama puis réessaie.",
+            },
+          );
+        }
+        return;
+      }
+      const flashbackRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/flashbacks(\/transfer)?$/,
+      );
+      if (flashbackRoute) {
+        try {
+          const id = parsePositiveId(flashbackRoute[1]);
+          if (request.method === "GET" && !flashbackRoute[2])
+            sendJson(response, 200, getFlashbacks(id));
+          else if (request.method === "POST") {
+            const body = await readJsonBody(request).catch(() => {
+              throw new MemoryWorkflowError(400, "JSON invalide.");
+            });
+            const parent = getFlashbacks(id).parentConversationId;
+            if (
+              [id, parent].some(
+                (i) => dialogueInFlight.has(i) || openingInFlight.has(i),
+              )
+            )
+              throw new MemoryWorkflowError(
+                409,
+                "Attends la fin de la génération.",
+              );
+            if (flashbackRoute[2]) {
+              if (
+                !body ||
+                typeof body !== "object" ||
+                !("memoryId" in body) ||
+                Object.keys(body).length !== 1
+              )
+                throw new MemoryWorkflowError(400, "Souvenir invalide.");
+              sendJson(
+                response,
+                200,
+                transferFlashbackMemory(
+                  id,
+                  parsePositiveId(String(body.memoryId)),
+                ),
+              );
+            } else sendJson(response, 201, createFlashback(id, body));
+          } else sendJson(response, 405, { error: "Méthode non autorisée." });
+        } catch (e) {
+          sendJson(
+            response,
+            e instanceof MemoryWorkflowError ? e.status : 500,
+            {
+              error:
+                e instanceof MemoryWorkflowError
+                  ? e.message
+                  : "Impossible de gérer le flashback.",
             },
           );
         }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { StorySummary } from "./StorySummary";
+import { Flashbacks } from "./Flashbacks";
 import { AutonomyPanel } from "./AutonomyPanel";
 import { SecondaryCast } from "./SecondaryCast";
 import { request } from "./api";
@@ -53,12 +54,14 @@ export function StoryEditor({
   onBack,
   onChanged,
   onTimeskip,
+  onOpenConversation,
   model = "",
 }: {
   conversationId: number;
   onBack: () => void;
   onChanged: () => Promise<void>;
   onTimeskip?: () => void;
+  onOpenConversation: (id: number) => Promise<void>;
   model?: string;
 }) {
   const [data, setData] = useState<Data | null>(null),
@@ -209,6 +212,20 @@ export function StoryEditor({
               {data.characterName} · {data.personaName}
             </span>
           </div>
+          <Flashbacks
+            key={castRevision}
+            conversationId={conversationId}
+            disabled={busy || summaryBusy}
+            onOpen={async (id) => {
+              if (
+                !dirty ||
+                window.confirm(
+                  "Quitter cette histoire sans enregistrer les modifications ?",
+                )
+              )
+                await onOpenConversation(id);
+            }}
+          />
           <StorySummary
             conversationId={conversationId}
             model={model}

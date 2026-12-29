@@ -14,9 +14,10 @@ export function listConversations() {
             member.character_id ASC LIMIT 1) AS characterId
         FROM conversations c
       )
-      SELECT c.id, c.title, c.status, c.characterId, character.name AS characterName,
-        s.title AS storyTitle, CASE WHEN json_valid(s.tone_json) THEN json_extract(s.tone_json,'$.simchatAutonomy.storyTime') END AS storyTime, persona.name AS personaName, persona.avatar_path AS personaAvatarUrl, persona.avatar_crop_json AS personaAvatarCrop FROM owned c
+      SELECT c.id, c.title, c.status, c.characterId, COALESCE(f.character_name,character.name) AS characterName, f.parent_conversation_id AS parentConversationId,
+        s.title AS storyTitle, CASE WHEN json_valid(s.tone_json) THEN json_extract(s.tone_json,'$.simchatAutonomy.storyTime') END AS storyTime, COALESCE(f.persona_name,persona.name) AS personaName, persona.avatar_path AS personaAvatarUrl, persona.avatar_crop_json AS personaAvatarCrop FROM owned c
       JOIN stories s ON s.id = c.story_id
+      LEFT JOIN story_flashbacks f ON f.story_id=c.story_id
       LEFT JOIN characters character ON character.id = c.characterId
       LEFT JOIN personas persona ON persona.id=(SELECT p.id FROM story_personas sp JOIN personas p ON p.id=sp.persona_id WHERE sp.story_id=c.story_id ORDER BY p.is_default DESC,p.id ASC LIMIT 1)
       WHERE character.status IS NULL OR character.status != 'archived'
@@ -63,10 +64,11 @@ export function listConversationMessagePage(
       .prepare(
         `SELECT m.id, m.sender_type AS senderType, m.content,
       m.sequence_number AS sequenceNumber, m.narrative_time AS narrativeTime,
-      CASE WHEN m.sender_type='persona' THEN p.name WHEN m.sender_type='character' THEN c.name WHEN json_valid(m.metadata_json) AND json_extract(m.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(m.metadata_json,'$.authorName') END AS authorName,
+      CASE WHEN m.sender_type='persona' THEN COALESCE(f.persona_name,p.name) WHEN m.sender_type='character' THEN COALESCE(f.character_name,c.name) WHEN json_valid(m.metadata_json) AND json_extract(m.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(m.metadata_json,'$.authorName') END AS authorName,
       CASE WHEN m.sender_type='persona' THEN p.avatar_path WHEN m.sender_type='character' THEN c.avatar_path END AS avatarUrl,
       CASE WHEN m.sender_type='persona' THEN p.avatar_crop_json WHEN m.sender_type='character' THEN c.avatar_crop_json END AS avatarCrop
       FROM messages m LEFT JOIN personas p ON p.id=m.persona_id LEFT JOIN characters c ON c.id=m.character_id
+      LEFT JOIN story_flashbacks f ON f.conversation_id=m.conversation_id
       WHERE m.conversation_id = ? AND (? IS NULL OR m.sequence_number < ?) AND NOT EXISTS (
         SELECT 1 FROM messages correction WHERE correction.supersedes_message_id = m.id)
       ORDER BY m.sequence_number DESC, m.id DESC LIMIT ?`,
