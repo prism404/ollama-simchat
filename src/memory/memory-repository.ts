@@ -252,6 +252,12 @@ function readStoredMemory(db: DatabaseSync, memory: MemoryRow) {
     scope: memory.scope,
     keywords: memory.keywords,
     eventDatetime: memory.event_datetime,
+    acquiredStoryTime:
+      db
+        .prepare(
+          `SELECT CASE WHEN COUNT(*)=COUNT(msg.narrative_time) THEN MAX(msg.narrative_time) END AS time FROM memory_sources s JOIN messages msg ON msg.id=s.message_id WHERE s.memory_id=?`,
+        )
+        .get(memory.id)?.time ?? null,
     importance: memory.importance,
     emotionalWeight: memory.emotional_weight,
     confidence: memory.confidence,
@@ -278,7 +284,7 @@ function readStoredMemory(db: DatabaseSync, memory: MemoryRow) {
     sources: db
       .prepare(
         `SELECT m.id AS messageId, m.conversation_id AS conversationId,
-      m.content, m.sender_type AS senderType, m.sent_at AS sentAt,
+      m.content, m.sender_type AS senderType, m.sent_at AS sentAt, m.narrative_time AS narrativeTime,
       s.source_excerpt AS sourceExcerpt FROM memory_sources s
       JOIN messages m ON m.id = s.message_id WHERE s.memory_id = ? ORDER BY m.id`,
       )

@@ -4,7 +4,7 @@ import type { ConversationContext } from "../db/chat-repository.ts";
 import type { RelevantMemory } from "./memory-types.ts";
 import {
   ELIGIBLE_MEMORY_SQL,
-  memoryScopeParams,
+  eligibleMemoryParams,
   semanticIds,
 } from "./embeddings.ts";
 
@@ -111,7 +111,7 @@ export function loadRelevantMemories(
   const db = new DatabaseSync(databasePath, { readOnly: true });
   try {
     db.exec("BEGIN");
-    const parameters = memoryScopeParams(context);
+    const parameters = eligibleMemoryParams(context);
     // Strict v1 isolation: every non-null attachment must match, even for
     // persona/global scopes. Prefer missing a memory to leaking another story.
     const eligible = ELIGIBLE_MEMORY_SQL;

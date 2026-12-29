@@ -17,6 +17,13 @@ export type AutonomyContext = AutonomySettings & {
   turns: number;
   sinceInitiative: number;
   threads: NarrativeThread[];
+  timeline?: {
+    id: number;
+    kind: "anchor" | "timeskip";
+    from: string | null;
+    to: string;
+    note: string;
+  }[];
   agendaCandidates?: {
     id: number;
     title: string;

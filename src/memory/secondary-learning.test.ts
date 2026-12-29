@@ -129,7 +129,15 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
     supportedSchemaVersion(String(CURRENT_SCHEMA_VERSION)),
     CURRENT_SCHEMA_VERSION,
   );
-  for (const invalid of [null, "01", "0", "12", "1.5", "1e0", 1])
+  for (const invalid of [
+    null,
+    "01",
+    "0",
+    String(CURRENT_SCHEMA_VERSION + 1),
+    "1.5",
+    "1e0",
+    1,
+  ])
     assert.equal(supportedSchemaVersion(invalid), null);
   const c = story();
   const actor = saveSecondaryActor(c, {
@@ -145,7 +153,7 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
     );
     migrateDatabase(copy);
     copy.exec(
-      "DROP TABLE secondary_memory_reviews; DROP TABLE secondary_memory_sources; DROP TABLE secondary_memories; DROP TABLE secondary_analyzed_messages; UPDATE app_meta SET value='9' WHERE key='schema_version'",
+      "DROP TRIGGER messages_narrative_time_insert; DROP TABLE story_time_markers; ALTER TABLE messages DROP COLUMN narrative_time; DROP TABLE memory_conflict_checks; DROP TABLE secondary_memory_reviews; DROP TABLE secondary_memory_sources; DROP TABLE secondary_memories; DROP TABLE secondary_analyzed_messages; UPDATE app_meta SET value='9' WHERE key='schema_version'",
     );
     copy.exec(
       "INSERT INTO stories(id,title) VALUES(90,'Histoire'); INSERT INTO conversations(id,story_id,title) VALUES(90,90,'Chat'); INSERT INTO conversation_secondary_cast(id,conversation_id,name,private_knowledge,present_since) VALUES(90,90,'Mina','Fiche existante',1); INSERT INTO secondary_presence_intervals(actor_id,start_sequence) VALUES(90,1); INSERT INTO messages(conversation_id,sequence_number,sender_type,content) VALUES(90,1,'narrator','Message existant')",
@@ -156,7 +164,7 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
       copy
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "11",
+      "12",
     );
     assert.equal(
       copy

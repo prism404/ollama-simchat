@@ -13,7 +13,13 @@ export const MEMORY_SCOPE_SQL = `m.lifecycle_status='active'
  AND ${CURRENT_MEMORY_SOURCES_SQL}
  AND ((m.scope='global_character' AND m.character_id=?) OR (m.scope='story' AND m.story_id=?) OR (m.scope='relationship' AND m.relationship_id=?) OR (m.scope='persona' AND m.persona_id=?))
  AND (m.story_id IS NULL OR m.story_id=?) AND (m.character_id IS NULL OR m.character_id=?) AND (m.persona_id IS NULL OR m.persona_id=?) AND (m.relationship_id IS NULL OR m.relationship_id=?)`;
-export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL}`;
+// Acquisition and event dates are different: a promise for next week can be
+// known today. Every source must be at or before the narrative cutoff.
+export const MEMORY_TIME_SQL = `(?='' OR NOT EXISTS (
+ SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id
+ WHERE ms.memory_id=m.id AND msg.narrative_time>?
+))`;
+export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND ${MEMORY_SCOPE_SQL} AND ${MEMORY_TIME_SQL}`;
 export function memoryScopeParams(ctx: ConversationContext) {
   return [
     ctx.character.id,
@@ -25,6 +31,10 @@ export function memoryScopeParams(ctx: ConversationContext) {
     ctx.persona.id,
     ctx.relationship.id,
   ];
+}
+export function eligibleMemoryParams(ctx: ConversationContext) {
+  const time = ctx.autonomy.storyTime || "";
+  return [...memoryScopeParams(ctx), time, time];
 }
 type Row = {
   id: number;
@@ -48,7 +58,7 @@ function rows(ctx: ConversationContext) {
       .prepare(
         `SELECT m.id,m.title,m.content,m.keywords,e.model_name AS model,e.content_hash AS hash,e.dimensions,e.vector_blob AS vector FROM memory_items m LEFT JOIN memory_embeddings e ON e.memory_id=m.id WHERE ${ELIGIBLE_MEMORY_SQL} ORDER BY m.id`,
       )
-      .all(...memoryScopeParams(ctx)) as Row[];
+      .all(...eligibleMemoryParams(ctx)) as Row[];
   } finally {
     db.close();
   }
@@ -139,7 +149,7 @@ export async function indexMemories(
           .prepare(
             `SELECT m.id,m.title,m.content,m.keywords FROM memory_items m WHERE m.id=? AND ${ELIGIBLE_MEMORY_SQL}`,
           )
-          .get(row.id, ...memoryScopeParams(ctx)) as Row | undefined;
+          .get(row.id, ...eligibleMemoryParams(ctx)) as Row | undefined;
         if (!current || hash(current) !== hash(row)) continue;
         const vector = vectors[i];
         const blob = Buffer.alloc(vector.length * 4);

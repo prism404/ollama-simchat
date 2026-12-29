@@ -352,8 +352,11 @@ test("migration v5 → v9 : contexte initial récupéré, dernière scène et me
     assert.equal(snapshot.scene, "Début");
     assert.equal(snapshot.initialContext, "Passé connu");
     assert.deepEqual(
-      legacy.prepare("SELECT * FROM messages").all(),
-      beforeMessages,
+      legacy
+        .prepare("SELECT * FROM messages")
+        .all()
+        .map((message) => ({ ...message })),
+      beforeMessages.map((message) => ({ ...message, narrative_time: null })),
     );
     assert.deepEqual(
       legacy.prepare("SELECT * FROM scene_state_versions").all(),

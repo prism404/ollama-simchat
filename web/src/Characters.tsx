@@ -108,6 +108,7 @@ export function Characters({
     initialContext: "",
     location: "",
     scene: "",
+    storyTime: "",
   });
   async function load() {
     const data = await request<{ characters: Character[] }>("/api/characters");
@@ -155,6 +156,7 @@ export function Characters({
         initialContext: "",
         location: "",
         scene: "",
+        storyTime: "",
       });
       setDetail(character);
       setMode("story");
@@ -1002,6 +1004,19 @@ Ce qui peut le faire évoluer : …`,
                     setStory({ ...story, title: e.target.value })
                   }
                 />
+              </label>
+              <label className="character-field">
+                Date et heure initiales (facultatif)
+                <input
+                  type="datetime-local"
+                  value={story.storyTime}
+                  onChange={(e) =>
+                    setStory({ ...story, storyTime: e.target.value })
+                  }
+                />
+                <small className="muted">
+                  Le temps de l’histoire est indépendant de l’heure de ton PC.
+                </small>
               </label>
               <fieldset className="story-persona-picker">
                 <legend>Ton persona</legend>

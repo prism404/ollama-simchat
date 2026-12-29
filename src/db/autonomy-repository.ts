@@ -113,7 +113,12 @@ function withCandidates(
     .all(id, s.storyId, s.characterId, id, s.characterId) as NonNullable<
     AutonomyContext["agendaCandidates"]
   >;
-  return { ...state, agendaCandidates };
+  const timeline = db
+    .prepare(
+      `SELECT id,kind,from_time AS "from",to_time AS "to",note FROM story_time_markers WHERE story_id=? ORDER BY id DESC LIMIT 50`,
+    )
+    .all(s.storyId) as NonNullable<AutonomyContext["timeline"]>;
+  return { ...state, agendaCandidates, timeline: timeline.reverse() };
 }
 export function updateAutonomy(id: number, body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body))
@@ -131,6 +136,16 @@ export function updateAutonomy(id: number, body: unknown) {
       AUTONOMY_LEVELS.includes(b.level as never) &&
       validStoryTime(b.storyTime)
     ) {
+      const currentTime = readAutonomySettings(s.tone).storyTime;
+      if (currentTime && b.storyTime !== currentTime)
+        throw new MemoryWorkflowError(
+          409,
+          "L’horloge est déjà définie. Utilise Avancer dans le temps ; un retour en arrière nécessitera un flashback séparé.",
+        );
+      if (!currentTime && b.storyTime)
+        db.prepare(
+          "INSERT INTO story_time_markers(story_id,conversation_id,kind,to_time) VALUES(?,?,'anchor',?)",
+        ).run(s.storyId, id, b.storyTime);
       db.prepare(
         "UPDATE stories SET tone_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
       ).run(
@@ -343,18 +358,30 @@ export function updateAutonomy(id: number, body: unknown) {
           )
           .get(id)?.n,
       );
+      const markerMessage = db
+        .prepare(
+          "INSERT INTO messages(conversation_id,sequence_number,sender_type,content,metadata_json) VALUES(?,?,'narrator',?,?)",
+        )
+        .run(
+          id,
+          sequence,
+          `Saut temporel validé : de ${state.storyTime} à ${next}. ${b.note.trim() ? "Repère fourni : " + b.note.trim() + " " : ""}Les événements intermédiaires non établis restent indéterminés.`,
+          JSON.stringify({
+            kind: "timeskip",
+            from: state.storyTime,
+            to: next,
+            crossed: crossed.map((t) => t.id),
+          }),
+        );
       db.prepare(
-        "INSERT INTO messages(conversation_id,sequence_number,sender_type,content,metadata_json) VALUES(?,?,'narrator',?,?)",
+        "INSERT INTO story_time_markers(story_id,conversation_id,kind,from_time,to_time,note,source_message_id) VALUES(?,?,'timeskip',?,?,?,?)",
       ).run(
+        s.storyId,
         id,
-        sequence,
-        `Saut temporel validé : de ${state.storyTime} à ${next}. ${b.note.trim() ? "Repère fourni : " + b.note.trim() + " " : ""}Les événements intermédiaires non établis restent indéterminés.`,
-        JSON.stringify({
-          kind: "timeskip",
-          from: state.storyTime,
-          to: next,
-          crossed: crossed.map((t) => t.id),
-        }),
+        state.storyTime,
+        next,
+        b.note.trim(),
+        Number(markerMessage.lastInsertRowid),
       );
       // A time jump starts a new shared scene; presence must be confirmed again.
       db.prepare(

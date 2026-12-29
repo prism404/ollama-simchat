@@ -15,6 +15,8 @@ for (const script of ["init", "seed-demo", "seed-demo"]) {
 }
 const { openDatabase } = await import("../db/connection.ts");
 const { loadConversationContext } = await import("../db/chat-repository.ts");
+const { updateAutonomy } = await import("../db/autonomy-repository.ts");
+const { savePersonaMessage } = await import("../db/chat-repository.ts");
 const {
   loadRelevantMemories,
   formatMemorySection,
@@ -66,6 +68,127 @@ after(() => {
   if (previousPath === undefined) delete process.env.CHARACTER_CHAT_DB;
   else process.env.CHARACTER_CHAT_DB = previousPath;
   rmSync(directory, { recursive: true, force: true });
+});
+
+test("temps narratif : acquisition distincte de l’événement, sources multiples et filtrage lexical/semantic avant classement", async () => {
+  // Use a dedicated story so existing undated fixtures stay unchanged.
+  const { saveCharacter, startStory } =
+    await import("../db/character-repository.ts");
+  const character = saveCharacter({ name: "Temporalité" });
+  const { conversationId } = startStory(character.id, {
+    title: "Chronologie",
+    personaName: "Sam",
+    scene: "Ils parlent.",
+  });
+  const undated = loadConversationContext(conversationId);
+  const old = savePersonaMessage(
+    conversationId,
+    undated.persona.id,
+    "Échange avant la définition de l’horloge",
+  );
+  updateAutonomy(conversationId, {
+    action: "settings",
+    level: "balanced",
+    storyTime: "2017-09-12T21:30",
+  });
+  const past = loadConversationContext(conversationId);
+  const earlier = savePersonaMessage(
+    conversationId,
+    past.persona.id,
+    "On se retrouvera au théâtre le 15 septembre.",
+  );
+  updateAutonomy(conversationId, {
+    action: "timeskip",
+    expectedTime: past.autonomy.storyTime,
+    minutes: 4320,
+    note: "",
+    acknowledgedIds: [],
+  });
+  const present = loadConversationContext(conversationId);
+  const later = savePersonaMessage(
+    conversationId,
+    past.persona.id,
+    "Je n'avais jamais dit que je jouais du violon.",
+  );
+  assert.equal(
+    db.prepare("SELECT narrative_time FROM messages WHERE id=?").get(old.id)
+      ?.narrative_time,
+    null,
+  );
+  assert.equal(
+    db.prepare("SELECT narrative_time FROM messages WHERE id=?").get(earlier.id)
+      ?.narrative_time,
+    "2017-09-12T21:30",
+  );
+  assert.equal(
+    db.prepare("SELECT narrative_time FROM messages WHERE id=?").get(later.id)
+      ?.narrative_time,
+    "2017-09-15T21:30",
+  );
+  assert.throws(
+    () =>
+      updateAutonomy(conversationId, {
+        action: "settings",
+        level: "balanced",
+        storyTime: "2017-09-12T21:30",
+      }),
+    /flashback/,
+  );
+  const attach = (
+    title: string,
+    sources: number[],
+    event_datetime: string | null,
+  ) => {
+    const id = add({
+      story_id: past.story.id,
+      character_id: past.character.id,
+      persona_id: past.persona.id,
+      relationship_id: past.relationship.id,
+      source_conversation_id: conversationId,
+      title,
+      content: title,
+      keywords: "théâtre violon",
+      event_datetime,
+      importance: 5,
+    });
+    for (const source of sources)
+      db.prepare(
+        "INSERT INTO memory_sources(memory_id,message_id) VALUES(?,?)",
+      ).run(id, source);
+    return id;
+  };
+  const planned = attach("Théâtre", [earlier.id], "2017-09-15T21:30");
+  const secret = attach("Violon révélé", [earlier.id, later.id], "2017-01-01");
+  const generate = async (texts: string[]) => texts.map(() => [1, 0]);
+  await indexMemories(present, generate);
+  assert.equal(embeddingStatus(past).total, 1);
+  assert.deepEqual(await semanticIds(past, "musique", generate), [planned]);
+  assert.deepEqual(
+    loadRelevantMemories(past, "violon théâtre", {}, [secret, planned]).map(
+      (m) => m.id,
+    ),
+    [planned],
+  );
+  assert.deepEqual(
+    loadRelevantMemories(past, "zebrafantastique").map((m) => m.id),
+    [planned],
+  );
+  assert.deepEqual(
+    new Set(loadRelevantMemories(present, "violon théâtre").map((m) => m.id)),
+    new Set([planned, secret]),
+  );
+  const correction = Number(
+    db
+      .prepare(
+        "INSERT INTO messages(conversation_id,sequence_number,sender_type,persona_id,content,supersedes_message_id) VALUES(?,100,'persona',?,'Correction',?)",
+      )
+      .run(conversationId, past.persona.id, earlier.id).lastInsertRowid,
+  );
+  assert.equal(
+    db.prepare("SELECT narrative_time FROM messages WHERE id=?").get(correction)
+      ?.narrative_time,
+    "2017-09-12T21:30",
+  );
 });
 
 test("hybride adaptatif : bonjour sans embeddings, allusion et question avec secours sémantique", async () => {

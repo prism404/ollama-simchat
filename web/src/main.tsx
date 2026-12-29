@@ -23,6 +23,7 @@ type Conversation = {
   id: number;
   title: string;
   storyTitle: string;
+  storyTime?: string | null;
   characterId: number | null;
   characterName: string | null;
   personaName?: string | null;
@@ -54,6 +55,7 @@ type Memory = {
   content: string;
   status: string;
   memoryType?: string;
+  acquiredStoryTime?: string | null;
   eligibleForContext?: boolean;
   staleSources?: boolean;
   possibleConflicts?: { id: number; title: string; content: string }[];
@@ -203,6 +205,11 @@ function MemoryCard({
         <span className="muted">Importance {memory.importance}/5</span>
       </div>
       <h3>{memory.title}</h3>
+      {memory.acquiredStoryTime && (
+        <p className="muted">
+          Connu depuis : {memory.acquiredStoryTime.replace("T", " ")}
+        </p>
+      )}
       <p className="preserve">{memory.content}</p>
       {memory.staleSources && (
         <p className="muted">
@@ -1291,6 +1298,8 @@ function App() {
                 <p className="chat-subtitle">
                   {current.storyTitle}
                   {current.personaName && ` · Avec ${current.personaName}`}
+                  {current.storyTime &&
+                    ` · ${current.storyTime.replace("T", " ")}`}
                   {current.status !== "active" ? " · Lecture seule" : ""}
                 </p>
               )}
@@ -1340,12 +1349,15 @@ function App() {
             conversationId={selected}
             model={model}
             onBack={() => setTab("chat")}
-            onTimeskip={() =>
+            onTimeskip={() => {
               setHistoryRevisions((previous) => ({
                 ...previous,
                 [selected]: (previous[selected] ?? 0) + 1,
-              }))
-            }
+              }));
+              void api<{ conversations: Conversation[] }>("/api/conversations")
+                .then((data) => setConversations(data.conversations))
+                .catch(() => {});
+            }}
             onChanged={async () => {
               const data = await api<{ conversations: Conversation[] }>(
                 "/api/conversations",

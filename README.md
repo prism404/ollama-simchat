@@ -208,6 +208,27 @@ Dans **Histoire et continuité → Autonomie du personnage**, l'agenda regroupe 
 Les échéances atteintes et celles des prochaines 24 heures fictives sont prioritaires dans le prompt (maximum quatre projets). Une date atteinte ne clôture pas un engagement. Le temps réel du PC ne fait pas avancer l'histoire.
 
 Après avoir défini l'horloge fictive, **Avancer dans le temps** permet un saut de 1 h à 30 jours. Si des engagements traversent l'intervalle, ils sont listés et doivent être confirmés ; ils restent ouverts. Le saut ajoute un repère de narration dans les messages et modifie l'horloge dans une même transaction. Aucun dialogue du persona ni événement intermédiaire non établi n'est inventé. Un repère de transition facultatif permet à la joueuse de préciser ce qui s'est passé. Aucun appel Ollama supplémentaire, aucune migration.
+
+### Chronologie narrative (v12, préparation des flashbacks)
+
+Définir l'horloge initiale lors de la création d'une histoire ou dans
+**Histoire et continuité → Autonomie du personnage**, puis avancer dans le temps.
+La date établie apparaît dans le header du chat. La chronologie affiche les 50 derniers
+repères, dans l'ordre narratif. L'horloge déjà établie ne peut pas être reculée
+ou effacée : un flashback nécessitera sa propre conversation et son contexte.
+La migration v12 conserve l'horloge existante et sauvegarde la base avant toute
+modification. Les nouveaux messages reçoivent une date fictive distincte de
+la date réelle d'envoi ; une correction conserve la date de sa source.
+Les anciens messages non datés ne sont pas antidatés. Dans Souvenirs, la date
+« Connu depuis » est la dernière date narrative des sources, si toutes sont
+datées. Elle est distincte de la date de l'événement (une promesse peut être
+connue avant son échéance). La recherche FTS, le fallback et les embeddings
+excluent les souvenirs dont une source datée est postérieure à l'horloge.
+Les souvenirs historiques non datés restent disponibles dans le présent ; ils
+devront être exclus des flashbacks tant que leur époque n'est pas établie.
+Ce socle ne permet pas encore de jouer le passé : il faudra aussi isoler les
+résumés, les fiches par époque, les relations, la scène et l'agenda. Aucun
+appel supplémentaire à Ollama.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

@@ -71,6 +71,39 @@ const rows = (id: number) =>
     )
     .all(id);
 
+test("date initiale : ouverture datée dès la création, horloge isolée et FTS intact", () => {
+  const { conversationId } = startStory(character.id, {
+    title: "Chapitre daté",
+    personaName: "Rina",
+    storyTime: "2017-09-12T21:30",
+  });
+  assert.equal(getAutonomy(conversationId).storyTime, "2017-09-12T21:30");
+  assert.equal(getAutonomy(conversationId).timeline?.length, 1);
+  const message = saveCharacterMessage(
+    conversationId,
+    character.id,
+    "Un médiator violet.",
+  );
+  assert.equal(rows(conversationId)[0].narrative_time, "2017-09-12T21:30");
+  assert.ok(
+    db
+      .prepare(
+        "SELECT rowid FROM messages_fts WHERE messages_fts MATCH 'médiator' AND rowid=?",
+      )
+      .get(message.id),
+  );
+  assert.throws(
+    () =>
+      startStory(character.id, {
+        title: "Invalide",
+        personaName: "Rina",
+        storyTime: "2017-02-31T21:30",
+      }),
+    /invalides/,
+  );
+  assert.equal(getAutonomy(story().conversationId).storyTime, "");
+});
+
 test("autonomie : suivre un souvenir de promesse validé avec source et empêcher les doublons", () => {
   const a = story(),
     b = story(),
@@ -290,6 +323,15 @@ test("timeskip : confirmation des échéances, chronologie persistante sans inve
     acknowledgedIds: [state.threads[0].id],
   });
   assert.equal(done.storyTime, "2026-11-01T23:00");
+  assert.deepEqual(
+    done.timeline?.map((t) => [t.kind, t.from, t.to]),
+    [
+      ["anchor", null, "2026-10-31T23:00"],
+      ["timeskip", "2026-10-31T23:00", "2026-11-01T23:00"],
+    ],
+  );
+  assert.equal(rows(id)[0].narrative_time, null);
+  assert.equal(rows(id).at(-1)?.narrative_time, "2026-11-01T23:00");
   assert.equal(done.threads[0].status, "open");
   assert.equal(rows(id).at(-1)?.sender_type, "narrator");
   assert.match(String(rows(id).at(-1)?.content), /Journée calme/);

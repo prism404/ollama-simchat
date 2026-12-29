@@ -122,7 +122,10 @@ export function AutonomyPanel({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void write({ action: "settings", level, storyTime });
+          const dateChanged = data?.storyTime !== storyTime;
+          void write({ action: "settings", level, storyTime }).then((ok) => {
+            if (ok && dateChanged) onTimeskip?.();
+          });
         }}
       >
         <fieldset disabled={locked}>
@@ -156,11 +159,13 @@ export function AutonomyPanel({
             <input
               type="datetime-local"
               value={storyTime}
+              disabled={!!data?.storyTime}
               onChange={(e) => setStoryTime(e.target.value)}
             />
             <small className="muted">
-              Le temps fictif ne progresse pas avec l’horloge de ton PC.
-              Modifie-le lorsque l’histoire avance.
+              {data?.storyTime
+                ? "Date de référence enregistrée. Utilise Avancer dans le temps pour changer de scène."
+                : "Date facultative : elle s’appliquera aux nouveaux échanges, sans dater rétroactivement les anciens."}
             </small>
           </label>
           <button
@@ -173,6 +178,31 @@ export function AutonomyPanel({
           </button>
         </fieldset>
       </form>
+      <details className="autonomy-threads" open>
+        <summary>Chronologie narrative ({data?.timeline?.length ?? 0})</summary>
+        {!data?.timeline?.length && (
+          <p className="muted">
+            Aucun repère daté. Définis la date initiale ci-dessus pour
+            commencer.
+          </p>
+        )}
+        {data?.timeline?.map((marker) => (
+          <div className="autonomy-thread" key={marker.id}>
+            <div>
+              <strong>
+                {marker.kind === "anchor"
+                  ? "Date de référence"
+                  : "Saut temporel"}
+              </strong>
+              <p>
+                {marker.from ? `${marker.from.replace("T", " ")} → ` : ""}
+                {marker.to.replace("T", " ")}
+              </p>
+              {marker.note && <p className="muted">{marker.note}</p>}
+            </div>
+          </div>
+        ))}
+      </details>
       <details className="autonomy-threads" open>
         <summary>Agenda narratif ({data?.threads.length ?? 0})</summary>
         <p className="muted">

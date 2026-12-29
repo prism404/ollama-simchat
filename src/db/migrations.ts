@@ -13,6 +13,7 @@ const migrations = [
   "009-secondary-cast.sql",
   "010-secondary-learning.sql",
   "011-memory-conflicts.sql",
+  "012-narrative-time.sql",
 ] as const;
 export const CURRENT_SCHEMA_VERSION = migrations.length + 1;
 

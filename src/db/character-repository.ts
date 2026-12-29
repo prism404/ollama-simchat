@@ -5,6 +5,7 @@ import {
   parsePositiveId,
 } from "../memory/memory-types.ts";
 import type { DatabaseSync } from "node:sqlite";
+import { validStoryTime } from "../chat/autonomy.ts";
 
 export type CharacterForm = {
   examples?: { situation: string; user: string; reply: string }[];
@@ -429,6 +430,7 @@ export function startStory(characterId: number, value: unknown) {
     "initialContext",
     "location",
     "scene",
+    "storyTime",
   ];
   if (Object.keys(body).some((key) => !allowed.includes(key)))
     throw new MemoryWorkflowError(400, "Champ d’histoire inconnu.");
@@ -438,6 +440,9 @@ export function startStory(characterId: number, value: unknown) {
     location = text(body, "location"),
     scene = text(body, "scene");
   const personaName = text(body, "personaName", false, 100);
+  const storyTime = body.storyTime ?? "";
+  if (!validStoryTime(storyTime))
+    throw new MemoryWorkflowError(400, "Date et heure fictives invalides.");
   const personaDescription = text(body, "personaDescription", false, 8000);
   const personaId = body.personaId;
   if (
@@ -472,8 +477,14 @@ export function startStory(characterId: number, value: unknown) {
           .run(personaName, personaDescription).lastInsertRowid,
       );
     const storyId = Number(
-      db.prepare("INSERT INTO stories(title) VALUES (?)").run(title)
-        .lastInsertRowid,
+      db.prepare("INSERT INTO stories(title,tone_json) VALUES (?,?)").run(
+        title,
+        storyTime
+          ? JSON.stringify({
+              simchatAutonomy: { level: "balanced", storyTime },
+            })
+          : "{}",
+      ).lastInsertRowid,
     );
     db.prepare(
       "INSERT INTO story_cast(story_id, character_id) VALUES (?, ?)",
@@ -497,6 +508,10 @@ export function startStory(characterId: number, value: unknown) {
         .prepare("INSERT INTO conversations(story_id, title) VALUES (?, ?)")
         .run(storyId, title).lastInsertRowid,
     );
+    if (storyTime)
+      db.prepare(
+        "INSERT INTO story_time_markers(story_id,conversation_id,kind,to_time) VALUES(?,?,'anchor',?)",
+      ).run(storyId, conversationId, storyTime);
     db.prepare(
       `INSERT INTO scene_state_versions(story_id, version_number, source_conversation_id, location, current_action, present_character_ids_json, created_by)
       VALUES (?, 1, ?, ?, ?, ?, 'user')`,
