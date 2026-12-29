@@ -1729,3 +1729,17 @@ blockquote {
 .flashback-memory button {
   margin-left: 12px;
 }
+.flashback-transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.flashback-memory label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flashback-memory input[type="checkbox"] {
+  width: auto;
+}

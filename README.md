@@ -245,6 +245,17 @@ indépendants. Les souvenirs hérités sont consultables dans le panneau Flashba
 et recherchés par FTS, fallback et embeddings sous le même budget de contexte.
 Les invalidations et corrections des sources s'appliquent immédiatement ;
 aucune copie et aucun appel supplémentaire à Ollama ne sont nécessaires.
+
+Les contradictions sont également recherchées entre une scène et les souvenirs
+validés des scènes antérieures accessibles à sa date. Le rapport distingue
+date d'acquisition et date d'événement ; un changement de situation peut être
+une évolution. Les souvenirs hérités sont en lecture seule dans la scène
+ouverte : pour en écarter un, il faut revenir à sa scène d'origine.
+Le bilan de flashback permet de sélectionner jusqu'à 50 souvenirs validés et
+de les proposer au présent en une seule transaction. Chaque proposition reste
+à valider ; un lot invalide est annulé intégralement, et les répétitions ne
+créent pas de doublons. Le récapitulatif narratif versionné reste accessible
+dans Histoire et continuité.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

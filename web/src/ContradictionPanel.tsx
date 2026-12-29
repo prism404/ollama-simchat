@@ -6,6 +6,9 @@ type Snapshot = {
   content: string;
   date: string | null;
   status: string;
+  historical?: boolean;
+  chapterTitle?: string;
+  acquiredStoryTime?: string | null;
   sources: { id: number; excerpt: string }[];
 };
 type Report = {
@@ -136,7 +139,17 @@ export function ContradictionPanel({
                   {i === 0 ? "A" : "B"} · {s.title || `Souvenir #${s.id}`}
                 </strong>
                 <p>{s.content}</p>
-                {s.date && <small>{s.date}</small>}
+                {s.historical && (
+                  <p className="muted">
+                    Scène antérieure · {s.chapterTitle} (lecture seule)
+                  </p>
+                )}
+                {s.acquiredStoryTime && (
+                  <p className="muted">
+                    Connu depuis {s.acquiredStoryTime.replace("T", " · ")}
+                  </p>
+                )}
+                {s.date && <small>Événement : {s.date}</small>}
                 <details>
                   <summary>Sources ({s.sources.length})</summary>
                   {s.sources.map((source) => (
@@ -178,7 +191,11 @@ export function ContradictionPanel({
                   key={decision}
                   type="button"
                   className="secondary"
-                  disabled={busy || disabled}
+                  disabled={
+                    busy ||
+                    disabled ||
+                    (i === 0 ? r.right.historical : r.left.historical)
+                  }
                   onClick={() => {
                     if (
                       window.confirm(

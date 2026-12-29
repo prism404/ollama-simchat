@@ -8,6 +8,7 @@ import {
   getFlashbacks,
   createFlashback,
   transferFlashbackMemory,
+  transferFlashbackMemories,
 } from "./db/flashback-repository.ts";
 import { getAutonomy, updateAutonomy } from "./db/autonomy-repository.ts";
 import {
@@ -776,17 +777,19 @@ export function createAppServer(
               if (
                 !body ||
                 typeof body !== "object" ||
-                !("memoryId" in body) ||
+                (!("memoryId" in body) && !("memoryIds" in body)) ||
                 Object.keys(body).length !== 1
               )
                 throw new MemoryWorkflowError(400, "Souvenir invalide.");
               sendJson(
                 response,
                 200,
-                transferFlashbackMemory(
-                  id,
-                  parsePositiveId(String(body.memoryId)),
-                ),
+                "memoryIds" in body
+                  ? transferFlashbackMemories(id, body.memoryIds)
+                  : transferFlashbackMemory(
+                      id,
+                      parsePositiveId(String(body.memoryId)),
+                    ),
               );
             } else sendJson(response, 201, createFlashback(id, body));
           } else sendJson(response, 405, { error: "Méthode non autorisée." });

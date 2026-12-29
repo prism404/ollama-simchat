@@ -51,6 +51,7 @@ export function Flashbacks({
   const [data, setData] = useState<Data | null>(null),
     [form, setForm] = useState(empty),
     [expanded, setExpanded] = useState(false),
+    [selectedMemories, setSelectedMemories] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -270,18 +271,86 @@ export function Flashbacks({
                   </div>
                 ))}
               </details>
-              <h4>Souvenirs à transmettre au présent</h4>
+              <h4>Bilan du flashback · Souvenirs à transmettre au présent</h4>
               <p>
                 Valide d’abord les souvenirs dans l’onglet Souvenirs de ce
                 flashback. Le transfert crée une proposition à valider dans
-                l’histoire principale.
+                l’histoire principale. Sélectionne les faits importants (jusqu’à
+                50 à la fois).
               </p>
+              {data.memories.some((m) => m.transferredId === null) && (
+                <div className="flashback-transfer-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={disabled || busy}
+                    onClick={() =>
+                      setSelectedMemories(
+                        data.memories
+                          .filter((m) => m.transferredId === null)
+                          .slice(0, 50)
+                          .map((m) => m.id),
+                      )
+                    }
+                  >
+                    Sélectionner jusqu’à 50
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={disabled || busy || selectedMemories.length === 0}
+                    onClick={() => setSelectedMemories([])}
+                  >
+                    Désélectionner
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={disabled || busy || selectedMemories.length === 0}
+                    onClick={() =>
+                      void run(async () => {
+                        const result = await request<{
+                          createdCount: number;
+                          duplicateCount: number;
+                        }>(path + "/transfer", { memoryIds: selectedMemories });
+                        setData(await request<Data>(path));
+                        setSelectedMemories([]);
+                        setNotice(
+                          `${result.createdCount} proposition(s) à valider dans le présent · ${result.duplicateCount} déjà proposée(s).`,
+                        );
+                      })
+                    }
+                  >
+                    Proposer la sélection ({selectedMemories.length})
+                  </button>
+                </div>
+              )}
               {data.memories.length === 0 && (
                 <p>Aucun souvenir daté et validé pour le moment.</p>
               )}
               {data.memories.map((m) => (
                 <div className="flashback-memory" key={m.id}>
-                  <strong>{m.title}</strong>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selectedMemories.includes(m.id)}
+                      disabled={
+                        disabled ||
+                        busy ||
+                        m.transferredId !== null ||
+                        (!selectedMemories.includes(m.id) &&
+                          selectedMemories.length >= 50)
+                      }
+                      onChange={(e) =>
+                        setSelectedMemories((previous) =>
+                          e.target.checked
+                            ? [...previous, m.id]
+                            : previous.filter((id) => id !== m.id),
+                        )
+                      }
+                    />{" "}
+                    <strong>{m.title}</strong>
+                  </label>
                   <p>{m.content}</p>
                   <small>{m.acquiredStoryTime.replace("T", " · ")}</small>
                   <button
@@ -291,6 +360,9 @@ export function Flashbacks({
                       void run(async () => {
                         await request(path + "/transfer", { memoryId: m.id });
                         setData(await request<Data>(path));
+                        setSelectedMemories((previous) =>
+                          previous.filter((id) => id !== m.id),
+                        );
                         setNotice(
                           "Proposition créée dans les souvenirs du présent.",
                         );

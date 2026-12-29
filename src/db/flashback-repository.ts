@@ -60,10 +60,12 @@ function candidates(db: DatabaseSync, flashback: number, parent: number) {
       `SELECT m.id,m.title,m.content,m.memory_type AS memoryType,
     (SELECT MAX(msg.narrative_time) FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id) AS acquiredStoryTime,
     t.target_memory_id AS transferredId
-    FROM memory_items m LEFT JOIN flashback_memory_transfers t ON t.source_memory_id=m.id AND t.parent_conversation_id=?
+    FROM memory_items m JOIN story_flashbacks f ON f.story_id=m.story_id AND f.conversation_id=m.source_conversation_id
+    JOIN relationships r ON r.id=m.relationship_id AND r.story_id=f.story_id AND r.character_id=m.character_id AND r.persona_id=m.persona_id
+    LEFT JOIN flashback_memory_transfers t ON t.source_memory_id=m.id AND t.parent_conversation_id=?
     WHERE m.source_conversation_id=? AND m.review_status IN ('approved','corrected') AND m.lifecycle_status='active' AND ${CURRENT_MEMORY_SOURCES_SQL}
     AND EXISTS(SELECT 1 FROM memory_sources ms WHERE ms.memory_id=m.id)
-    AND NOT EXISTS(SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL))
+    AND NOT EXISTS(SELECT 1 FROM memory_sources ms JOIN messages msg ON msg.id=ms.message_id WHERE ms.memory_id=m.id AND (msg.conversation_id<>? OR msg.narrative_time IS NULL OR msg.narrative_time<f.starts_at))
     ORDER BY m.id DESC`,
     )
     .all(parent, flashback, flashback);
@@ -239,8 +241,20 @@ export function createFlashback(id: number, value: unknown) {
   }
 }
 export function transferFlashbackMemory(id: number, memoryId: number) {
-  if (!Number.isSafeInteger(memoryId) || memoryId < 1)
-    throw new MemoryWorkflowError(400, "Souvenir invalide.");
+  return transferFlashbackMemories(id, [memoryId]).memories[0];
+}
+export function transferFlashbackMemories(id: number, memoryIds: unknown) {
+  if (
+    !Array.isArray(memoryIds) ||
+    memoryIds.length < 1 ||
+    memoryIds.length > 50 ||
+    memoryIds.some((n) => !Number.isSafeInteger(n) || n < 1) ||
+    new Set(memoryIds).size !== memoryIds.length
+  )
+    throw new MemoryWorkflowError(
+      400,
+      "Sélectionne 1 à 50 souvenirs distincts.",
+    );
   const db = openDatabase();
   try {
     db.exec("BEGIN IMMEDIATE");
@@ -253,54 +267,69 @@ export function transferFlashbackMemory(id: number, memoryId: number) {
       );
     const parent = scope(db, Number(fb.parent_conversation_id));
     requireWritable(parent);
-    const candidate = candidates(db, id, parent.id).find(
-      (m) => m.id === memoryId,
-    );
-    const cutoff = parentStart(db, parent.storyId);
     if (
-      !candidate ||
-      !cutoff ||
-      typeof candidate.acquiredStoryTime !== "string" ||
-      candidate.acquiredStoryTime >= cutoff
+      flash.characterId !== parent.characterId ||
+      flash.personaId !== parent.personaId
     )
       throw new MemoryWorkflowError(
         409,
-        "Ce souvenir ne peut pas être transféré : il doit être validé et intégralement daté avant le présent.",
+        "Les protagonistes de ces histoires ne correspondent plus.",
       );
-    if (candidate.transferredId !== null) {
-      db.exec("COMMIT");
-      return {
-        memoryId: Number(candidate.transferredId),
-        alreadyTransferred: true,
-      };
-    }
-    const key = createHash("sha256")
-      .update(`flashback:${memoryId}:${parent.id}`)
-      .digest("hex");
-    const target = Number(
-      db
-        .prepare(
-          `INSERT INTO memory_items(story_id,character_id,persona_id,relationship_id,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,source_conversation_id,proposal_key,review_status)
-      SELECT ?,?,?,?,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,?,?,'proposed' FROM memory_items WHERE id=?`,
-        )
-        .run(
-          parent.storyId,
-          parent.characterId,
-          parent.personaId,
-          parent.relationshipId,
-          parent.id,
-          key,
-          memoryId,
-        ).lastInsertRowid,
+    const available = new Map(
+      candidates(db, id, parent.id).map((m) => [m.id, m]),
     );
-    db.prepare(
-      "INSERT INTO memory_sources(memory_id,message_id,source_excerpt) SELECT ?,message_id,source_excerpt FROM memory_sources WHERE memory_id=?",
-    ).run(target, memoryId);
-    db.prepare(
-      "INSERT INTO flashback_memory_transfers(source_memory_id,target_memory_id,parent_conversation_id) VALUES(?,?,?)",
-    ).run(memoryId, target, parent.id);
+    const cutoff = parentStart(db, parent.storyId);
+    const memories = memoryIds.map((memoryId: number) => {
+      const candidate = available.get(memoryId);
+      if (
+        !candidate ||
+        !cutoff ||
+        typeof candidate.acquiredStoryTime !== "string" ||
+        candidate.acquiredStoryTime >= cutoff
+      )
+        throw new MemoryWorkflowError(
+          409,
+          "Ce souvenir ne peut pas être transféré : il doit être validé et intégralement daté avant le présent.",
+        );
+      if (candidate.transferredId !== null) {
+        return {
+          memoryId: Number(candidate.transferredId),
+          alreadyTransferred: true,
+        };
+      }
+      const key = createHash("sha256")
+        .update(`flashback:${memoryId}:${parent.id}`)
+        .digest("hex");
+      const target = Number(
+        db
+          .prepare(
+            `INSERT INTO memory_items(story_id,character_id,persona_id,relationship_id,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,source_conversation_id,proposal_key,review_status)
+      SELECT ?,?,?,?,memory_type,scope,title,content,keywords,event_datetime,importance,emotional_weight,confidence,?,?,'proposed' FROM memory_items WHERE id=?`,
+          )
+          .run(
+            parent.storyId,
+            parent.characterId,
+            parent.personaId,
+            parent.relationshipId,
+            parent.id,
+            key,
+            memoryId,
+          ).lastInsertRowid,
+      );
+      db.prepare(
+        "INSERT INTO memory_sources(memory_id,message_id,source_excerpt) SELECT ?,message_id,source_excerpt FROM memory_sources WHERE memory_id=?",
+      ).run(target, memoryId);
+      db.prepare(
+        "INSERT INTO flashback_memory_transfers(source_memory_id,target_memory_id,parent_conversation_id) VALUES(?,?,?)",
+      ).run(memoryId, target, parent.id);
+      return { memoryId: target, alreadyTransferred: false };
+    });
     db.exec("COMMIT");
-    return { memoryId: target, alreadyTransferred: false };
+    return {
+      memories,
+      createdCount: memories.filter((m) => !m.alreadyTransferred).length,
+      duplicateCount: memories.filter((m) => m.alreadyTransferred).length,
+    };
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;

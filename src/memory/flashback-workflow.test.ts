@@ -14,8 +14,12 @@ const { saveCharacter, startStory } =
   await import("../db/character-repository.ts");
 const { loadConversationContext, savePersonaMessage } =
   await import("../db/chat-repository.ts");
-const { createFlashback, getFlashbacks, transferFlashbackMemory } =
-  await import("../db/flashback-repository.ts");
+const {
+  createFlashback,
+  getFlashbacks,
+  transferFlashbackMemory,
+  transferFlashbackMemories,
+} = await import("../db/flashback-repository.ts");
 const { updateAutonomy } = await import("../db/autonomy-repository.ts");
 const { saveMemoryProposals, loadMemoryExtractionContext, reviewMemory } =
   await import("./memory-repository.ts");
@@ -25,6 +29,8 @@ const { embeddingStatus, indexMemories, semanticIds } =
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
 const { listConversations } = await import("../db/web-repository.ts");
 const { createAppServer } = await import("../server.ts");
+const { analyzeConflicts, getConflicts, reviewConflict } =
+  await import("./conflicts.ts");
 const db = openDatabase();
 after(() => {
   db.close();
@@ -206,6 +212,14 @@ test("routes flashbacks : création et retour parent, validations HTTP", async (
       (await post(conversationId, { memoryId: 999999 }, "/transfer")).status,
       409,
     );
+    assert.equal(
+      (await post(conversationId, { memoryIds: [] }, "/transfer")).status,
+      400,
+    );
+    assert.equal(
+      (await post(conversationId, { memoryIds: [999999] }, "/transfer")).status,
+      409,
+    );
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }
@@ -361,5 +375,183 @@ test("continuité chronologique : rappel lexical et sémantique sans fuite, copi
         [1, 0],
       ])
     ).includes(early),
+  );
+});
+
+test("bilan de flashback : transfert atomique, idempotent et validation individuelle", () => {
+  const { conversationId: past } = createFlashback(parent, {
+    ...form,
+    title: "Bilan groupé",
+    startsAt: "2021-01-01T10:00",
+  });
+  const ctx = loadConversationContext(past);
+  const message = savePersonaMessage(
+    past,
+    ctx.persona.id,
+    "Je joue de la basse et j'aime le thé.",
+  );
+  const items = saveMemoryProposals(loadMemoryExtractionContext(past), {
+    memories: ["Basse", "Thé", "À vérifier"].map((title) => ({
+      memoryType: "preference",
+      scope: "relationship",
+      title,
+      content: title,
+      keywords: [title],
+      eventDatetime: null,
+      importance: 4,
+      emotionalWeight: 0,
+      confidence: 1,
+      sourceMessageIds: [message.id],
+    })),
+  }).created;
+  for (const item of items.slice(0, 2))
+    reviewMemory(item.id, { decision: "accept" });
+  assert.throws(
+    () => transferFlashbackMemories(past, [items[0].id, items[2].id]),
+    /validé/,
+  );
+  assert.equal(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM flashback_memory_transfers WHERE source_memory_id=?",
+      )
+      .get(items[0].id)?.n,
+    0,
+  );
+  assert.throws(
+    () => transferFlashbackMemories(past, [items[0].id, items[0].id]),
+    /distincts/,
+  );
+  const result = transferFlashbackMemories(
+    past,
+    items.slice(0, 2).map((m) => m.id),
+  );
+  assert.equal(result.createdCount, 2);
+  assert.equal(result.duplicateCount, 0);
+  const again = transferFlashbackMemories(
+    past,
+    items.slice(0, 2).map((m) => m.id),
+  );
+  assert.equal(again.createdCount, 0);
+  assert.equal(again.duplicateCount, 2);
+  assert.deepEqual(
+    again.memories.map((m) => m.memoryId),
+    result.memories.map((m) => m.memoryId),
+  );
+  for (const item of result.memories) {
+    assert.equal(
+      db
+        .prepare("SELECT review_status FROM memory_items WHERE id=?")
+        .get(item.memoryId)?.review_status,
+      "proposed",
+    );
+    assert.equal(
+      db
+        .prepare("SELECT message_id FROM memory_sources WHERE memory_id=?")
+        .get(item.memoryId)?.message_id,
+      message.id,
+    );
+  }
+  assert.ok(!ids(parent, "Basse").includes(result.memories[0].memoryId));
+  reviewMemory(result.memories[0].memoryId, { decision: "accept" });
+  assert.ok(ids(parent, "Basse").includes(result.memories[0].memoryId));
+});
+
+test("contradictions entre époques : sources datées, aucun futur, historique protégé", async () => {
+  const root = startStory(character.id, {
+    title: "Contradictions temporelles",
+    personaName: "Rina",
+    scene: "Bureau",
+    storyTime: "2026-03-01T10:00",
+  }).conversationId;
+  const create = (startsAt: string, title: string) =>
+    createFlashback(root, { ...form, startsAt, title }).conversationId;
+  const first = create("2017-01-01T10:00", "Études"),
+    later = create("2018-01-01T10:00", "Diplôme"),
+    future = create("2019-01-01T10:00", "Futur");
+  function add(id: number, content: string) {
+    const ctx = loadConversationContext(id);
+    const message = savePersonaMessage(id, ctx.persona.id, content);
+    const m = saveMemoryProposals(loadMemoryExtractionContext(id), {
+      memories: [
+        {
+          memoryType: "fact",
+          scope: "relationship",
+          title: "Ville natale",
+          content,
+          keywords: ["ville"],
+          eventDatetime: null,
+          importance: 4,
+          emotionalWeight: 0,
+          confidence: 1,
+          sourceMessageIds: [message.id],
+        },
+      ],
+    }).created[0];
+    reviewMemory(m.id, { decision: "accept" });
+    return m.id;
+  }
+  const old = add(first, "Je suis née à Paris."),
+    now = add(later, "Je suis née à Lyon."),
+    afterId = add(future, "FUTUR_INTERDIT");
+  assert.equal(getConflicts(first).hasMore, false);
+  const result = await analyzeConflicts(
+    later,
+    0,
+    undefined,
+    undefined,
+    async ({ messages }) => {
+      const pairs = JSON.parse(messages[1].content);
+      assert.equal(pairs.length, 1);
+      assert.deepEqual([pairs[0].left.id, pairs[0].right.id], [old, now]);
+      assert.equal(pairs[0].left.acquiredStoryTime, "2017-01-01T10:00");
+      assert.equal(pairs[0].right.acquiredStoryTime, "2018-01-01T10:00");
+      assert.ok(!JSON.stringify(pairs).includes("FUTUR_INTERDIT"));
+      assert.equal(pairs[0].left.sources.length, 1);
+      return {
+        model: "mock",
+        done: true,
+        metrics: {},
+        totalDurationMs: 1,
+        content: JSON.stringify({
+          findings: [
+            {
+              pair: 1,
+              classification: "contradiction",
+              category: "fact",
+              severity: 4,
+              explanation: "Villes différentes",
+              suggestion: "Vérifier la ville natale",
+            },
+          ],
+        }),
+      } as Awaited<
+        ReturnType<typeof import("../ollama/client.ts").generateStructuredReply>
+      >;
+    },
+  );
+  const report = result.reports[0];
+  assert.equal(report.left.historical, true);
+  assert.equal(report.left.chapterTitle, "Études");
+  assert.equal(result.hasMore, false);
+  assert.throws(
+    () => reviewConflict(later, 0, report.id, "keep_right"),
+    /scène antérieure/,
+  );
+  reviewConflict(later, 0, report.id, "keep_left");
+  assert.equal(
+    db.prepare("SELECT review_status FROM memory_items WHERE id=?").get(old)
+      ?.review_status,
+    "approved",
+  );
+  assert.equal(
+    db.prepare("SELECT review_status FROM memory_items WHERE id=?").get(now)
+      ?.review_status,
+    "superseded",
+  );
+  assert.equal(
+    db.prepare("SELECT review_status FROM memory_items WHERE id=?").get(afterId)
+      ?.review_status,
+    "approved",
   );
 });
