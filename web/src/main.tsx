@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import "./interface.css";
 
 type Conversation = {
   id: number;
@@ -91,8 +92,67 @@ function ArrowIcon() {
       strokeWidth="1.6"
       aria-hidden="true"
     >
-      <path d="M6 18 18 6M6 6h12v12" />
+      <path d="M12 19V5m-6 6 6-6 6 6" />
     </svg>
+  );
+}
+
+function NavigationIcon({
+  name,
+}: {
+  name:
+    | "characters"
+    | "personas"
+    | "chat"
+    | "story"
+    | "memory"
+    | "diagnostics"
+    | "profile";
+}) {
+  const paths = {
+    characters:
+      "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+    personas:
+      "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+    chat: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-3.5A8.5 8.5 0 1 1 21 11.5Z",
+    story:
+      "M12 7c-3-3-7-3-10-2v14c3-1 7-1 10 2 3-3 7-3 10-2V5c-3-1-7-1-10 2Zm0 0v14",
+    memory: "M6 3h12v18l-6-4-6 4V3Z",
+    diagnostics: "M3 12h4l3-7 4 14 3-7h4",
+    profile: "M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4",
+  };
+  return (
+    <svg
+      className="nav-icon"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+function MessageText({ text }: { text: string }) {
+  // Keep the stored text unchanged; paired asterisks only affect presentation.
+  return (
+    <>
+      {text
+        .split(/(\*[^*\n]+\*)/g)
+        .map((part, index) =>
+          part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+            <em key={index}>{part.slice(1, -1)}</em>
+          ) : (
+            part
+          ),
+        )}
+    </>
   );
 }
 
@@ -293,6 +353,7 @@ function App() {
       return false;
     }
   });
+  const [characterSearch, setCharacterSearch] = useState("");
   useEffect(() => {
     try {
       localStorage.setItem("simchat.sidebarHidden", String(sidebarHidden));
@@ -336,6 +397,8 @@ function App() {
   const olderAnchor = useRef<{ height: number; scrollTop: number } | null>(
     null,
   );
+  const messageList = useRef<HTMLElement>(null);
+  const followLatestMessage = useRef(true);
   function mergeRecent(history: MessagePage) {
     setMessages((previous) => {
       const min = history.messages[0]?.sequenceNumber ?? Infinity;
@@ -375,7 +438,6 @@ function App() {
     );
     return () => clearInterval(timer);
   }, [!!working]);
-  const end = useRef<HTMLDivElement>(null);
   const current = conversations.find((c) => c.id === selected);
   const characterStories = conversations.filter(
     (c) => c.characterId === selectedCharacter,
@@ -383,6 +445,12 @@ function App() {
   const characterName =
     characters.find((c) => c.id === selectedCharacter)?.name ??
     current?.characterName;
+  const activeCharacter = characters.find((c) => c.id === selectedCharacter);
+  const visibleCharacters = characters.filter((character) =>
+    character.name
+      .toLocaleLowerCase("fr")
+      .includes(characterSearch.trim().toLocaleLowerCase("fr")),
+  );
   function chooseCharacter(id: number) {
     const stories = conversations.filter((c) => c.characterId === id);
     setSelectedCharacter(id);
@@ -476,6 +544,7 @@ function App() {
     setHistoryReady(null);
     setOlderCursor(null);
     olderAnchor.current = null;
+    followLatestMessage.current = true;
     setMemories([]);
     void Promise.all([
       api<MessagePage>(`/api/conversations/${selected}/messages`, {
@@ -504,19 +573,13 @@ function App() {
     if (olderAnchor.current) {
       const anchor = olderAnchor.current;
       olderAnchor.current = null;
-      window.scrollTo({
-        top:
-          anchor.scrollTop +
-          document.documentElement.scrollHeight -
-          anchor.height,
-        behavior: "instant",
-      });
+      const list = messageList.current;
+      if (list)
+        list.scrollTop = anchor.scrollTop + list.scrollHeight - anchor.height;
       return;
     }
-    end.current?.scrollIntoView({
-      block: "end",
-      behavior: busy || visibleOpening ? "instant" : "smooth",
-    });
+    const list = messageList.current;
+    if (list && followLatestMessage.current) list.scrollTop = list.scrollHeight;
   }, [messages, tab, visibleOpening?.text]);
   async function loadOlder() {
     if (locked || selected === null || olderCursor === null) return;
@@ -528,8 +591,8 @@ function App() {
         `/api/conversations/${conversationId}/messages?beforeSequence=${olderCursor}`,
       );
       olderAnchor.current = {
-        height: document.documentElement.scrollHeight,
-        scrollTop: window.scrollY,
+        height: messageList.current?.scrollHeight ?? 0,
+        scrollTop: messageList.current?.scrollTop ?? 0,
       };
       setMessages((previous) => {
         const ids = new Set(previous.map((m) => m.id));
@@ -551,6 +614,7 @@ function App() {
   async function send() {
     if (locked || !draft.trim() || selected === null) return;
     const text = draft.trim();
+    followLatestMessage.current = true;
     setDraft("");
     setError("");
     setNotice("");
@@ -763,7 +827,8 @@ function App() {
             onToggle={() => setSidebarHidden(true)}
           />
         </div>
-        <nav aria-label="Personnages" className="character-navigation">
+        <nav aria-label="Navigation principale" className="primary-navigation">
+          <div className="sidebar-heading">ESPACE PERSONNEL</div>
           <button
             className={
               tab === "characters" && selectedCharacter === null
@@ -778,7 +843,7 @@ function App() {
               setNotice("");
             }}
           >
-            Personnages
+            <NavigationIcon name="characters" /> Personnages
           </button>
           <button
             className={tab === "personas" ? "nav-item active" : "nav-item"}
@@ -789,10 +854,24 @@ function App() {
               setNotice("");
             }}
           >
-            Personas
+            <NavigationIcon name="personas" /> Personas
           </button>
-          <div className="sidebar-heading">MES PERSONNAGES</div>
-          {characters.map((character) => (
+        </nav>
+        <nav aria-label="Mes personnages" className="character-navigation">
+          <div className="sidebar-heading">
+            MES PERSONNAGES{" "}
+            <span className="sidebar-count">{characters.length}</span>
+          </div>
+          {characters.length > 5 && (
+            <input
+              className="character-search"
+              aria-label="Rechercher un personnage"
+              placeholder="Rechercher…"
+              value={characterSearch}
+              onChange={(e) => setCharacterSearch(e.target.value)}
+            />
+          )}
+          {visibleCharacters.map((character) => (
             <button
               key={character.id}
               className={
@@ -801,6 +880,9 @@ function App() {
                   : "person-link"
               }
               disabled={navigationLocked}
+              aria-current={
+                selectedCharacter === character.id ? "true" : undefined
+              }
               onClick={() => chooseCharacter(character.id)}
             >
               <Avatar
@@ -812,6 +894,9 @@ function App() {
               <span>{character.name}</span>
             </button>
           ))}
+          {characters.length > 5 && !visibleCharacters.length && (
+            <p className="sidebar-empty">Aucun personnage trouvé.</p>
+          )}
           {!characters.length && !loading && (
             <p className="sidebar-empty">
               Crée ton premier personnage pour commencer.
@@ -820,13 +905,7 @@ function App() {
         </nav>
         {selectedCharacter !== null && characterStories.length > 0 && (
           <div className="character-tools">
-            <button
-              className="text-button"
-              disabled={navigationLocked}
-              onClick={() => setTab("story")}
-            >
-              Histoire et continuité
-            </button>
+            <div className="sidebar-heading">HISTOIRE EN COURS</div>
             {characterStories.length > 1 && (
               <label className="conversation-picker">
                 HISTOIRE
@@ -853,20 +932,35 @@ function App() {
               </label>
             )}
             <button
-              className="text-button"
+              className={tab === "chat" ? "nav-item active" : "nav-item"}
               disabled={navigationLocked}
-              onClick={() => setTab(tab === "memories" ? "chat" : "memories")}
+              onClick={() => setTab("chat")}
             >
-              {tab === "memories"
-                ? "← Revenir aux échanges"
-                : `Souvenirs à valider (${pending})`}
+              <NavigationIcon name="chat" /> Conversation
             </button>
             <button
-              className="text-button"
+              className={tab === "story" ? "nav-item active" : "nav-item"}
+              disabled={navigationLocked}
+              onClick={() => setTab("story")}
+            >
+              <NavigationIcon name="story" /> Histoire et continuité
+            </button>
+            <button
+              className={tab === "memories" ? "nav-item active" : "nav-item"}
+              disabled={navigationLocked}
+              onClick={() => setTab("memories")}
+            >
+              <NavigationIcon name="memory" /> Souvenirs{" "}
+              <span className="count" title="Souvenirs à valider">
+                {pending}
+              </span>
+            </button>
+            <button
+              className={tab === "characters" ? "nav-item active" : "nav-item"}
               disabled={navigationLocked}
               onClick={() => setTab("characters")}
             >
-              Fiche du personnage / Nouvelle histoire
+              <NavigationIcon name="profile" /> Fiche & histoires
             </button>
           </div>
         )}
@@ -877,7 +971,7 @@ function App() {
             setTab("diagnostics");
           }}
         >
-          Diagnostics
+          <NavigationIcon name="diagnostics" /> Diagnostics
         </button>
         <div className="connection">
           <div>
@@ -900,31 +994,51 @@ function App() {
           </button>
         </div>
       </aside>
-      <main>
-        <header>
-          <div>
-            <span className="eyebrow">
-              {tab === "diagnostics"
-                ? "PARAMÈTRES"
-                : tab === "personas"
-                  ? "PERSONAS"
-                  : tab === "characters"
-                    ? "PERSONNAGES"
-                    : current?.storyTitle || "TON ESPACE"}
-            </span>
-            <h1>
-              {tab === "chat"
-                ? characterName || "Choisis un personnage"
-                : tab === "personas"
-                  ? "Mes personas"
-                  : tab === "characters"
-                    ? "Les personnages"
-                    : tab === "story"
-                      ? "L’histoire"
-                      : tab === "diagnostics"
-                        ? "Diagnostics"
-                        : "Les souvenirs"}
-            </h1>
+      <main
+        className={
+          tab === "chat" && selected !== null ? "chat-view" : "workspace-view"
+        }
+      >
+        <header className="page-header">
+          <div className="page-heading">
+            {tab === "chat" && activeCharacter && (
+              <Avatar
+                name={activeCharacter.name}
+                src={activeCharacter.avatarUrl}
+                crop={activeCharacter.avatarCrop}
+                className="header-avatar"
+              />
+            )}
+            <div className="page-heading-text">
+              <span className="eyebrow">
+                {tab === "diagnostics"
+                  ? "PARAMÈTRES"
+                  : tab === "personas"
+                    ? "PERSONAS"
+                    : tab === "characters"
+                      ? "PERSONNAGES"
+                      : current?.storyTitle || "TON ESPACE"}
+              </span>
+              <h1>
+                {tab === "chat"
+                  ? characterName || "Choisis un personnage"
+                  : tab === "personas"
+                    ? "Mes personas"
+                    : tab === "characters"
+                      ? "Les personnages"
+                      : tab === "story"
+                        ? "L’histoire"
+                        : tab === "diagnostics"
+                          ? "Diagnostics"
+                          : "Les souvenirs"}
+              </h1>
+              {tab === "chat" && current?.personaName && (
+                <p className="chat-subtitle">
+                  Avec {current.personaName}
+                  {current.status !== "active" ? " · Lecture seule" : ""}
+                </p>
+              )}
+            </div>
           </div>
           <div className="header-actions">
             {selected && (tab === "chat" || tab === "memories") && (
@@ -1031,6 +1145,12 @@ function App() {
           <>
             <section
               className="messages"
+              ref={messageList}
+              onScroll={(event) => {
+                const list = event.currentTarget;
+                followLatestMessage.current =
+                  list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+              }}
               aria-label="Historique de conversation"
               aria-busy={!!busy || !!visibleOpening || loading}
             >
@@ -1070,6 +1190,14 @@ function App() {
               {messages.map((m) => (
                 <article key={m.id} className={`message ${m.senderType}`}>
                   <div className="sender">
+                    {m.senderType === "character" && activeCharacter && (
+                      <Avatar
+                        name={m.authorName || activeCharacter.name}
+                        src={activeCharacter.avatarUrl}
+                        crop={activeCharacter.avatarCrop}
+                        className="message-avatar"
+                      />
+                    )}
                     {m.senderType === "persona" && (
                       <Avatar
                         src={
@@ -1092,18 +1220,29 @@ function App() {
                           : "NARRATION"}
                     </span>
                   </div>
-                  <div className="bubble">{m.content || "…"}</div>
+                  <div className="bubble">
+                    <MessageText text={m.content || "…"} />
+                  </div>
                 </article>
               ))}
               {visibleOpening && !messages.length && (
                 <article className="message character">
                   <div className="sender">
+                    {activeCharacter && (
+                      <Avatar
+                        name={activeCharacter.name}
+                        src={activeCharacter.avatarUrl}
+                        crop={activeCharacter.avatarCrop}
+                        className="message-avatar"
+                      />
+                    )}
                     <span>{characterName || "PERSONNAGE"}</span>
                   </div>
-                  <div className="bubble">{visibleOpening.text || "…"}</div>
+                  <div className="bubble">
+                    <MessageText text={visibleOpening.text || "…"} />
+                  </div>
                 </article>
               )}
-              <div ref={end} />
             </section>
             <form
               className="composer"
@@ -1112,8 +1251,11 @@ function App() {
                 void send();
               }}
             >
-              <label className="model-choice">
-                Modèle de dialogue{" "}
+              <label
+                className="model-choice"
+                title="Un modèle léger répond généralement plus vite. Le premier échange peut être plus lent pendant le chargement."
+              >
+                Modèle{" "}
                 <select
                   value={model}
                   disabled={locked}
@@ -1130,11 +1272,6 @@ function App() {
                   ))}
                 </select>
               </label>
-              <small className="model-help">
-                Pour répondre plus vite, essaie un modèle plus léger déjà
-                installé. Le premier échange peut être plus lent pendant son
-                chargement.
-              </small>
               <label className="sr-only" htmlFor="message">
                 Ton message
               </label>
@@ -1146,7 +1283,7 @@ function App() {
                     : "Le personnage prépare l’ouverture de la scène…"
                 }
                 value={draft}
-                rows={3}
+                rows={2}
                 disabled={locked || current?.status !== "active"}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {

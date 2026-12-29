@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- F43 : harmonisation visuelle (contraste, typographie et navigation), recherche locale des personnages, chat à défilement indépendant avec saisie visible et actions narratives en italique ; aucune modification des messages stockés ni du backend.
+
 - F42 : diagnostics locaux, historique des 200 dernières générations et export JSON technique explicite, sans données narratives ; comparaison des délais de lecture du contexte et de génération, allocation CPU/GPU estimée.
 
 - F41 : lanceur local unique, surveillance du backend et actualisation Vite ; mise à jour Git à la demande par `u`, redémarrage après les requêtes en cours, protection des modifications locales et migrations au démarrage.
