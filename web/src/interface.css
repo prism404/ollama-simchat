@@ -726,6 +726,17 @@ button.character-chip[aria-pressed="true"] {
   border-color: var(--brand);
   color: var(--ink);
 }
+button.character-chip[aria-disabled="true"]:not([aria-pressed="true"]) {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--canvas);
+  border-color: var(--line);
+}
+.trait-limit {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
 .trait-count {
   flex-shrink: 0;
   color: var(--brand);

@@ -360,7 +360,8 @@ longueur des réponses et limites peuvent être précisés progressivement.
 L'exemple de dialogue est facultatif ; si utilisé, remplir ses trois champs.
 Pour démarrer rapidement, choisir un archétype facultatif (réservé, rival,
 confident, mystérieux, charmeur, compagnon), puis modifier ou désélectionner
-ses tendances dans cinq dimensions. Les choix sont convertis en comportements
+ses tendances parmi plusieurs catégories, avec cinq traits maximum au total.
+Les choix sont convertis en comportements
 contextuels, sans appel Ollama, sans passé ni romance imposés. Les nuances
 libres et les anciennes fiches restent conservées. Les réglages avancés,
 l'apparence et les exemples sont accessibles dans des sections facultatives.
@@ -497,11 +498,14 @@ La proposition est modifiable. **Remplacer l'apparence du brouillon** est une
 L'analyse seule ne modifie ni la fiche, ni les images, ni la base.
 
 Le sélecteur de personnalité des personnages est local, sans appel IA. Un
-archétype préremplit cinq tendances (sociabilité, affection, tensions, confiance,
-quotidien) ; chacune peut être remplacée ou retirée. L'aperçu affiche exactement
+archétype préremplit cinq tendances. Les catégories (sociabilité, affection,
+tensions, confiance, quotidien, humour et expression, tempérament) permettent
+de combiner plusieurs traits compatibles, même dans une seule catégorie, dans
+la limite de cinq au total. Un trait opposé remplace automatiquement son opposé
+déjà choisi ; les autres restent inchangés. L'aperçu affiche exactement
 les comportements transmis au modèle. Les nuances libres sont conservées lors
-d'un changement d'archétype. Cela évite de juxtaposer des choix opposés dans une
-même dimension, sans garantir la cohérence de tout texte libre. Les valeurs et
+d'un changement d'archétype. Cela évite de juxtaposer des opposés explicites,
+sans garantir la cohérence de tout texte libre. Les valeurs et
 motivations restent éditables dans les réglages facultatifs. Le guide existant
 reste disponible pour les personas. Aucune migration n'est nécessaire.
 

@@ -1,7 +1,10 @@
 import {
   CHARACTER_PRESETS,
+  MAX_TRAITS,
   TRAIT_GROUPS,
   applyPreset,
+  canToggleTrait,
+  oppositeTraits,
   composeTraits,
   splitPersonality,
   toggleTrait,
@@ -55,13 +58,20 @@ export function CharacterPersonality({
         <div>
           <h3>Ses tendances</h3>
           <p className="muted">
-            Un choix par dimension ; tu peux les combiner ou les laisser libres.
+            Choisis jusqu’à cinq traits dans les catégories de ton choix. Les
+            traits opposés se remplacent automatiquement.
           </p>
         </div>
-        <span className="trait-count">
-          {selected.length} / {TRAIT_GROUPS.length}
+        <span className="trait-count" aria-live="polite">
+          {selected.length} / {MAX_TRAITS}
         </span>
       </div>
+      {selected.length === MAX_TRAITS && (
+        <p className="trait-limit" role="status">
+          Cinq traits sélectionnés. Retire un trait pour en choisir un autre ;
+          tu peux toujours remplacer un trait par son opposé.
+        </p>
+      )}
       <div className="character-trait-grid">
         {TRAIT_GROUPS.map((group) => (
           <div className="character-trait-group" key={group.label}>
@@ -71,19 +81,34 @@ export function CharacterPersonality({
               role="group"
               aria-label={group.label}
             >
-              {group.options.map((o) => (
-                <button
-                  type="button"
-                  key={o.id}
-                  aria-pressed={selected.some((s) => s === o.id)}
-                  className="character-chip"
-                  title={o.text}
-                  disabled={disabled}
-                  onClick={() => onChange(toggleTrait(value, o.id))}
-                >
-                  {o.label}
-                </button>
-              ))}
+              {group.options.map((o) => {
+                const blocked = !canToggleTrait(selected, o.id);
+                const replaced = TRAIT_GROUPS.flatMap((g) =>
+                  g.options
+                    .filter(
+                      (t) =>
+                        selected.includes(t.id) &&
+                        oppositeTraits(o.id).includes(t.id),
+                    )
+                    .map((t) => t.label),
+                );
+                return (
+                  <button
+                    type="button"
+                    key={o.id}
+                    aria-pressed={selected.some((s) => s === o.id)}
+                    className="character-chip"
+                    title={`${o.text}${replaced.length ? ` Remplace : ${replaced.join(", ")}.` : blocked ? " Retire un trait pour le sélectionner." : ""}`}
+                    disabled={disabled}
+                    aria-disabled={blocked || disabled}
+                    onClick={() => {
+                      if (!blocked) onChange(toggleTrait(value, o.id));
+                    }}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ))}

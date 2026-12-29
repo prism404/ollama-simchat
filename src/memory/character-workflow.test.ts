@@ -10,6 +10,11 @@ import {
   splitPersonality,
   toggleTrait,
   composeTraits,
+  CHARACTER_PRESETS,
+  TRAIT_GROUPS,
+  MAX_TRAITS,
+  oppositeTraits,
+  canToggleTrait,
 } from "../../web/src/character-personality.ts";
 const directory = mkdtempSync(join(tmpdir(), "character-workflow-"));
 const previousPath = process.env.CHARACTER_CHAT_DB;
@@ -98,6 +103,67 @@ test("personnalité rapide : archétype modifiable, nuances conservées et compo
     assert.equal(prompt.split(line).length, 2);
   assert.ok(!prompt.includes("Observe et parle peu avec les inconnus"));
   assert.ok(!prompt.includes("Slow burn"));
+});
+
+test("traits : cinq au total, choix compatibles dans une même catégorie et remplacement des seuls opposés", () => {
+  const custom = "Il apprécie les longues promenades.";
+  const ids = ["reserved", "observant", "sarcastic", "discreet", "playful"];
+  const value = composeTraits(ids, custom);
+  assert.deepEqual(new Set(splitPersonality(value).selected), new Set(ids));
+  assert.equal(toggleTrait(value, "empathetic"), value);
+  assert.equal(canToggleTrait(ids, "empathetic"), false);
+  assert.equal(canToggleTrait(ids, "outgoing"), true);
+  assert.equal(canToggleTrait(ids, "reserved"), true);
+  const replacement = toggleTrait(value, "outgoing");
+  assert.deepEqual(
+    new Set(splitPersonality(replacement).selected),
+    new Set(["outgoing", "observant", "sarcastic", "discreet", "playful"]),
+  );
+  const second = toggleTrait(replacement, "expressive");
+  assert.ok(splitPersonality(second).selected.includes("playful"));
+  assert.ok(!splitPersonality(second).selected.includes("discreet"));
+  const removed = toggleTrait(second, "sarcastic");
+  const added = toggleTrait(removed, "empathetic");
+  assert.equal(splitPersonality(added).selected.length, MAX_TRAITS);
+  assert.equal(splitPersonality(added).custom, custom);
+  assert.equal(toggleTrait(value, "unknown"), value);
+  assert.equal(
+    splitPersonality(composeTraits([...ids, "empathetic", "reserved"], custom))
+      .selected.length,
+    MAX_TRAITS,
+  );
+  const catalog = TRAIT_GROUPS.flatMap((g) =>
+    g.options.map((o) => ({ id: o.id, text: o.text })),
+  );
+  assert.equal(new Set(catalog.map((o) => o.id)).size, catalog.length);
+  assert.equal(new Set(catalog.map((o) => o.text)).size, catalog.length);
+  for (const { id, text } of catalog) {
+    assert.ok(
+      !text.includes(","),
+      `Le stockage existant divise les virgules : ${id}`,
+    );
+    for (const other of oppositeTraits(id)) {
+      assert.ok(catalog.some((o) => o.id === other));
+      assert.ok(oppositeTraits(other).includes(id));
+      assert.deepEqual(
+        splitPersonality(toggleTrait(composeTraits([id], custom), other))
+          .selected,
+        [other],
+      );
+    }
+  }
+  for (const preset of CHARACTER_PRESETS) {
+    assert.deepEqual(
+      new Set(splitPersonality(applyPreset(value, preset.id)).selected),
+      new Set(preset.traits),
+    );
+    assert.equal(
+      splitPersonality(applyPreset(value, preset.id)).custom,
+      custom,
+    );
+  }
+  const created = saveCharacter({ name: "Profil combiné", personality: added });
+  assert.equal(getCharacter(created.id).form.personality, added);
 });
 
 test("création HTTP UTF-8 : première fiche validée et exemple lié à sa version", async () => {
