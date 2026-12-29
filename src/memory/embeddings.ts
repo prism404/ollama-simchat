@@ -1,0 +1,184 @@
+import { createHash } from "node:crypto";
+import { openDatabase } from "../db/connection.ts";
+import { managedChat } from "../ollama/model-manager.ts";
+import type { ConversationContext } from "../db/chat-repository.ts";
+import { MemoryWorkflowError } from "./memory-types.ts";
+
+export const EMBEDDING_MODEL = "bge-m3:latest";
+export const ELIGIBLE_MEMORY_SQL = `m.review_status IN ('approved','corrected') AND m.lifecycle_status='active'
+ AND ((m.scope='global_character' AND m.character_id=?) OR (m.scope='story' AND m.story_id=?) OR (m.scope='relationship' AND m.relationship_id=?) OR (m.scope='persona' AND m.persona_id=?))
+ AND (m.story_id IS NULL OR m.story_id=?) AND (m.character_id IS NULL OR m.character_id=?) AND (m.persona_id IS NULL OR m.persona_id=?) AND (m.relationship_id IS NULL OR m.relationship_id=?)`;
+export function memoryScopeParams(ctx: ConversationContext) {
+  return [
+    ctx.character.id,
+    ctx.story.id,
+    ctx.relationship.id,
+    ctx.persona.id,
+    ctx.story.id,
+    ctx.character.id,
+    ctx.persona.id,
+    ctx.relationship.id,
+  ];
+}
+type Row = {
+  id: number;
+  title: string;
+  content: string;
+  keywords: string;
+  model: string | null;
+  hash: string | null;
+  dimensions: number | null;
+  vector: Uint8Array | null;
+};
+const input = (row: Row) => [row.title, row.content, row.keywords].join("\n");
+const hash = (row: Row) =>
+  createHash("sha256")
+    .update(JSON.stringify([row.title, row.content, row.keywords]))
+    .digest("hex");
+function rows(ctx: ConversationContext) {
+  const db = openDatabase();
+  try {
+    return db
+      .prepare(
+        `SELECT m.id,m.title,m.content,m.keywords,e.model_name AS model,e.content_hash AS hash,e.dimensions,e.vector_blob AS vector FROM memory_items m LEFT JOIN memory_embeddings e ON e.memory_id=m.id WHERE ${ELIGIBLE_MEMORY_SQL} ORDER BY m.id`,
+      )
+      .all(...memoryScopeParams(ctx)) as Row[];
+  } finally {
+    db.close();
+  }
+}
+const fresh = (r: Row) =>
+  r.model === EMBEDDING_MODEL &&
+  r.hash === hash(r) &&
+  !!r.vector &&
+  r.dimensions !== null &&
+  r.vector.byteLength === r.dimensions * 4;
+export function embeddingStatus(ctx: ConversationContext) {
+  const records = rows(ctx);
+  return {
+    model: EMBEDDING_MODEL,
+    total: records.length,
+    indexed: records.filter(fresh).length,
+  };
+}
+export async function embed(texts: string[], timeout = 60000) {
+  const response = await managedChat(
+    EMBEDDING_MODEL,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeout),
+      body: JSON.stringify({
+        model: EMBEDDING_MODEL,
+        input: texts,
+        truncate: false,
+        keep_alive: "0s",
+      }),
+    },
+    fetch,
+    "embed",
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("Modèle d'embeddings indisponible.");
+  }
+  const data = (await response.json()) as { embeddings?: unknown };
+  if (
+    !Array.isArray(data.embeddings) ||
+    data.embeddings.length !== texts.length
+  )
+    throw new Error("Vecteurs invalides.");
+  let dimensions = 0;
+  return data.embeddings.map((v) => {
+    if (
+      !Array.isArray(v) ||
+      v.length < 1 ||
+      v.length > 4096 ||
+      !v.every((n) => typeof n === "number" && Number.isFinite(n)) ||
+      !(Math.hypot(...v) > 0) ||
+      (dimensions && v.length !== dimensions)
+    )
+      throw new Error("Vecteur invalide.");
+    dimensions = v.length;
+    return v as number[];
+  });
+}
+const indexing = new Set<number>();
+export async function indexMemories(
+  ctx: ConversationContext,
+  generate = embed,
+) {
+  if (indexing.has(ctx.conversation.id))
+    throw new MemoryWorkflowError(409, "Indexation déjà en cours.");
+  indexing.add(ctx.conversation.id);
+  try {
+    const pending = rows(ctx)
+      .filter((r) => !fresh(r))
+      .slice(0, 24);
+    if (!pending.length) return embeddingStatus(ctx);
+    const vectors = await generate(pending.map(input));
+    const db = openDatabase();
+    try {
+      db.exec("BEGIN IMMEDIATE");
+      for (const [i, row] of pending.entries()) {
+        const current = db
+          .prepare(
+            `SELECT m.id,m.title,m.content,m.keywords FROM memory_items m WHERE m.id=? AND ${ELIGIBLE_MEMORY_SQL}`,
+          )
+          .get(row.id, ...memoryScopeParams(ctx)) as Row | undefined;
+        if (!current || hash(current) !== hash(row)) continue;
+        const vector = vectors[i];
+        const blob = Buffer.alloc(vector.length * 4);
+        vector.forEach((v, j) => blob.writeFloatLE(v, j * 4));
+        db.prepare(
+          `INSERT INTO memory_embeddings(memory_id,model_name,dimensions,vector_blob,content_hash) VALUES(?,?,?,?,?) ON CONFLICT(memory_id) DO UPDATE SET model_name=excluded.model_name,dimensions=excluded.dimensions,vector_blob=excluded.vector_blob,content_hash=excluded.content_hash,embedded_at=CURRENT_TIMESTAMP`,
+        ).run(row.id, EMBEDDING_MODEL, vector.length, blob, hash(row));
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      db.close();
+    }
+    return embeddingStatus(ctx);
+  } finally {
+    indexing.delete(ctx.conversation.id);
+  }
+}
+export function cosine(vector: number[], blob: Uint8Array) {
+  if (blob.byteLength !== vector.length * 4) return -1;
+  const view = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
+  let dot = 0,
+    a = 0,
+    b = 0;
+  for (let i = 0; i < vector.length; i++) {
+    const x = vector[i],
+      y = view.getFloat32(i * 4, true);
+    dot += x * y;
+    a += x * x;
+    b += y * y;
+  }
+  return a && b ? dot / Math.sqrt(a * b) : -1;
+}
+export async function semanticIds(
+  ctx: ConversationContext,
+  message: string,
+  generate = embed,
+) {
+  if (!message.trim() || process.env.SIMCHAT_EMBEDDINGS === "0") return [];
+  const candidates = rows(ctx).filter(fresh);
+  if (!candidates.length) return [];
+  try {
+    const [query] = await generate([message.slice(0, 4000)], 5000);
+    return rows(ctx)
+      .filter(fresh)
+      .map((r) => ({ id: r.id, score: cosine(query, r.vector!) }))
+      .filter((r) => r.score >= 0.48)
+      .sort((a, b) => b.score - a.score || a.id - b.id)
+      .slice(0, 8)
+      .map((r) => r.id);
+  } catch {
+    return [];
+  }
+}

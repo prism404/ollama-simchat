@@ -7,6 +7,17 @@ const request = (model: string) => ({
   body: JSON.stringify({ model }),
 });
 
+test("embeddings : utilise /api/embed sans décharger le modèle de dialogue", async () => {
+  const calls: string[] = [];
+  const fake: typeof fetch = async (input) => {
+    calls.push(String(input));
+    return Response.json({ embeddings: [[1, 0]] });
+  };
+  await (await managedChat("bge-m3", request("bge-m3"), fake, "embed")).json();
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].endsWith("/api/embed"));
+});
+
 test("modèle unique : libère les autres modèles, conserve le cache du modèle choisi", async () => {
   const loaded = new Set(["mistral:latest", "nemo:12b", "qwen:9b"]);
   const unloaded: string[] = [];

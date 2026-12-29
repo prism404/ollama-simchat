@@ -10,8 +10,8 @@ suivre une histoire et une relation, et utiliser des souvenirs durables dont
 l'utilisatrice contrôle la validation.
 
 Le socle mémoire est accompagné d’une première interface web locale pour le chat
-et la revue. La priorité reste la fiabilité ; embeddings et synthèses avancées
-viendront ensuite.
+et la revue. Les embeddings BGE-M3 complètent FTS ; les synthèses cumulatives
+sont proposées puis validées manuellement.
 
 ## Socle technique
 
@@ -20,7 +20,7 @@ viendront ensuite.
 | Exécution | Node.js ≥ 24, TypeScript exécuté directement |
 | API | Serveur HTTP Node.js, réponses en streaming |
 | Stockage | SQLite intégré à Node.js, schéma version 3 |
-| Recherche | FTS5 local : titre, contenu et mots-clés |
+| Recherche | FTS5 local + embeddings BGE-M3 facultatifs, indexés sur demande |
 | Interface | React, Vite, TypeScript ; navigateur local |
 | Génération | Ollama ; modèle testé localement : `mistral-small3.2:24b` |
 | Contrôles | Tests Node.js, TypeScript, Prettier, intégrité SQLite |
@@ -55,8 +55,8 @@ L'extraction n'est pas automatique après chaque message. Le script
 ## Périmètre restant
 
 Les tables préparent déjà plusieurs usages futurs, mais leur présence ne signifie
-pas que les workflows correspondants sont implémentés : embeddings, synthèses,
-contradictions et propositions automatiques d’évolution restent à définir ou à développer.
+pas que les workflows correspondants sont implémentés : contradictions et
+propositions automatiques d’évolution restent à définir ou à développer.
 L’interface permet désormais de créer et modifier les personnages, puis de
 commencer une histoire avec un persona existant ou nouveau. L’histoire déjà commencée peut être consultée et corrigée, avec versions du point de départ et du suivi actuel conservées. Voir le [backlog](BACKLOG.md).
 

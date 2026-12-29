@@ -167,8 +167,25 @@ does not create another identical proposal. The immutable fingerprint survives
 correction and rejection. This is exact deduplication, not semantic similarity.
 
 Only active accepted/corrected memories are eligible for context use.
-The conversation endpoint retrieves relevant memories locally as described below;
-embeddings are not implemented.
+The conversation endpoint retrieves relevant memories locally with hybrid FTS and
+semantic search when embeddings are available.
+
+### Optional semantic memory (BGE-M3)
+
+Run `ollama pull bge-m3` once. In the app, open a conversation's Souvenirs panel
+and click **Indexer les souvenirs** (up to 24 per batch; repeat as needed).
+Repeat after approving or correcting memories. Vectors are cached in SQLite,
+and only fresh vectors for active, approved/corrected memories within the current
+context are searched. Lexical search and fallback still work without the model,
+when indexing is incomplete, or when the embedding request fails. Set
+`SIMCHAT_EMBEDDINGS=0` to disable semantic retrieval. The `chat:prompt` CLI
+remains an offline lexical preview. No schema migration is required.
+
+The chat toolbar supports `"speech"`, `*action*`, `(private thought)`, and
+`**phone message**`; `**[à: Name] message**` identifies another recipient.
+Private persona thoughts and SMS to other recipients remain in the original
+history but are omitted from new model chat, memory and summary inputs.
+Previously saved memories and summaries are not retroactively rewritten.
 Historical rows remain unchanged; those with message sources can be listed via
 their source conversations. Historical reviews have null titles when these were
 not originally recorded.

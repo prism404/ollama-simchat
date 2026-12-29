@@ -15,8 +15,9 @@ export async function managedChat(
   model: string,
   init: RequestInit,
   requestFetch: typeof fetch = fetch,
+  endpoint: "chat" | "embed" = "chat",
 ): Promise<Response> {
-  if (!singleModelEnabled) return requestFetch(`${base}/api/chat`, init);
+  if (!singleModelEnabled) return requestFetch(`${base}/api/${endpoint}`, init);
   const previous = tail;
   let release!: () => void;
   tail = new Promise<void>((resolve) => {
@@ -43,9 +44,13 @@ export async function managedChat(
         );
       return normalizeRunningModels(await response.json());
     };
-    const otherModels = (await list()).filter(
-      (item) => canonical(item.name) !== canonical(model),
-    );
+    // Embeddings are short-lived and must not evict the dialogue model.
+    const otherModels =
+      endpoint === "embed"
+        ? []
+        : (await list()).filter(
+            (item) => canonical(item.name) !== canonical(model),
+          );
     for (const other of otherModels) {
       init.signal?.throwIfAborted();
       const response = await requestFetch(`${base}/api/generate`, {
@@ -75,7 +80,7 @@ export async function managedChat(
       );
     }
     init.signal?.throwIfAborted();
-    const response = await requestFetch(`${base}/api/chat`, init);
+    const response = await requestFetch(`${base}/api/${endpoint}`, init);
     if (!response.body) {
       finish();
       return response;

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { visiblePersonaText } from "../chat/message-format.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../db/connection.ts";
 import { loadConversationContext } from "../db/chat-repository.ts";
@@ -183,7 +184,12 @@ function modelMessages(
   sources: Source[],
 ): OllamaMessage[] {
   return [
-    { role: "system", content: instructions },
+    {
+      role: "system",
+      content:
+        instructions +
+        " Les actions sont distinctes des paroles ; ne transforme pas les événements survenus hors de présence, ni les SMS d’autrui, en connaissances partagées.",
+    },
     {
       role: "user",
       content: JSON.stringify({
@@ -193,7 +199,10 @@ function modelMessages(
         nouveauxMessages: sources.map(({ sequence, sender, content }) => ({
           sequence,
           sender,
-          content,
+          content:
+            sender === "persona"
+              ? visiblePersonaText(content, names.character)
+              : content,
         })),
       }),
     },

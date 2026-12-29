@@ -3,6 +3,7 @@ import {
   type OllamaMessage,
 } from "../ollama/client.ts";
 import { beginGeneration } from "../diagnostics/service.ts";
+import { visiblePersonaText } from "../chat/message-format.ts";
 import {
   loadMemoryExtractionContext,
   type MemorySourceMessage,
@@ -92,6 +93,7 @@ const MEMORY_OUTPUT_SCHEMA = {
 const EXTRACTION_SYSTEM_PROMPT = `
 Tu es un extracteur de souvenirs pour une histoire interactive.
 Tu ne joues aucun personnage et tu ne poursuis pas la conversation.
+Les paroles entre guillemets sont entendues si le personnage est présent ; les actions entre astérisques ne sont pas des paroles. Un événement hors de sa présence ne devient pas un souvenir connu sans révélation. Les pensées privées et SMS à autrui sont exclus des souvenirs partagés.
 
 OBJECTIF
 
@@ -203,7 +205,7 @@ function formatMessages(
   return context.messages
     .map(
       (message) =>
-        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}]\n${message.content}`,
+        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}]\n${message.senderType === "persona" ? visiblePersonaText(message.content, context.character.name) : message.content}`,
     )
     .join("\n\n");
 }
@@ -348,11 +350,23 @@ ${formatMessages(context)}
       throw new Error("Extraction interrompue ou tronquée. Réessaie.");
     }
     const allowedMessageIds = new Set(
-      context.messages.map((message) => message.id),
+      context.messages
+        .filter(
+          (message) =>
+            message.senderType !== "persona" ||
+            visiblePersonaText(message.content, context.character.name),
+        )
+        .map((message) => message.id),
     );
     const proposals = validateMemoryEventDatetimes(
       parseMemoryProposalResult(result.content, allowedMessageIds),
-      context.messages,
+      context.messages.map((message) => ({
+        ...message,
+        content:
+          message.senderType === "persona"
+            ? visiblePersonaText(message.content, context.character.name)
+            : message.content,
+      })),
     );
     tracker.finish(result.done ? "completed" : "incomplete");
     return {

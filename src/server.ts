@@ -56,7 +56,9 @@ import {
   MATURE_DIALOGUE,
 } from "./chat/prompt-builder.ts";
 
-import { loadRelevantMemories } from "./memory/memory-retrieval.ts";
+import { loadHybridMemories } from "./memory/memory-retrieval.ts";
+import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
+import { visiblePersonaText } from "./chat/message-format.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
 import {
   listConversationMemories,
@@ -323,6 +325,46 @@ export function createAppServer(
       const storyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
+      const embeddingRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/embeddings$/,
+      );
+      if (embeddingRoute) {
+        try {
+          const id = parsePositiveId(embeddingRoute[1]);
+          if (request.method !== "GET" && request.method !== "POST") {
+            sendJson(response, 405, { error: "Méthode non autorisée." });
+            return;
+          }
+          let context;
+          try {
+            context = loadConversationContext(id, 0);
+          } catch {
+            throw new MemoryWorkflowError(
+              404,
+              "Conversation active introuvable.",
+            );
+          }
+          sendJson(
+            response,
+            200,
+            request.method === "GET"
+              ? embeddingStatus(context)
+              : await indexMemories(context),
+          );
+        } catch (error) {
+          sendJson(
+            response,
+            error instanceof MemoryWorkflowError ? error.status : 502,
+            {
+              error:
+                error instanceof MemoryWorkflowError
+                  ? error.message
+                  : "Indexation impossible. Installe bge-m3 avec Ollama et réessaie.",
+            },
+          );
+        }
+        return;
+      }
       const summaryRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/summaries(?:\/(propose|([^/]+)\/review))?$/,
       );
@@ -883,7 +925,7 @@ export function createAppServer(
               "Histoire introuvable ou incomplète.",
             );
           }
-          const memories = loadRelevantMemories(
+          const memories = await loadHybridMemories(
             context,
             context.story.opening.scene || context.scene.currentAction,
           );
@@ -975,7 +1017,10 @@ export function createAppServer(
 
           const context = loadConversationContext(conversationId);
 
-          const memories = loadRelevantMemories(context, userMessage);
+          const memories = await loadHybridMemories(
+            context,
+            visiblePersonaText(userMessage, context.character.name),
+          );
           const budget = buildBudgetedMessages(context, userMessage, memories);
 
           tracker = beginGeneration(

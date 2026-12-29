@@ -2,6 +2,11 @@ import { DatabaseSync } from "node:sqlite";
 import { databasePath } from "../db/connection.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
 import type { RelevantMemory } from "./memory-types.ts";
+import {
+  ELIGIBLE_MEMORY_SQL,
+  memoryScopeParams,
+  semanticIds,
+} from "./embeddings.ts";
 
 export const MEMORY_RETRIEVAL_DEFAULTS = {
   maxMemories: 8,
@@ -94,6 +99,7 @@ export function loadRelevantMemories(
   context: ConversationContext,
   message: string,
   options: RetrievalOptions = {},
+  semantic: readonly number[] = [],
 ): RelevantMemory[] {
   const config = { ...MEMORY_RETRIEVAL_DEFAULTS, ...options };
   for (const [key, value] of Object.entries(config)) {
@@ -105,28 +111,10 @@ export function loadRelevantMemories(
   const db = new DatabaseSync(databasePath, { readOnly: true });
   try {
     db.exec("BEGIN");
-    const { story, character, persona, relationship } = context;
-    const parameters = [
-      character.id,
-      story.id,
-      relationship.id,
-      persona.id,
-      story.id,
-      character.id,
-      persona.id,
-      relationship.id,
-    ];
+    const parameters = memoryScopeParams(context);
     // Strict v1 isolation: every non-null attachment must match, even for
     // persona/global scopes. Prefer missing a memory to leaking another story.
-    const eligible = `m.review_status IN ('approved', 'corrected') AND m.lifecycle_status = 'active'
-      AND ((m.scope = 'global_character' AND m.character_id = ?)
-        OR (m.scope = 'story' AND m.story_id = ?)
-        OR (m.scope = 'relationship' AND m.relationship_id = ?)
-        OR (m.scope = 'persona' AND m.persona_id = ?))
-      AND (m.story_id IS NULL OR m.story_id = ?)
-      AND (m.character_id IS NULL OR m.character_id = ?)
-      AND (m.persona_id IS NULL OR m.persona_id = ?)
-      AND (m.relationship_id IS NULL OR m.relationship_id = ?)`;
+    const eligible = ELIGIBLE_MEMORY_SQL;
     const columns = `m.id, m.memory_type AS memoryType, m.scope, m.title, m.content,
       m.event_datetime AS eventDatetime`;
     const lexical = query
@@ -157,7 +145,20 @@ export function loadRelevantMemories(
       ) as MemoryRow[];
     const selected: RelevantMemory[] = [];
     const seen = new Set<number>();
-    for (const memory of [...lexical, ...fallback]) {
+    const semanticRows = semantic.length
+      ? (db
+          .prepare(
+            `SELECT ${columns} FROM memory_items m WHERE m.id IN (${semantic.map(() => "?").join(",")}) AND ${eligible}`,
+          )
+          .all(...semantic, ...parameters) as MemoryRow[])
+      : [];
+    const combined: MemoryRow[] = [];
+    for (let i = 0; i < Math.max(lexical.length, semantic.length); i++) {
+      if (lexical[i]) combined.push(lexical[i]);
+      const row = semanticRows.find((r) => r.id === semantic[i]);
+      if (row) combined.push(row);
+    }
+    for (const memory of [...combined, ...fallback]) {
       if (seen.has(memory.id)) continue;
       seen.add(memory.id);
       if (selected.length >= config.maxMemories) break;
@@ -175,4 +176,15 @@ export function loadRelevantMemories(
   } finally {
     db.close();
   }
+}
+export async function loadHybridMemories(
+  context: ConversationContext,
+  message: string,
+) {
+  return loadRelevantMemories(
+    context,
+    message,
+    {},
+    await semanticIds(context, message),
+  );
 }

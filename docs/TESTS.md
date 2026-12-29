@@ -340,3 +340,9 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 - Parcours du bundle de production dans un DOM simulé : ouverture de Diagnostics, mesure CPU et temps de contexte affichés, téléchargement JSON identique au rapport API, retour au menu précédent.
 - Aucun changement de schéma principal ni ajout de dépendance. Les mesures réelles de performance restent à collecter sur le PC Windows.
 - `format:check`, `typecheck`, `test:memory` (74/74), `test:launcher` et `web:build` réussis.
+
+## Conventions de dialogue et recherche hybride
+
+- 87 tests passent : indexation BGE-M3 simulée, cache et invalidation, isolation, rappel par sens sans mot commun, indisponibilité du modèle, parcours HTTP et exclusion des pensées et SMS privés du contexte transmis.
+- Bundle React vérifié avec un DOM simulé : quatre boutons et leurs libellés accessibles, insertion d'une pensée sans envoi et affichage du statut de l'index.
+- Aucun changement de schéma. La pertinence réelle et le coût de chargement de BGE-M3 restent à mesurer sur le PC Windows avec Ollama.

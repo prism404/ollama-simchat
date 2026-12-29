@@ -397,6 +397,69 @@ main {
   color: #52695b;
   font-style: italic;
 }
+.message-thought {
+  color: #795b9b;
+  font-style: italic;
+}
+.message-phone {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #c5d5e0;
+  border-radius: 9px;
+  background: #eaf1f6;
+  color: #29465b;
+}
+.message-phone small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.composer-format-tools {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.composer .format-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 32px;
+  padding: 5px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.composer .format-button:hover:not(:disabled),
+.composer .format-button:focus-visible {
+  background: var(--soft);
+  color: var(--brand);
+}
+.composer .format-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 170px;
+  max-width: 235px;
+  width: max-content;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: white;
+  background: var(--ink);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+  pointer-events: none;
+}
+.composer .format-button:hover:not(:disabled) .format-tooltip,
+.composer .format-button:focus-visible .format-tooltip {
+  display: block;
+}
 .narrator,
 .message.system {
   max-width: 100%;
@@ -1066,6 +1129,22 @@ details,
 }
 .memory-card {
   padding: clamp(16px, 2.5vw, 24px);
+}
+.embedding-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.embedding-panel h3,
+.embedding-panel p {
+  margin: 0;
+}
+.embedding-panel > small,
+.embedding-panel > .error {
+  width: 100%;
 }
 .story-summary-panel {
   margin: 16px 0;

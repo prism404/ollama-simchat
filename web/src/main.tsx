@@ -3,6 +3,8 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
+import { EmbeddingPanel } from "./EmbeddingPanel";
+import { MESSAGE_FORMATS, parseMessage } from "../../src/chat/message-format";
 import {
   StrictMode,
   useEffect,
@@ -140,21 +142,46 @@ function NavigationIcon({
 }
 
 function MessageText({ text }: { text: string }) {
-  // Keep the stored text unchanged; paired asterisks only affect presentation.
   return (
     <>
-      {text
-        .split(/(\*[^*\n]+\*)/g)
-        .map((part, index) =>
-          part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
-            <em key={index}>{part.slice(1, -1)}</em>
-          ) : (
-            part
-          ),
-        )}
+      {parseMessage(text).map((part, index) => {
+        if (part.kind === "action")
+          return (
+            <em key={index} title="Action ou narration">
+              {part.text}
+            </em>
+          );
+        if (part.kind === "thought")
+          return (
+            <span key={index} className="message-thought" title="Pensée privée">
+              {part.raw}
+            </span>
+          );
+        if (part.kind === "phone")
+          return (
+            <span
+              key={index}
+              className="message-phone"
+              title="Message téléphone"
+            >
+              <small>SMS</small>
+              {part.text}
+            </span>
+          );
+        return <span key={index}>{part.raw}</span>;
+      })}
     </>
   );
 }
+
+const formatPaths = {
+  speech: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-3.5A8.5 8.5 0 1 1 21 11.5Z",
+  action: "M20 4c-4-1-8 1-11 5l-4 9 9-4c4-3 6-7 6-10ZM4 20l7-7",
+  thought:
+    "M7 16a5 5 0 0 1-2-9 5 5 0 0 1 9-2 5 5 0 0 1 5 8 5 5 0 0 1-6 4H7ZM5 20h.01M2 23h.01",
+  phone:
+    "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h2",
+};
 
 function MemoryCard({
   memory,
@@ -418,6 +445,25 @@ function App() {
   const [model, setModel] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [draft, setDraft] = useState("");
+  const messageInput = useRef<HTMLTextAreaElement>(null);
+  function insertFormat(open: string, close: string) {
+    const input = messageInput.current;
+    if (!input) return;
+    const start = input.selectionStart,
+      end = input.selectionEnd;
+    setDraft(
+      draft.slice(0, start) +
+        open +
+        draft.slice(start, end) +
+        close +
+        draft.slice(end),
+    );
+    requestAnimationFrame(() => {
+      if (messageInput.current !== input) return;
+      input.focus();
+      input.setSelectionRange(start + open.length, end + open.length);
+    });
+  }
   const visibleOpening = opening?.conversationId === selected ? opening : null;
   const working =
     busy ||
@@ -1271,18 +1317,54 @@ function App() {
                     Par défaut
                     {health?.ollama.model ? ` · ${health.ollama.model}` : ""}
                   </option>
-                  {health?.ollama.models.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
+                  {health?.ollama.models
+                    .filter((name) => !/^bge-m3(?::|$)/.test(name))
+                    .map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
                 </select>
               </label>
+              <div
+                className="composer-format-tools"
+                aria-label="Types de message"
+              >
+                {MESSAGE_FORMATS.map((format) => (
+                  <button
+                    type="button"
+                    className="format-button"
+                    key={format.kind}
+                    aria-label={format.hint}
+                    title={format.hint}
+                    disabled={locked || current?.status !== "active"}
+                    onClick={() => insertFormat(format.open, format.close)}
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d={formatPaths[format.kind]} />
+                    </svg>
+                    <span className="format-tooltip" aria-hidden="true">
+                      {format.hint}
+                    </span>
+                  </button>
+                ))}
+              </div>
               <label className="sr-only" htmlFor="message">
                 Ton message
               </label>
               <textarea
                 id="message"
+                ref={messageInput}
                 placeholder={
                   messages.length
                     ? "Écris ton message…"
@@ -1328,6 +1410,14 @@ function App() {
           </>
         ) : (
           <section className="memory-panel">
+            {selected !== null && (
+              <EmbeddingPanel
+                key={selected}
+                conversationId={selected}
+                disabled={locked}
+                revision={memories.map((m) => m.id + ":" + m.status).join(",")}
+              />
+            )}
             <div className="memory-heading">
               <p>
                 Relis ce que le personnage pourrait retenir.

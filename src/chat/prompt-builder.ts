@@ -1,6 +1,7 @@
 import type { RelevantMemory } from "../memory/memory-types.ts";
 import { formatMemorySection } from "../memory/memory-retrieval.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
+import { FORMAT_INSTRUCTIONS, visiblePersonaText } from "./message-format.ts";
 import {
   assertContextFits,
   CONTEXT_TARGET,
@@ -79,6 +80,8 @@ Tu ne dois jamais parler à la place de ${context.persona.name},
 ni décider de ses actions, de ses pensées ou de ses émotions.
 
 ${MATURE_DIALOGUE}
+
+${FORMAT_INSTRUCTIONS}
 
 RÈGLES DE VÉRITÉ
 
@@ -266,7 +269,9 @@ export function buildModelMessages(
     if (message.sender_type === "persona") {
       messages.push({
         role: "user",
-        content: message.content,
+        content:
+          visiblePersonaText(message.content, context.character.name) ||
+          "[Aucune parole ni action observable du persona.]",
       });
     }
 
@@ -290,7 +295,9 @@ export function buildModelMessages(
 
   messages.push({
     role: "user",
-    content: newUserMessage,
+    content:
+      visiblePersonaText(newUserMessage, context.character.name) ||
+      "[Aucune parole ni action observable du persona.]",
   });
 
   return messages;

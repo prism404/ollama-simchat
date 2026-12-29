@@ -89,7 +89,7 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 | P04 | Moyenne | Sauvegarde et restauration de la base | Sauvegarde automatique avant migration et copie lisible testées ; interface de sauvegarde/restauration à définir |
 | P05 | À définir | Statistiques de rappel | Définir quand comptabiliser une utilisation avant d'écrire `recall_count`/`last_recalled_at` |
 | P10 | À définir | Génération d’images fidèle au personnage | Choisir le moteur, ses références d’identité et le passage conversation → scène visuelle ; aucune intégration IA image actuellement |
-| P06 | À définir | Embeddings et recherche hybride | Comparer la qualité à FTS + fallback sur des scénarios reproductibles |
+| P06 | Livré, à tester avec Ollama | Embeddings BGE-M3 et recherche hybride | Indexation locale manuelle ; comparer qualité et latence à FTS + fallback sur des scénarios reproductibles |
 | P07 | À définir | Synthèses automatiques et contradictions | Synthèses cumulatives à la demande livrées ; planification et rapports structurés de contradictions à définir |
 | P08 | À définir | Propositions automatiques d’évolution | V1 manuelle livrée ; définir les preuves, contradictions et validation avant toute synthèse IA |
 | P09 | À définir | Souvenirs persona transversaux | Réévaluer explicitement les règles d'isolation avant tout assouplissement |

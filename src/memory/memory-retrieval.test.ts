@@ -19,6 +19,8 @@ const { loadRelevantMemories, formatMemorySection, buildMemoryFtsQuery } =
   await import("./memory-retrieval.ts");
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
 const { reviewMemory } = await import("./memory-repository.ts");
+const { indexMemories, embeddingStatus, semanticIds } =
+  await import("./embeddings.ts");
 const { createAppServer } = await import("../server.ts");
 const db = openDatabase();
 const context = loadConversationContext(1);
@@ -86,6 +88,63 @@ test("accepted et corrected injectés ; l'original corrigé et les données inte
   assert.doesNotMatch(
     prompt,
     /Texte original erroné|Motif technique secret|proposal_key|review_status|confidence|sourceExcerpt/,
+  );
+});
+
+test("embeddings : reformulation sans mots communs, isolation, cache et invalidation", async () => {
+  const target = add({
+    title: "Préférence",
+    content: "Le persona fuit les lieux bruyants.",
+    keywords: "vacarme",
+    scope: "story",
+  });
+  const other = add({
+    title: "Autre fait",
+    content: "Réunion",
+    scope: "story",
+  });
+  add({ story_id: 2 });
+  add({ review_status: "proposed" });
+  add({ lifecycle_status: "expired" });
+  let calls = 0;
+  const generate = async (texts: string[]) => {
+    calls++;
+    return texts.map((text) =>
+      text.includes("vacarme") || text.includes("paisible") ? [1, 0] : [0, 1],
+    );
+  };
+  assert.deepEqual(await indexMemories(context, generate), {
+    model: "bge-m3:latest",
+    total: 2,
+    indexed: 2,
+  });
+  await indexMemories(context, generate);
+  assert.equal(calls, 1);
+  assert.deepEqual(ids("paisible"), []);
+  const semantic = await semanticIds(context, "paisible", generate);
+  assert.deepEqual(semantic, [target]);
+  assert.deepEqual(
+    loadRelevantMemories(context, "paisible", {}, semantic).map((m) => m.id),
+    [target],
+  );
+  assert.deepEqual(
+    await semanticIds(loadConversationContext(2), "paisible", generate),
+    [],
+  );
+  db.prepare(
+    "UPDATE memory_items SET content='Nouvelle information' WHERE id=?",
+  ).run(target);
+  assert.equal(embeddingStatus(context).indexed, 1);
+  assert.deepEqual(await semanticIds(context, "paisible", generate), []);
+  assert.deepEqual(
+    await semanticIds(context, "paisible", async () => {
+      throw Error("offline");
+    }),
+    [],
+  );
+  assert.deepEqual(
+    loadRelevantMemories(context, "réunion").map((m) => m.id),
+    [other],
   );
 });
 
@@ -307,6 +366,71 @@ test("endpoint streaming : le prompt transmis contient uniquement le souvenir va
     assert.doesNotMatch(captured[0].content, /Proposition secrète exclue/);
     assert.equal(captured.at(-1)?.content, "Bonjour");
   } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("HTTP embeddings : indexation locale, rappel sémantique et pensées privées exclues", async () => {
+  add({
+    scope: "story",
+    title: "Préférence durable",
+    content: "Le persona fuit le vacarme.",
+    keywords: "bruit",
+  });
+  add({ review_status: "proposed", content: "secret non validé" });
+  const originalFetch = globalThis.fetch;
+  const inputs: string[][] = [];
+  globalThis.fetch = async (url, init) => {
+    if (typeof url === "string" && url.endsWith("/api/embed")) {
+      const body = JSON.parse(String(init?.body));
+      inputs.push(body.input);
+      assert.equal(body.model, "bge-m3:latest");
+      return Response.json({ embeddings: body.input.map(() => [1, 0]) });
+    }
+    return originalFetch(url, init);
+  };
+  let captured: { role: string; content: string }[] = [];
+  const server = createAppServer(undefined, async (messages) => {
+    captured = messages;
+    return new ReadableStream({
+      start(c) {
+        c.enqueue(
+          new TextEncoder().encode(
+            JSON.stringify({ message: { content: "D’accord." }, done: true }) +
+              "\n",
+          ),
+        );
+        c.close();
+      },
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/conversations/1`;
+  try {
+    assert.equal((await (await fetch(base + "/embeddings")).json()).indexed, 0);
+    const indexed = await fetch(base + "/embeddings", { method: "POST" });
+    assert.equal(indexed.status, 200);
+    assert.equal((await indexed.json()).indexed, 1);
+    assert.equal(inputs[0].length, 1);
+    assert.match(inputs[0][0], /vacarme/);
+    const reply = await fetch(base + "/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message:
+          '"Un endroit paisible ?" (secret intérieur) **[à: Alice] secret SMS**',
+      }),
+    });
+    assert.equal(reply.status, 200);
+    await reply.text();
+    assert.deepEqual(inputs[1], ['"Un endroit paisible ?"']);
+    assert.match(captured[0].content, /Le persona fuit le vacarme/);
+    assert.doesNotMatch(
+      captured.map((m) => m.content).join("\n"),
+      /secret intérieur|secret SMS|secret non validé/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
