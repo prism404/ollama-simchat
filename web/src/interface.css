@@ -682,6 +682,258 @@ details,
   flex: 1;
   padding-inline: 8px;
 }
+
+/* Persona editor: one focused section at a time, retaining the entire draft. */
+.persona-workspace {
+  padding-top: 20px;
+  min-width: 0;
+}
+.persona-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.persona-intro h2 {
+  margin-bottom: 5px;
+}
+.persona-intro p {
+  margin: 0;
+}
+.persona-list {
+  margin: 20px 0 24px;
+}
+.persona-list > button {
+  border-radius: 12px;
+}
+.persona-list .persona-selected {
+  background: var(--soft);
+  border-color: #9ab8a6;
+  color: var(--brand);
+}
+.persona-form {
+  max-width: none;
+  width: 100%;
+}
+.persona-editor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  scroll-margin-top: 16px;
+  margin-bottom: 18px;
+}
+.persona-editor-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.persona-progress {
+  min-width: min(100%, 220px);
+  width: min(100%, 310px);
+  color: var(--muted);
+  font-size: 13px;
+}
+.persona-progress strong {
+  color: var(--brand);
+}
+.persona-progress progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 7px 0;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--soft);
+  accent-color: var(--brand);
+}
+.persona-progress progress::-webkit-progress-bar {
+  background: var(--soft);
+  border-radius: 99px;
+}
+.persona-progress progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 99px;
+}
+.persona-progress small {
+  font-size: 11px;
+}
+.persona-editor {
+  display: grid;
+  grid-template-columns: minmax(185px, 225px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.persona-steps {
+  margin: 0;
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.persona-step-link {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px;
+  min-height: 46px;
+}
+.persona-step-link:hover:not(:disabled) {
+  background: #edf2ed;
+  color: var(--ink);
+}
+.persona-step-link.active,
+.persona-step-link.active:hover:not(:disabled) {
+  color: var(--brand);
+  background: var(--soft);
+}
+.persona-step-number {
+  flex: 0 0 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #f0f3ef;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.persona-step-link.active .persona-step-number {
+  background: var(--brand);
+  color: #fff;
+}
+.persona-step-content {
+  min-width: 0;
+}
+.persona-form .persona-step {
+  margin: 0;
+  padding: clamp(14px, 2vw, 25px);
+  min-width: 0;
+}
+.persona-step[hidden] {
+  display: none;
+}
+.persona-step legend {
+  max-width: 100%;
+}
+.persona-step legend small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 6px;
+}
+.persona-identity-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.persona-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.persona-fields-grid > .character-field:only-child {
+  grid-column: 1 / -1;
+}
+.persona-fields-grid .character-field textarea {
+  min-height: 118px;
+}
+.persona-default-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.persona-default-option input {
+  accent-color: var(--brand);
+}
+.persona-form-help {
+  padding: 12px 4px;
+}
+.persona-form-help p {
+  margin: 10px 0;
+}
+.persona-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 -4px 18px #223b3310;
+}
+.persona-save-status {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.persona-save-status small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.persona-step-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  .persona-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .persona-steps {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .persona-identity-grid,
+  .persona-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .persona-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .persona-step-link {
+    font-size: 12px;
+    padding: 7px;
+    gap: 6px;
+  }
+  .persona-savebar {
+    padding: 10px;
+  }
+  .persona-step-actions {
+    width: 100%;
+  }
+  .persona-step-actions > button {
+    flex: 1;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
 .memory-card {
   padding: clamp(16px, 2.5vw, 24px);
 }

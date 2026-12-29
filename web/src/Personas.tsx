@@ -36,32 +36,37 @@ const blank = (): Form => ({
 const sections = [
   {
     id: "identity",
-    title: "01 · Présentation",
+    title: "Présentation",
     help: "Le socle de ton persona. Conserve ici les faits stables ; laisse vide ce que tu n’as pas encore défini.",
   },
   {
+    id: "appearance",
+    title: "Apparence et images",
+    help: "Donne-lui un visage et quelques repères visuels. Tu peux ajouter des images maintenant ou plus tard.",
+  },
+  {
     id: "timeline",
-    title: "02 · Passé et présent",
+    title: "Passé et présent",
     help: "Sépare ce qui l’a construit de sa situation actuelle. Cette fiche accompagne toutes ses histoires : leurs relations et scènes particulières se définissent au début de chaque histoire.",
   },
   {
     id: "personality",
-    title: "03 · Personnalité et vie intérieure",
+    title: "Personnalité",
     help: "Décris des comportements selon la situation plutôt qu’une liste d’adjectifs. Tes réactions pendant le jeu restent libres.",
   },
   {
     id: "relationships",
-    title: "04 · Relations et limites",
+    title: "Relations et limites",
     help: "Ces repères aident le personnage à adapter son comportement sans présumer d’une intimité ni de ton accord.",
   },
   {
     id: "details",
-    title: "05 · Voix et détails vivants",
+    title: "Voix et habitudes",
     help: "Quelques détails concrets suffisent pour donner de la présence à ton persona.",
   },
   {
     id: "knowledge",
-    title: "06 · Ce que les autres peuvent savoir",
+    title: "Informations et secrets",
     help: "Le dossier sert de repère de cohérence au modèle. Il ne signifie pas que le personnage sait déjà tout de ton persona.",
   },
 ] as const;
@@ -74,11 +79,28 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const gallery = useRef<GalleryHandle>(null);
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLDivElement>(null);
   const [mediaBusy, setMediaBusy] = useState(false),
     [mediaDirty, setMediaDirty] = useState(false),
     [galleryKey, setGalleryKey] = useState(0);
   const dirty = JSON.stringify(form) !== baseline || mediaDirty;
   const profileLength = Object.values(form.profile).join("").length;
+  const filled = [
+    form.name,
+    form.pronouns,
+    form.description,
+    form.profile.gender,
+    ...PERSONA_FIELDS.map((field) => form.profile[field.key]),
+  ].filter((value) => value.trim()).length;
+  const fieldCount = PERSONA_FIELDS.length + 4;
+  function navigateStep(next: number) {
+    setStep(next);
+    stepHeading.current?.scrollIntoView({
+      block: "start",
+      behavior: "instant",
+    });
+  }
   async function load() {
     const response = await fetch("/api/personas");
     const data = await response.json();
@@ -117,6 +139,7 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     setMediaDirty(false);
     setGalleryKey((previous) => previous + 1);
     setId(item?.id ?? null);
+    setStep(0);
     setForm(next);
     setBaseline(JSON.stringify(next));
     setNotice("");
@@ -129,14 +152,18 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
     }));
   }
   return (
-    <section>
-      <h2>La personne que tu incarnes</h2>
-      <p>
-        Une fiche aussi nuancée que celle du personnage : son passé, sa vie
-        actuelle et sa manière d’être. L’IA s’appuie sur ces repères pour
-        s’adapter ; elle ne joue pas ton rôle à ta place. Seul le nom est
-        obligatoire.
-      </p>
+    <section className="persona-workspace">
+      <div className="persona-intro">
+        <div>
+          <h2>La personne que tu incarnes</h2>
+          <p className="muted">
+            Imagine son univers à ton rythme. Seul le nom est obligatoire.
+          </p>
+        </div>
+        <button disabled={busy || mediaBusy} onClick={() => choose()}>
+          + Créer un persona
+        </button>
+      </div>
       {error && (
         <div className="error" role="alert">
           {error}
@@ -147,11 +174,6 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
           {notice}
         </div>
       )}
-      <div className="actions">
-        <button disabled={busy || mediaBusy} onClick={() => choose()}>
-          Créer un persona
-        </button>
-      </div>
       <div className="persona-list">
         {items.map((item) => (
           <button
@@ -176,10 +198,16 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
         ))}
       </div>
       <form
-        className="character-form"
+        className="character-form persona-form"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy || mediaBusy) return;
+          if (
+            busy ||
+            mediaBusy ||
+            !form.name.trim() ||
+            profileLength > PERSONA_PROFILE_LIMIT
+          )
+            return;
           setBusy(true);
           setError("");
           setNotice("");
@@ -230,153 +258,256 @@ export function Personas({ onChanged }: { onChanged?: () => Promise<void> }) {
           }
         }}
       >
-        {sections.map((section) => (
-          <fieldset disabled={busy || mediaBusy} key={section.id}>
-            <legend>{section.title}</legend>
-            <p className="muted">{section.help}</p>
-            {section.id === "identity" && (
-              <>
-                <div className="guide-grid">
-                  <label className="character-field">
-                    Nom du persona *
-                    <input
-                      required
-                      maxLength={100}
-                      value={form.name}
-                      onChange={(e) =>
-                        setForm({ ...form, name: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="character-field">
-                    Genre
-                    <select
-                      aria-label="Genre"
-                      value={form.profile.gender}
-                      onChange={(e) => {
-                        const gender = e.target.value;
-                        setForm((previous) => ({
-                          ...previous,
-                          pronouns:
-                            gender === "homme"
-                              ? "il"
-                              : gender === "femme"
-                                ? "elle"
-                                : previous.pronouns,
-                          profile: { ...previous.profile, gender },
-                        }));
-                      }}
-                    >
-                      <option value="">Non précisé</option>
-                      <option value="homme">Homme</option>
-                      <option value="femme">Femme</option>
-                    </select>
-                  </label>
-                </div>
-                <label className="character-field">
-                  Présentation générale
-                  <textarea
-                    aria-label="Présentation générale"
-                    rows={5}
-                    maxLength={8000}
-                    value={form.description}
-                    placeholder="L’essentiel de son identité en quelques phrases. Les détails ont leurs champs ci-dessous ; ton ancienne description est conservée ici."
-                    onChange={(e) =>
-                      setForm({ ...form, description: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="character-field">
-                  Pronoms (facultatif)
-                  <input
-                    maxLength={100}
-                    value={form.pronouns}
-                    onChange={(e) =>
-                      setForm({ ...form, pronouns: e.target.value })
-                    }
-                  />
-                </label>
-              </>
-            )}
-            {section.id === "personality" && (
-              <PersonalityGuide
-                key={id ?? "new"}
-                disabled={busy || mediaBusy}
-                onApply={(text) => profileField("personality", text)}
-              />
-            )}
-            {PERSONA_FIELDS.filter((field) => field.section === section.id).map(
-              (field) => (
-                <label className="character-field" key={field.key}>
-                  {field.label}
-                  <span className="muted field-guidance">{field.hint}</span>
-                  <textarea
-                    aria-label={field.label}
-                    rows={
-                      field.key === "past" || field.key === "present" ? 7 : 5
-                    }
-                    maxLength={8000}
-                    value={form.profile[field.key]}
-                    onChange={(e) => profileField(field.key, e.target.value)}
-                  />
-                </label>
-              ),
-            )}
-            {section.id === "identity" && (
-              <CharacterGallery
-                key={galleryKey}
-                ref={gallery}
-                id={id ?? undefined}
-                entity="persona"
-                disabled={busy}
-                onWorking={setMediaBusy}
-                onPendingChange={setMediaDirty}
-                onAppearance={(text) => profileField("appearance", text)}
-              />
-            )}
-          </fieldset>
-        ))}
-        <fieldset disabled={busy || mediaBusy}>
-          <legend>Enregistrer mon persona</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.isDefault}
-              onChange={(e) =>
-                setForm({ ...form, isDefault: e.target.checked })
-              }
-            />{" "}
-            Utiliser ce persona par défaut pour les nouvelles histoires
-          </label>
-          <p className="muted">
-            Fiche détaillée : {profileLength.toLocaleString("fr-FR")} /{" "}
-            {PERSONA_PROFILE_LIMIT.toLocaleString("fr-FR")} caractères. Évite
-            les répétitions : la fiche est envoyée au modèle avec celle du
-            personnage et les échanges récents.
-          </p>
-          <p className="muted">
-            Modifier ce persona concerne les prochains échanges de toutes ses
-            histoires. Les messages déjà envoyés et le persona associé à chaque
-            histoire restent conservés. Les données privées ne doivent pas être
-            traitées comme connues du personnage.
-          </p>
-          <button
-            disabled={
-              busy ||
-              mediaBusy ||
-              !form.name.trim() ||
-              profileLength > PERSONA_PROFILE_LIMIT
-            }
-          >
-            {busy ? "Enregistrement…" : "Enregistrer mon persona"}
-          </button>
-          {dirty && <p className="muted">Modifications non enregistrées.</p>}
-          {notice && (
-            <div className="notice" role="status">
-              {notice}
+        <div className="persona-editor-heading" ref={stepHeading}>
+          <div>
+            <span className="eyebrow">
+              {id === null ? "NOUVEAU PERSONA" : "FICHE DU PERSONA"}
+            </span>
+            <h2>{form.name.trim() || "À toi de jouer"}</h2>
+          </div>
+          <div className="persona-progress">
+            <div>
+              <strong>
+                {filled} / {fieldCount}
+              </strong>{" "}
+              champs renseignés
             </div>
-          )}
-        </fieldset>
+            <progress
+              value={filled}
+              max={fieldCount}
+              aria-label="Champs renseignés"
+            />
+            <small>Tous les champs facultatifs peuvent rester vides.</small>
+          </div>
+        </div>
+        <div className="persona-editor">
+          <nav className="persona-steps" aria-label="Rubriques du persona">
+            {sections.map((section, index) => (
+              <button
+                type="button"
+                key={section.id}
+                disabled={busy || mediaBusy}
+                className={
+                  index === step
+                    ? "persona-step-link active"
+                    : "persona-step-link"
+                }
+                aria-current={index === step ? "step" : undefined}
+                onClick={() => navigateStep(index)}
+              >
+                <span className="persona-step-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span>{section.title}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="persona-step-content">
+            {sections.map((section, index) => (
+              <fieldset
+                disabled={busy || mediaBusy}
+                key={section.id}
+                hidden={index !== step}
+                className="persona-step"
+              >
+                <legend>
+                  {section.title}{" "}
+                  <small>
+                    {index + 1}/{sections.length}
+                  </small>
+                </legend>
+                <p className="muted">{section.help}</p>
+                {section.id === "identity" && (
+                  <>
+                    <div className="persona-identity-grid">
+                      <label className="character-field">
+                        Nom du persona *
+                        <input
+                          required
+                          maxLength={100}
+                          value={form.name}
+                          onChange={(e) =>
+                            setForm({ ...form, name: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="character-field">
+                        Genre
+                        <select
+                          aria-label="Genre"
+                          value={form.profile.gender}
+                          onChange={(e) => {
+                            const gender = e.target.value;
+                            setForm((previous) => ({
+                              ...previous,
+                              pronouns:
+                                gender === "homme"
+                                  ? "il"
+                                  : gender === "femme"
+                                    ? "elle"
+                                    : previous.pronouns,
+                              profile: { ...previous.profile, gender },
+                            }));
+                          }}
+                        >
+                          <option value="">Non précisé</option>
+                          <option value="homme">Homme</option>
+                          <option value="femme">Femme</option>
+                        </select>
+                      </label>
+                      <label className="character-field">
+                        Pronoms (facultatif)
+                        <input
+                          maxLength={100}
+                          value={form.pronouns}
+                          onChange={(e) =>
+                            setForm({ ...form, pronouns: e.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <label className="character-field">
+                      Présentation générale
+                      <textarea
+                        aria-label="Présentation générale"
+                        rows={5}
+                        maxLength={8000}
+                        value={form.description}
+                        placeholder="L’essentiel de son identité en quelques phrases. Les détails ont leurs champs ci-dessous ; ton ancienne description est conservée ici."
+                        onChange={(e) =>
+                          setForm({ ...form, description: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="persona-default-option">
+                      <input
+                        type="checkbox"
+                        checked={form.isDefault}
+                        onChange={(e) =>
+                          setForm({ ...form, isDefault: e.target.checked })
+                        }
+                      />
+                      Utiliser ce persona par défaut pour les nouvelles
+                      histoires
+                    </label>
+                  </>
+                )}
+                {section.id === "personality" && (
+                  <PersonalityGuide
+                    key={id ?? "new"}
+                    disabled={busy || mediaBusy}
+                    onApply={(text) => profileField("personality", text)}
+                  />
+                )}
+                <div className="persona-fields-grid">
+                  {PERSONA_FIELDS.filter((field) =>
+                    field.key === "appearance"
+                      ? section.id === "appearance"
+                      : field.section === section.id,
+                  ).map((field) => (
+                    <label className="character-field" key={field.key}>
+                      {field.label}
+                      <span className="muted field-guidance">{field.hint}</span>
+                      <textarea
+                        aria-label={field.label}
+                        rows={
+                          field.key === "past" || field.key === "present"
+                            ? 7
+                            : 5
+                        }
+                        maxLength={8000}
+                        value={form.profile[field.key]}
+                        onChange={(e) =>
+                          profileField(field.key, e.target.value)
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                {section.id === "appearance" && (
+                  <CharacterGallery
+                    key={galleryKey}
+                    ref={gallery}
+                    id={id ?? undefined}
+                    entity="persona"
+                    disabled={busy}
+                    onWorking={setMediaBusy}
+                    onPendingChange={setMediaDirty}
+                    onAppearance={(text) => profileField("appearance", text)}
+                  />
+                )}
+              </fieldset>
+            ))}
+            <details className="persona-form-help">
+              <summary>À savoir sur l’enregistrement et le contexte</summary>
+              <p className="muted">
+                Fiche détaillée : {profileLength.toLocaleString("fr-FR")} /{" "}
+                {PERSONA_PROFILE_LIMIT.toLocaleString("fr-FR")} caractères.
+                Évite les répétitions : la fiche est envoyée au modèle avec
+                celle du personnage et les échanges récents.
+              </p>
+              <p className="muted">
+                Modifier ce persona concerne les prochains échanges de toutes
+                ses histoires. Les messages déjà envoyés et le persona associé à
+                chaque histoire restent conservés. Les données privées ne
+                doivent pas être traitées comme connues du personnage.
+              </p>
+            </details>
+          </div>
+        </div>
+        <div className="persona-savebar">
+          <div className="persona-save-status" role="status">
+            <strong>
+              {notice
+                ? "Persona enregistré"
+                : dirty
+                  ? "Brouillon modifié"
+                  : id === null
+                    ? "Prêt à créer"
+                    : "Fiche enregistrée"}
+            </strong>
+            <small>
+              {error
+                ? "Un problème est survenu : consulte le message en haut de la fiche."
+                : !form.name.trim()
+                  ? "Le nom est obligatoire."
+                  : profileLength > PERSONA_PROFILE_LIMIT
+                    ? "La fiche dépasse la limite de caractères."
+                    : `${profileLength.toLocaleString("fr-FR")} / ${PERSONA_PROFILE_LIMIT.toLocaleString("fr-FR")} caractères de profil`}
+            </small>
+          </div>
+          <div className="persona-step-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={step === 0 || busy || mediaBusy}
+              onClick={() => navigateStep(step - 1)}
+            >
+              ← Précédent
+            </button>
+            {step < sections.length - 1 && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || mediaBusy}
+                onClick={() => navigateStep(step + 1)}
+              >
+                Suivant →
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={
+                busy ||
+                mediaBusy ||
+                !form.name.trim() ||
+                profileLength > PERSONA_PROFILE_LIMIT
+              }
+            >
+              {busy ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   );
