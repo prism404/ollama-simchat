@@ -346,3 +346,7 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 - 87 tests passent : indexation BGE-M3 simulée, cache et invalidation, isolation, rappel par sens sans mot commun, indisponibilité du modèle, parcours HTTP et exclusion des pensées et SMS privés du contexte transmis.
 - Bundle React vérifié avec un DOM simulé : quatre boutons et leurs libellés accessibles, insertion d'une pensée sans envoi et affichage du statut de l'index.
 - Aucun changement de schéma. La pertinence réelle et le coût de chargement de BGE-M3 restent à mesurer sur le PC Windows avec Ollama.
+
+## Vue conversation compacte
+
+- TypeScript, compilation web et parcours DOM simulé réussis : en-tête compact conservant nom, histoire et persona, quatre icônes sous la saisie, infobulles et insertion de pensée sans envoi ; raccourcis clavier préservés. Aucun changement de données ou de génération.

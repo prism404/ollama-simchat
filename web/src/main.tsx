@@ -1047,7 +1047,11 @@ function App() {
       >
         <header
           className={
-            tab === "personas" ? "page-header personas-header" : "page-header"
+            tab === "personas"
+              ? "page-header personas-header"
+              : tab === "chat" && selected !== null
+                ? "page-header compact-chat-header"
+                : "page-header"
           }
         >
           <div className="page-heading">
@@ -1060,7 +1064,7 @@ function App() {
               />
             )}
             <div className="page-heading-text">
-              {tab !== "personas" && (
+              {tab !== "personas" && !(tab === "chat" && selected !== null) && (
                 <span className="eyebrow">
                   {tab === "diagnostics"
                     ? "PARAMÈTRES"
@@ -1082,9 +1086,10 @@ function App() {
                           ? "Diagnostics"
                           : "Les souvenirs"}
               </h1>
-              {tab === "chat" && current?.personaName && (
+              {tab === "chat" && current && (
                 <p className="chat-subtitle">
-                  Avec {current.personaName}
+                  {current.storyTitle}
+                  {current.personaName && ` · Avec ${current.personaName}`}
                   {current.status !== "active" ? " · Lecture seule" : ""}
                 </p>
               )}
@@ -1326,44 +1331,12 @@ function App() {
                     ))}
                 </select>
               </label>
-              <div
-                className="composer-format-tools"
-                aria-label="Types de message"
-              >
-                {MESSAGE_FORMATS.map((format) => (
-                  <button
-                    type="button"
-                    className="format-button"
-                    key={format.kind}
-                    aria-label={format.hint}
-                    title={format.hint}
-                    disabled={locked || current?.status !== "active"}
-                    onClick={() => insertFormat(format.open, format.close)}
-                  >
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d={formatPaths[format.kind]} />
-                    </svg>
-                    <span className="format-tooltip" aria-hidden="true">
-                      {format.hint}
-                    </span>
-                  </button>
-                ))}
-              </div>
               <label className="sr-only" htmlFor="message">
                 Ton message
               </label>
               <textarea
                 id="message"
+                aria-describedby="composer-shortcuts"
                 ref={messageInput}
                 placeholder={
                   messages.length
@@ -1386,12 +1359,53 @@ function App() {
                 }}
               />
               <div className="composer-bottom">
-                <small>
-                  {current?.status !== "active"
-                    ? "Cette conversation est en lecture seule."
-                    : "Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne"}
-                </small>
+                <span id="composer-shortcuts" className="sr-only">
+                  Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne
+                </span>
+                {current?.status !== "active" ? (
+                  <small className="composer-readonly">
+                    Cette conversation est en lecture seule.
+                  </small>
+                ) : (
+                  <div
+                    className="composer-format-tools"
+                    role="group"
+                    aria-label="Types de message"
+                  >
+                    {MESSAGE_FORMATS.map((format) => (
+                      <button
+                        type="button"
+                        className="format-button"
+                        key={format.kind}
+                        aria-label={format.hint}
+                        title={format.hint}
+                        disabled={locked}
+                        onClick={() => insertFormat(format.open, format.close)}
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={formatPaths[format.kind]} />
+                        </svg>
+                        <span className="format-tooltip" aria-hidden="true">
+                          {format.hint}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button
+                  type="submit"
+                  className="composer-send"
+                  title="Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne"
                   disabled={
                     locked || !draft.trim() || current?.status !== "active"
                   }
@@ -1403,10 +1417,6 @@ function App() {
                 </button>
               </div>
             </form>
-            <p className="footer-note">
-              Les souvenirs proposés ne deviennent fiables qu’après ta
-              validation.
-            </p>
           </>
         ) : (
           <section className="memory-panel">

@@ -334,7 +334,38 @@ main {
   height: 100vh;
   height: 100dvh;
   min-height: 0;
+  padding-top: 12px;
   padding-bottom: 12px;
+}
+.compact-chat-header {
+  padding-bottom: 10px;
+  gap: 10px;
+}
+.compact-chat-header .page-heading {
+  gap: 10px;
+}
+.compact-chat-header .header-avatar {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  border-radius: 12px;
+}
+.compact-chat-header h1 {
+  font-size: clamp(19px, 1.7vw, 22px);
+  line-height: 1.25;
+  margin: 0;
+}
+.compact-chat-header .chat-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.compact-chat-header .header-actions {
+  flex-shrink: 0;
+}
+.compact-chat-header .header-actions > button {
+  padding: 7px 12px;
+  font-size: 13px;
 }
 .chat-view > .page-header,
 .chat-view > .feedback,
@@ -474,7 +505,7 @@ main {
   align-self: center;
   width: 100%;
   max-width: 940px;
-  padding: 12px;
+  padding: 9px 12px;
   border-color: #cbd9ce;
   box-shadow: 0 3px 16px #284b3910;
 }
@@ -486,7 +517,7 @@ main {
   min-height: 52px;
   max-height: 28vh;
   resize: vertical;
-  padding: 10px 4px;
+  padding: 6px 4px;
   font-size: 15px;
 }
 .model-choice {
@@ -504,6 +535,15 @@ main {
 }
 .composer-bottom {
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.composer .composer-send {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  min-height: 36px;
+  font-size: 13px;
 }
 .composer small {
   font-size: 12px;
@@ -1350,7 +1390,22 @@ blockquote {
     padding: 9px;
   }
   .composer-bottom {
-    justify-content: flex-end;
+    justify-content: space-between;
+  }
+  .composer .composer-readonly {
+    display: block;
+  }
+  .composer-format-tools {
+    gap: 2px;
+    position: relative;
+  }
+  .composer .format-button {
+    width: 30px;
+    position: static;
+  }
+  .composer .format-tooltip {
+    left: 0;
+    max-width: min(235px, calc(100vw - 60px));
   }
   .footer-note {
     display: none;
