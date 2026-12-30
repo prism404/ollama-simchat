@@ -556,6 +556,23 @@ vision partagent cette politique ; aucun contexte narratif n'est modifié.
 Ollama étant partagé avec les autres applications éventuelles, utilise
 `SIMCHAT_SINGLE_MODEL=0` au lancement si tu souhaites gérer plusieurs modèles
 simultanément. Le changement de modèle peut entraîner un coût de rechargement.
+
+La fenêtre Ollama déjà chargée est réutilisée si elle suffit (jusqu'à 16 384
+tokens) : un échange plus court ne déclenche pas volontairement de réduction
+de cette fenêtre. Les histoires sans modèle récemment choisi utilisent celui
+du dernier dialogue pour leurs traitements de fond. Cela limite les
+rechargements évitables, mais la vitesse dépend toujours du moteur et du matériel.
+Pour Nemotron, le mode réflexion est désactivé dans les requêtes Ollama ;
+compare deux dialogues consécutifs dans Diagnostics et vérifie `ollama ps`.
+Les mesures distinguent chargement, lecture du contexte et génération.
+
+### Identité visuelle et vue immersive
+
+Les menus, cartes et bulles utilisent une identité graphique vert forêt,
+ivoire et laiton. Dans le chat, **Vue immersive** affiche le portrait existant
+du personnage et le titre de l'histoire à côté de la conversation. **Vue
+classique** masque ce portrait. Le choix reste local au navigateur ; aucune
+génération d'image, requête IA ou modification de la mémoire n'est nécessaire.
 Les diagnostics indiquent si cette politique est active.
 
 

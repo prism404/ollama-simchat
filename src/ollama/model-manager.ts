@@ -1,4 +1,5 @@
 import { normalizeRunningModels } from "../diagnostics/metrics.ts";
+import { MAX_CHAT_CONTEXT_LENGTH } from "../chat/context-budget.ts";
 
 export const singleModelEnabled = process.env.SIMCHAT_SINGLE_MODEL !== "0";
 const base = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
@@ -32,12 +33,36 @@ export async function managedChat(
         );
       return normalizeRunningModels(await response.json());
     };
-    const otherModels =
-      endpoint === "embed"
-        ? []
-        : (await list()).filter(
-            (item) => canonical(item.name) !== canonical(model),
-          );
+    const running = endpoint === "embed" ? [] : await list();
+    const current = running.find(
+      (item) => canonical(item.name) === canonical(model),
+    );
+    const otherModels = running.filter(
+      (item) => canonical(item.name) !== canonical(model),
+    );
+    // Reuse a larger already allocated context instead of shrinking it and
+    // causing an unnecessary reload between a long chat and a short analysis.
+    let generationInit = init;
+    if (
+      endpoint === "chat" &&
+      current?.contextLength &&
+      current.contextLength <= MAX_CHAT_CONTEXT_LENGTH &&
+      typeof init.body === "string"
+    ) {
+      const body = JSON.parse(init.body);
+      if (
+        typeof body.options?.num_ctx === "number" &&
+        body.options.num_ctx < current.contextLength
+      ) {
+        generationInit = {
+          ...init,
+          body: JSON.stringify({
+            ...body,
+            options: { ...body.options, num_ctx: current.contextLength },
+          }),
+        };
+      }
+    }
     for (const other of otherModels) {
       init.signal?.throwIfAborted();
       const response = await requestFetch(`${base}/api/generate`, {
@@ -68,7 +93,7 @@ export async function managedChat(
         "Ollama conserve un autre modèle chargé. Attends sa libération avant de réessayer.",
       );
     init.signal?.throwIfAborted();
-    return requestFetch(`${base}/api/${endpoint}`, init);
+    return requestFetch(`${base}/api/${endpoint}`, generationInit);
   });
 }
 

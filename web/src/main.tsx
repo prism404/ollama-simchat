@@ -18,6 +18,7 @@ import {
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./interface.css";
+import "./graphic-theme.css";
 
 type Conversation = {
   id: number;
@@ -517,6 +518,20 @@ function App() {
     }
   }, [model]);
   const [elapsed, setElapsed] = useState(0);
+  const [immersive, setImmersive] = useState(() => {
+    try {
+      return localStorage.getItem("simchat.immersive") === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("simchat.immersive", String(immersive));
+    } catch {
+      /* optional */
+    }
+  }, [immersive]);
   const [draft, setDraft] = useState("");
   const messageInput = useRef<HTMLTextAreaElement>(null);
   function insertFormat(open: string, close: string) {
@@ -1350,6 +1365,17 @@ function App() {
             </div>
           </div>
           <div className="header-actions">
+            {selected && tab === "chat" && (
+              <button
+                className="secondary chat-mode-toggle"
+                type="button"
+                aria-pressed={immersive}
+                onClick={() => setImmersive((v) => !v)}
+                title="Afficher ou masquer le portrait immersif"
+              >
+                {immersive ? "Vue classique" : "Vue immersive"}
+              </button>
+            )}
             {selected && (tab === "chat" || tab === "memories") && (
               <button
                 className="secondary"
@@ -1480,107 +1506,133 @@ function App() {
           </section>
         ) : tab === "chat" ? (
           <>
-            <section
-              className="messages"
-              ref={messageList}
-              onScroll={(event) => {
-                const list = event.currentTarget;
-                followLatestMessage.current =
-                  list.scrollHeight - list.scrollTop - list.clientHeight < 90;
-              }}
-              aria-label="Historique de conversation"
-              aria-busy={!!busy || !!visibleOpening || loading}
-            >
-              {!messages.length && !visibleOpening && (
-                <div className="empty">
-                  <span className="empty-symbol">↗</span>
-                  <h2>
-                    {loading ? "Chargement…" : "Le personnage ouvre l’histoire"}
-                  </h2>
-                  <p>
-                    Le premier message s’appuie sur tes fiches et le point de
-                    départ, sans parler à ta place.
-                  </p>
-                  {!loading && current?.status === "active" && (
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => void startOpening()}
-                    >
-                      Lancer le premier message
-                    </button>
-                  )}
-                </div>
-              )}
-              {olderCursor !== null && (
-                <button
-                  type="button"
-                  className="secondary older-messages"
-                  disabled={locked}
-                  onClick={() => void loadOlder()}
+            <div className={immersive ? "chat-stage immersive" : "chat-stage"}>
+              {immersive && activeCharacter && (
+                <aside
+                  className="stage-portrait"
+                  aria-label="Portrait du personnage"
                 >
-                  {olderLoading
-                    ? "Chargement…"
-                    : "Afficher les messages précédents"}
-                </button>
+                  <Avatar
+                    name={activeCharacter.name}
+                    src={activeCharacter.avatarUrl}
+                    crop={activeCharacter.avatarCrop}
+                    className="stage-image"
+                  />
+                  <div className="stage-portrait-caption">
+                    <strong>{activeCharacter.name}</strong>
+                    <small>{current?.storyTitle}</small>
+                    {current?.storyTime && (
+                      <small>{current.storyTime.replace("T", " ")}</small>
+                    )}
+                  </div>
+                </aside>
               )}
-              {displayedMessages.map((m) => (
-                <article key={m.id} className={`message ${m.senderType}`}>
-                  <div className="sender">
-                    {m.senderType === "character" && activeCharacter && (
-                      <Avatar
-                        name={m.authorName || activeCharacter.name}
-                        src={activeCharacter.avatarUrl}
-                        crop={activeCharacter.avatarCrop}
-                        className="message-avatar"
-                      />
+              <section
+                className="messages"
+                ref={messageList}
+                onScroll={(event) => {
+                  const list = event.currentTarget;
+                  followLatestMessage.current =
+                    list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+                }}
+                aria-label="Historique de conversation"
+                aria-busy={!!busy || !!visibleOpening || loading}
+              >
+                {!messages.length && !visibleOpening && (
+                  <div className="empty">
+                    <span className="empty-symbol">↗</span>
+                    <h2>
+                      {loading
+                        ? "Chargement…"
+                        : "Le personnage ouvre l’histoire"}
+                    </h2>
+                    <p>
+                      Le premier message s’appuie sur tes fiches et le point de
+                      départ, sans parler à ta place.
+                    </p>
+                    {!loading && current?.status === "active" && (
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => void startOpening()}
+                      >
+                        Lancer le premier message
+                      </button>
                     )}
-                    {m.senderType === "persona" && (
-                      <Avatar
-                        src={
-                          m.authorName ? m.avatarUrl : current?.personaAvatarUrl
-                        }
-                        name={m.authorName ?? current?.personaName ?? "Toi"}
-                        crop={
-                          m.authorName
-                            ? m.avatarCrop
-                            : current?.personaAvatarCrop
-                        }
-                        className="message-avatar"
-                      />
-                    )}
-                    <span>
-                      {m.senderType === "persona"
-                        ? m.authorName || current?.personaName || "TOI"
-                        : m.senderType === "character"
-                          ? m.authorName || characterName || "PERSONNAGE"
-                          : m.authorName || "NARRATION"}
-                    </span>
                   </div>
-                  <div className="bubble">
-                    <MessageText text={m.content || "…"} />
-                  </div>
-                </article>
-              ))}
-              {visibleOpening && !messages.length && (
-                <article className="message character">
-                  <div className="sender">
-                    {activeCharacter && (
-                      <Avatar
-                        name={activeCharacter.name}
-                        src={activeCharacter.avatarUrl}
-                        crop={activeCharacter.avatarCrop}
-                        className="message-avatar"
-                      />
-                    )}
-                    <span>{characterName || "PERSONNAGE"}</span>
-                  </div>
-                  <div className="bubble">
-                    <MessageText text={visibleOpening.text || "…"} />
-                  </div>
-                </article>
-              )}
-            </section>
+                )}
+                {olderCursor !== null && (
+                  <button
+                    type="button"
+                    className="secondary older-messages"
+                    disabled={locked}
+                    onClick={() => void loadOlder()}
+                  >
+                    {olderLoading
+                      ? "Chargement…"
+                      : "Afficher les messages précédents"}
+                  </button>
+                )}
+                {displayedMessages.map((m) => (
+                  <article key={m.id} className={`message ${m.senderType}`}>
+                    <div className="sender">
+                      {m.senderType === "character" && activeCharacter && (
+                        <Avatar
+                          name={m.authorName || activeCharacter.name}
+                          src={activeCharacter.avatarUrl}
+                          crop={activeCharacter.avatarCrop}
+                          className="message-avatar"
+                        />
+                      )}
+                      {m.senderType === "persona" && (
+                        <Avatar
+                          src={
+                            m.authorName
+                              ? m.avatarUrl
+                              : current?.personaAvatarUrl
+                          }
+                          name={m.authorName ?? current?.personaName ?? "Toi"}
+                          crop={
+                            m.authorName
+                              ? m.avatarCrop
+                              : current?.personaAvatarCrop
+                          }
+                          className="message-avatar"
+                        />
+                      )}
+                      <span>
+                        {m.senderType === "persona"
+                          ? m.authorName || current?.personaName || "TOI"
+                          : m.senderType === "character"
+                            ? m.authorName || characterName || "PERSONNAGE"
+                            : m.authorName || "NARRATION"}
+                      </span>
+                    </div>
+                    <div className="bubble">
+                      <MessageText text={m.content || "…"} />
+                    </div>
+                  </article>
+                ))}
+                {visibleOpening && !messages.length && (
+                  <article className="message character">
+                    <div className="sender">
+                      {activeCharacter && (
+                        <Avatar
+                          name={activeCharacter.name}
+                          src={activeCharacter.avatarUrl}
+                          crop={activeCharacter.avatarCrop}
+                          className="message-avatar"
+                        />
+                      )}
+                      <span>{characterName || "PERSONNAGE"}</span>
+                    </div>
+                    <div className="bubble">
+                      <MessageText text={visibleOpening.text || "…"} />
+                    </div>
+                  </article>
+                )}
+              </section>
+            </div>
             <form
               className="composer"
               onSubmit={(e) => {

@@ -1,0 +1,307 @@
+/* Graphic novel identity: forest green, ivory paper and restrained brass.
+   Shapes remain decorative; the content stays readable and operable. */
+:root {
+  --canvas: #f3f5ef;
+  --sidebar: #e8eee7;
+  --ink: #203b32;
+  --brand: #315d4b;
+  --brand-hover: #234537;
+  --soft: #dbe9df;
+  --line: #cdd9cf;
+  --paper: #fcfcf7;
+  --forest: #173c30;
+  --brass: #ad8752;
+  --radius: 8px;
+}
+
+.app-shell {
+  background: var(--canvas);
+}
+.sidebar {
+  background:
+    linear-gradient(155deg, #f8faf4 0%, transparent 36%), var(--sidebar);
+  border-right: 1px solid #c1d0c4;
+}
+.sidebar-brand {
+  padding: 3px 7px 12px;
+  border-bottom: 2px solid var(--forest);
+}
+.wordmark {
+  display: inline-block;
+  font-size: 30px;
+  font-weight: 850;
+  font-style: italic;
+  letter-spacing: -0.07em;
+  color: var(--forest);
+  text-transform: uppercase;
+}
+.wordmark::after {
+  content: ".";
+  color: var(--brass);
+}
+.sidebar-heading {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  font-weight: 800;
+}
+.nav-item,
+.person-link {
+  border-radius: 3px 10px 3px 3px;
+}
+.nav-item.active,
+.person-link.selected {
+  color: #fff;
+  background: var(--forest);
+  border-color: var(--forest);
+  box-shadow: 3px 3px 0 #b5cabb;
+}
+.nav-item.active:hover:not(:disabled),
+.person-link.selected:hover:not(:disabled) {
+  color: #fff;
+  background: #28523f;
+}
+.nav-item.active .count {
+  color: var(--forest);
+}
+.person-avatar {
+  border-radius: 3px 9px 3px 3px;
+}
+.page-header {
+  border-bottom: 2px solid var(--forest);
+  position: relative;
+}
+.page-header::after {
+  content: "";
+  width: 66px;
+  height: 4px;
+  bottom: -3px;
+  left: 0;
+  position: absolute;
+  background: var(--brass);
+  transform: skewX(-24deg);
+  pointer-events: none;
+}
+.page-heading h1 {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+.workspace-view .page-heading h1 {
+  font-style: italic;
+}
+.eyebrow {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.header-avatar {
+  border-radius: 4px 12px 4px 4px;
+  border: 1px solid var(--line);
+}
+.header-actions > button,
+.story-header-actions > button {
+  border-radius: 4px 9px 4px 4px;
+}
+.character-card {
+  border: 1px solid #b9cbbd;
+  border-radius: 5px 16px 5px 5px;
+  box-shadow: 4px 4px 0 #d6e1d7;
+  transition:
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+.character-card:hover,
+.character-card:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 5px 7px 0 #c6d9cd;
+}
+.character-card-portrait {
+  border-radius: 4px 15px 0 0;
+}
+.character-card-body {
+  border-top: 4px solid var(--forest);
+}
+.character-card-name {
+  font-weight: 800;
+  font-style: italic;
+}
+.character-card-cta {
+  background: var(--forest);
+  color: white;
+  border-radius: 3px 9px 3px 3px;
+}
+.character-card-open:hover:not(:disabled) .character-card-cta {
+  color: white;
+  background: var(--brand);
+}
+.story-section-nav .story-section-link.active {
+  background: var(--forest);
+  color: white;
+  border-color: var(--forest);
+  border-radius: 3px 8px 3px 3px;
+}
+.story-section-nav .story-section-link.active:hover {
+  background: var(--brand);
+}
+
+/* Both conversation modes use the same mounted transcript and composer. */
+.chat-stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  justify-content: center;
+  gap: 20px;
+}
+.chat-stage > .messages {
+  align-self: stretch;
+  min-width: 0;
+}
+.chat-view {
+  background:
+    radial-gradient(ellipse at 90% 15%, #e1ece1 0%, transparent 47%),
+    var(--canvas);
+}
+.chat-view .sender {
+  font-weight: 750;
+  color: var(--forest);
+}
+.chat-view .sender > span {
+  background: var(--forest);
+  color: #fff;
+  border-radius: 2px 6px 2px 2px;
+  padding: 3px 12px;
+  line-height: 1.4;
+  font-size: 12px;
+  font-style: italic;
+}
+.chat-view .persona .sender > span {
+  background: #d8e6d9;
+  color: var(--forest);
+}
+.chat-view .bubble {
+  background: var(--paper);
+  border-color: #b7c9ba;
+  border-left: 3px solid var(--forest);
+  border-radius: 3px 12px 3px 3px;
+  box-shadow: 3px 3px 0 #dce5db;
+}
+.chat-view .persona .bubble {
+  background: #deebe0;
+  border-color: #c7d9ca;
+  border-left: 1px solid #c7d9ca;
+  border-right: 3px solid #70937c;
+  border-radius: 12px 3px 3px 3px;
+}
+.chat-view .narrator .bubble,
+.chat-view .system .bubble {
+  background: #f1eee4;
+  border: 1px solid #d5c9b3;
+  box-shadow: none;
+}
+.chat-view .composer {
+  background: var(--paper);
+  border: 1px solid #adc1b1;
+  border-top: 3px solid var(--forest);
+  border-radius: 4px 12px 4px 4px;
+  box-shadow: 4px 4px 0 #d5e0d6;
+}
+.chat-view .composer-send {
+  border-radius: 3px 9px 3px 3px;
+  font-weight: 750;
+}
+.chat-mode-toggle[aria-pressed="true"] {
+  background: var(--forest);
+  color: white;
+}
+.stage-portrait {
+  flex: 0 0 clamp(180px, 23%, 280px);
+  align-self: center;
+  min-width: 0;
+  margin: 16px 0;
+  background: var(--forest);
+  color: #fff;
+  border: 1px solid var(--forest);
+  border-radius: 4px 20px 4px 4px;
+  overflow: hidden;
+  box-shadow: 6px 6px 0 #b9ccbd;
+}
+.stage-portrait .stage-image {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+  display: block;
+}
+.stage-portrait .avatar-fallback {
+  font-size: clamp(42px, 6vw, 82px);
+}
+.stage-portrait-caption {
+  padding: 14px;
+  border-top: 3px solid var(--brass);
+  overflow-wrap: anywhere;
+}
+.stage-portrait-caption strong {
+  display: block;
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.25;
+}
+.stage-portrait-caption small {
+  display: block;
+  color: #dce9df;
+  margin-top: 5px;
+}
+.chat-stage.immersive > .messages {
+  flex: 1 1 0;
+  max-width: 940px;
+}
+.chat-stage.immersive {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 16px, #315d4b0a 16px 17px),
+    linear-gradient(110deg, #dce9dd 0%, transparent 36%);
+}
+@media (max-width: 1100px) {
+  .stage-portrait {
+    flex-basis: 135px;
+    align-self: flex-start;
+  }
+}
+@media (max-width: 650px) {
+  .chat-stage {
+    gap: 0;
+    flex-direction: column;
+  }
+  .stage-portrait {
+    display: flex;
+    flex: 0 0 auto;
+    align-self: stretch;
+    margin: 8px 0;
+    box-shadow: none;
+  }
+  .stage-portrait .stage-image {
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+  }
+  .compact-chat-header {
+    flex-wrap: wrap;
+  }
+  .compact-chat-header .header-actions {
+    margin-left: auto;
+  }
+  .stage-portrait-caption {
+    padding: 5px 10px;
+    border-top: 0;
+  }
+  .stage-portrait-caption strong {
+    font-size: 15px;
+  }
+  .stage-portrait-caption small {
+    margin-top: 0;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-card {
+    transition: none;
+    transform: none !important;
+  }
+}

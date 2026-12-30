@@ -47,6 +47,7 @@ export function createMaintenance(idleMs = 120_000, intervalMs = 15_000) {
   let foreground = 0;
   const lastSummary = new Map<number, number>();
   const recentModels = new Map<number, string>();
+  let latestDialogueModel: string | undefined;
   const retryAt = new Map<number, number>();
   let embeddingRetryAt = 0;
   const timer = setInterval(() => void tick(), intervalMs);
@@ -77,7 +78,9 @@ export function createMaintenance(idleMs = 120_000, intervalMs = 15_000) {
         controller.signal.throwIfAborted();
         if (Date.now() < (retryAt.get(id) ?? 0)) continue;
         try {
-          const model = recentModels.get(id);
+          // Untouched stories should not force the default model to replace
+          // the model currently used for dialogue during an idle analysis.
+          const model = recentModels.get(id) ?? latestDialogueModel;
           const status = memoryAnalysisStatus(id);
           // Extraction covers all sources before attempting compression. The
           // summary never substitutes for the independent reviewable memories.
@@ -195,6 +198,7 @@ export function createMaintenance(idleMs = 120_000, intervalMs = 15_000) {
   }
   return {
     rememberModel(id: number, model?: string) {
+      latestDialogueModel = model;
       if (model) recentModels.set(id, model);
       else recentModels.delete(id);
     },

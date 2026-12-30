@@ -69,6 +69,28 @@ test("modèle unique : libère les autres modèles, conserve le cache du modèle
   assert.deepEqual(unloaded, ["nemo:12b", "qwen:9b"]);
 });
 
+test("contexte chaud : ne réduit pas la fenêtre déjà chargée et peut l’étendre", async () => {
+  const windows: number[] = [];
+  const fake: typeof fetch = async (input, init) => {
+    if (String(input).endsWith("/api/ps"))
+      return Response.json({
+        models: [{ name: "nemotron-3-nano:4b", context_length: 12288 }],
+      });
+    windows.push(JSON.parse(String(init?.body)).options.num_ctx);
+    return Response.json({ done: true });
+  };
+  for (const num_ctx of [8192, 16384]) {
+    await (
+      await managedChat(
+        "nemotron-3-nano:4b",
+        { method: "POST", body: JSON.stringify({ options: { num_ctx } }) },
+        fake,
+      )
+    ).json();
+  }
+  assert.deepEqual(windows, [12288, 16384]);
+});
+
 test("modèle unique : attend la fin ou l'annulation du flux avant de changer", async () => {
   const calls: string[] = [];
   let controller!: ReadableStreamDefaultController<Uint8Array>;

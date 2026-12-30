@@ -47,6 +47,16 @@ async function fetchReport(signal?: AbortSignal): Promise<DiagnosticsReport> {
 }
 
 function Latest({ item }: { item: GenerationDiagnostic }) {
+  const phases = [
+    { label: "chargement du modèle", ms: item.loadMs },
+    { label: "lecture du contexte", ms: item.promptMs },
+    { label: "génération du texte", ms: item.generationMs },
+    { label: "préparation du contexte", ms: item.preparationMs ?? null },
+  ].filter((phase) => phase.ms !== null);
+  const dominant = phases.reduce<(typeof phases)[number] | null>(
+    (best, phase) => (!best || (phase.ms ?? 0) > (best.ms ?? 0) ? phase : best),
+    null,
+  );
   const parts = [
     ["Premier texte", seconds(item.firstTextMs)],
     ["Lecture du contexte", seconds(item.promptMs)],
@@ -72,6 +82,18 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
         {kinds[item.kind]} · {item.model} · {statuses[item.status]} ·{" "}
         {new Date(item.at).toLocaleString("fr-FR")}
       </p>
+      {item.wallTimeMs >= 10_000 && dominant && (dominant.ms ?? 0) >= 1000 && (
+        <p className="notice" role="status">
+          Phase mesurée la plus longue : <strong>{dominant.label}</strong> (
+          {seconds(dominant.ms)}).
+          {dominant.label === "chargement du modèle" &&
+            " Réessaie avec le même modèle déjà chargé."}
+          {dominant.label === "lecture du contexte" &&
+            " Compare le nombre de tokens évalués avec les autres modèles."}
+          {dominant.label === "génération du texte" &&
+            " Compare les tokens par seconde et la répartition CPU/GPU."}
+        </p>
+      )}
       <div className="diagnostic-metrics">
         {parts.map(([label, value]) => (
           <div key={label}>
@@ -94,8 +116,8 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
             {item.contextBudget.omittedMemories} souvenir(s) optionnels écartés.{" "}
             {item.contextBudget.contextLength && (
               <>
-                Fenêtre utilisée : {count(item.contextBudget.contextLength)}{" "}
-                tokens.{" "}
+                Fenêtre minimale demandée :{" "}
+                {count(item.contextBudget.contextLength)} tokens.{" "}
               </>
             )}
             {!!item.contextBudget.omittedRecentMessages && (
