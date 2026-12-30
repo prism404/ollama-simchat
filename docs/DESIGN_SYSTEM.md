@@ -58,6 +58,8 @@ Référence Figma : [Simchat · Design system](https://www.figma.com/design/frBi
 
 ## Directions à valider avant la refonte
 
+Les nouveaux arbitrages et le processus de validation sont tenus dans [DESIGN_WORKFLOW.md](DESIGN_WORKFLOW.md). Les directions ci-dessous décrivent l'exploration initiale ; elles sont remplacées pour les prochaines maquettes par Narrative Chat et Visual Novel Studio avec Monochrome & Citrus. Les tokens V1 ci-dessus restent les couleurs effectivement livrées.
+
 **A — Roman graphique (recommandée).** Canvas clair, navigation forêt compacte, bandeau éditorial fin, portraits dans une colonne optionnelle, dialogue au centre ; accents angulaires laiton et badges de scène. La structure reste légère au quotidien.
 
 **B — Écran cinéma.** Conversation claire au centre, cadre forêt plus immersif autour de la scène, portrait plus présent et repère de chapitre ; bascule vers la lecture compacte lorsque la résolution ou la conversation l'exige. Pas de fond chargé derrière les messages.
