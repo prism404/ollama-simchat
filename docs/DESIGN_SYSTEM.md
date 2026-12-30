@@ -85,6 +85,8 @@ Creator Studio (concept A V2) : quatre chapitres — Identité, Apparence, Perso
 
 Révision conversation : la carte « Récit en cours » ouvre un dialogue de sélection groupé (histoires principales et flashbacks). Le bandeau de scène au-dessus du fil est supprimé ; lieu et présence restent dans le portrait immersif et les détails de l'histoire. La navigation est compacte ; seuls les contenus longs nécessitent un défilement. Le thème sombre est initial et le choix clair/sombre est mémorisé localement. Les couleurs Citrus et lavande gardent un texte graphite dans les deux thèmes.
 
+Largeur de lecture : le fil et la saisie occupent toute la largeur utile ; les bulles restent ajustées à leur contenu et peuvent atteindre 94 % du fil (96 % sur mobile). Le portrait immersif conserve son espace propre. Les icônes de formatage au survol et au focus utilisent l'accent Citrus et une encre graphite, avec infobulles intactes dans les deux thèmes.
+
 - Capturer un état identique avant/après sur navigateur réel, à 1440 × 900, 1280 × 720 et 390 × 844 lorsque pertinent ; vérifier focus, débordements, contrastes et réduction du mouvement.
 - Vérifier navigation et génération lente simulée ; page vide, chargement, erreurs, conservation des brouillons et des données.
 - Exécuter `npm run verify` ; distinguer un test DOM simulé d'une validation pixel.

@@ -431,7 +431,7 @@ button.toast-dismiss:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
   width: 100%;
-  max-width: 940px;
+  max-width: none;
   align-self: center;
   padding: 24px 12px 12px 2px;
   scrollbar-gutter: stable;
@@ -442,7 +442,7 @@ button.toast-dismiss:hover {
 }
 .message {
   width: fit-content;
-  max-width: min(86%, 720px);
+  max-width: 94%;
   margin-bottom: 20px;
 }
 .sender {
@@ -518,8 +518,8 @@ button.toast-dismiss:hover {
 }
 .composer .format-button:hover:not(:disabled),
 .composer .format-button:focus-visible {
-  background: var(--soft);
-  color: var(--brand);
+  background: var(--citrus);
+  color: var(--accent-ink);
 }
 .composer .format-tooltip {
   display: none;
@@ -556,7 +556,7 @@ button.toast-dismiss:hover {
 .composer {
   align-self: center;
   width: 100%;
-  max-width: 940px;
+  max-width: none;
   padding: 9px 12px;
   border-color: #cbd9ce;
   box-shadow: 0 3px 16px #284b3910;

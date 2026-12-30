@@ -1,5 +1,11 @@
 # Journal des validations
 
+## Soulframe — largeur et smartphone V1, 30 décembre 2026
+
+- `npm run verify` : format, typecheck, 136 tests et build réussis.
+- Chromium, base temporaire : largeur du fil et de la saisie à 1908 et 1440 px, contraste calculé et infobulles des quatre icônes dans les deux thèmes, portrait rétractable, brouillon conservé, flashback et absence de débordement à 1280 × 720 et 390 × 844.
+- Prototype HTML séparé : répertoire, envoi simulé, notification et ouverture du contact, conservation des brouillons, trace sans contenu SMS, inspection isolée par interlocuteur, flashback sans contacts ni SMS futurs, affichage mobile clair et fermeture Échap. Aucune IA réelle ni persistance serveur dans ce prototype.
+
 ## Soulframe — Motion V2 / Editorial Cut
 
 - `npm run verify` : format, typecheck, 136 tests et build réussis (avertissements Vite de directives client de Motion déjà présents).
