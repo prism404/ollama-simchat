@@ -10,6 +10,8 @@
 | Story RPG | Écarté |
 | Mobbin gratuit | Pas de nouvel abonnement ; pas d'appel MCP refusé ni de contournement |
 | Maquettes finales Figma avant intégration | Obligatoire |
+| Soulframe | Nom retenu pour l'application personnelle, malgré l'homonyme existant ; pas de décision de diffusion publique |
+| Fragments | Concept de logo retenu : deux panneaux décalés, blanc et citron sur graphite ; dessin final à valider |
 
 Figma : [Simchat · Design system](https://www.figma.com/design/frBiNIYz54L8T3CHrsmCna), espace Solo Project. Les fondations vertes représentent encore le code livré.
 
@@ -30,17 +32,17 @@ La PO est Véronique. L'équipe est simulée par Codex ; annoncer les éventuell
 
 ## Atelier 01 — Conversation
 
-**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. La PO a validé le brief fonctionnel et l'exploration de marque ; pas encore de nom, logo ou maquette finale approuvés.
+**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. La PO a validé le brief fonctionnel, le nom Soulframe pour son usage personnel et le concept Fragments. Le logo final et les maquettes restent à approuver.
 
 ### Arbitrage PO — deuxième exploration de marque
 
-- Soulframe : référence de tonalité appréciée (âme, incarnation et cadre narratif), pas un nom validé. Le nom est déjà utilisé par Digital Extremes pour un jeu ; chercher une alternative distinctive.
-- Fragments : piste de logo préférée, explorer les variations de panneaux, pages, cadres et souvenirs imbriqués. Aucun logo définitif.
+- Soulframe : nom choisi par la PO pour son app personnelle, simple à prononcer et mémoriser. Un jeu de Digital Extremes utilise déjà ce nom ; avant toute diffusion publique, réexaminer la distinctivité et la disponibilité. Ne pas utiliser l'identité visuelle du jeu.
+- Fragments : concept validé. Affiner les deux panneaux superposés, le lettrage et les déclinaisons en Figma (clair, sombre, monochrome et petite taille). Le dessin final reste à approuver.
 - Exigences de portrait immersif, distinction des communications, smartphone intégré et séparation des contextes narratifs ci-dessous validées comme point de départ. Le détail des interactions et les maquettes restent à approuver.
 
 ### Brief enrichi — marque, immersion et univers
 
-- Rechercher un nom plus évocateur que Simchat, ouvert aux histoires réalistes, fantastiques et alternatives ; proposer plusieurs noms, significations et pistes de logo. Vérifier la disponibilité avant de considérer un nom comme définitif. Ne pas renommer le dépôt, les données ni le produit livré avant arbitrage.
+- Utiliser Soulframe dans les prochaines explorations Figma et conserver le nom actuel du dépôt, des données et de l'application livrée jusqu'à la validation de la refonte. Le logo Fragments doit être original et indépendant de l'homonyme vidéoludique.
 - Faire du portrait du personnage un élément central de l'expérience, avec une place dédiée dans les deux explorations ; le rendre rétractable pour les écrans étroits et les longues lectures. Ne pas conditionner la conversation à des images générées ou à un service externe.
 - Distinguer visuellement dialogue (texte libre ou guillemets), actions/narration (astérisques simples), pensées privées (parenthèses) et SMS (doubles astérisques). Ajouter une exploration de téléphone intégré : contacts, notifications discrètes, historique par interlocuteur, fermeture sans perte du brouillon. Une trace de SMS dans le fil conserve sa place chronologique sans dupliquer le contenu; les SMS privés ne deviennent pas des paroles publiques.
 - Distinguer **mode d'affichage** (chat / immersion, sans changement des données) et **contexte narratif** (histoire principale, flashback canonique, side story canonique, univers alternatif). Ne pas traiter une fiction parallèle comme un flashback. Le flashback respecte les dates et connaissances de l'époque; les side stories canoniques peuvent être rattachées à la continuité selon date et validation; les univers alternatifs isolent souvenirs, relations, versions évolutives, événements et règles du monde. Aucun transfert automatique d'un univers alternatif vers le canon.
