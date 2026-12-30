@@ -124,6 +124,7 @@ export function Characters({
   const [galleryKey, setGalleryKey] = useState(0);
   const [step, setStep] = useState(0);
   const stepHeading = useRef<HTMLDivElement>(null);
+  const pendingPeriod = useRef<number | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaDirty, setMediaDirty] = useState(false);
   const [personas, setPersonas] = useState<StoryPersona[]>([]);
@@ -197,6 +198,13 @@ export function Characters({
       personalityPeriods: nextPeriods,
       personality,
     }));
+  }
+  function addPersonalityPeriod(personality = "") {
+    pendingPeriod.current = periods.length;
+    updateTimeline(fundamental, [
+      ...periods,
+      { startsAt: "", label: "", personality },
+    ]);
   }
   const personalityInvalid =
     conflicts.length > 0 ||
@@ -772,17 +780,20 @@ export function Characters({
                 >
                   <legend>Sa personnalité</legend>
                   <p className="muted">
-                    Le socle fondamental vaut à toutes les époques. Les traits
-                    évolutifs dépendent de la date fictive. Les anciens traits
-                    restent dans le profil sans date tant que tu ne les classes
-                    pas.
+                    Pour jouer des flashbacks, définis d’abord le socle commun,
+                    puis les périodes de vie. Le profil sans date est facultatif
+                    et sert aux histoires sans horloge ou sans période datée
+                    (hors flashbacks).
                   </p>
-                  <details className="trait-presets">
+                  <details className="trait-presets personality-section">
                     <summary>
-                      01 · Nature fondamentale{" "}
-                      <small>
+                      <span className="personality-section-label">
+                        <strong>01 · Nature fondamentale</strong>
+                        <span>Les traits conservés à chaque époque.</span>
+                      </span>
+                      <span className="personality-section-count">
                         {splitPersonality(fundamental).selected.length} trait(s)
-                      </small>
+                      </span>
                     </summary>
                     <p className="muted">
                       Choisis uniquement les traits réellement présents dès le
@@ -795,178 +806,215 @@ export function Characters({
                       disabled={busy || mediaBusy}
                     />
                     {splitPersonality(form.personality).selected.length > 0 && (
-                      <div
-                        className="character-chips"
-                        aria-label="Déplacer des traits vers le socle"
-                      >
-                        {splitPersonality(form.personality).selected.map(
-                          (id) => {
-                            const option = TRAIT_GROUPS.flatMap((g) => [
-                              ...g.options,
-                            ]).find((o) => o.id === id)!;
-                            return (
-                              <button
-                                type="button"
-                                className="secondary"
-                                key={id}
-                                disabled={
-                                  !canToggleTrait(
-                                    splitPersonality(fundamental).selected,
-                                    id,
-                                  )
-                                }
-                                onClick={() =>
-                                  updateTimeline(
-                                    formatTraits(
-                                      [
-                                        ...splitPersonality(fundamental)
-                                          .selected,
-                                        id,
-                                      ],
-                                      splitPersonality(fundamental).custom,
-                                    ),
-                                    periods,
-                                    toggleTrait(form.personality, id),
-                                  )
-                                }
-                              >
-                                ↑ {option.label}
-                              </button>
-                            );
-                          },
-                        )}
+                      <div className="personality-transfer">
+                        <p className="muted">
+                          Déplacer un trait du profil sans date vers le socle :
+                        </p>
+                        <div
+                          className="character-chips"
+                          aria-label="Déplacer des traits vers le socle"
+                        >
+                          {splitPersonality(form.personality).selected.map(
+                            (id) => {
+                              const option = TRAIT_GROUPS.flatMap((g) => [
+                                ...g.options,
+                              ]).find((o) => o.id === id)!;
+                              return (
+                                <button
+                                  type="button"
+                                  className="secondary"
+                                  key={id}
+                                  disabled={
+                                    !canToggleTrait(
+                                      splitPersonality(fundamental).selected,
+                                      id,
+                                    )
+                                  }
+                                  onClick={() =>
+                                    updateTimeline(
+                                      formatTraits(
+                                        [
+                                          ...splitPersonality(fundamental)
+                                            .selected,
+                                          id,
+                                        ],
+                                        splitPersonality(fundamental).custom,
+                                      ),
+                                      periods,
+                                      toggleTrait(form.personality, id),
+                                    )
+                                  }
+                                >
+                                  ↑ {option.label}
+                                </button>
+                              );
+                            },
+                          )}
+                        </div>
                       </div>
                     )}
                   </details>
-                  <h3>02 · Profil évolutif sans date</h3>
-                  <p className="muted">
-                    Utilisé dans les histoires sans horloge, ou sans période
-                    datée. Jamais importé automatiquement dans un flashback.
-                  </p>
-                  <CharacterPersonality
-                    value={form.personality}
-                    onChange={(text) => update("personality", text)}
-                    disabled={busy || mediaBusy}
-                  />
-                  <div className="personality-periods">
-                    <h3>03 · Périodes de vie</h3>
+                  <details className="trait-presets personality-section">
+                    <summary>
+                      <span className="personality-section-label">
+                        <strong>02 · Profil évolutif sans date</strong>
+                        <span>Profil de secours · facultatif.</span>
+                      </span>
+                      <span className="personality-section-count">
+                        {splitPersonality(form.personality).selected.length}{" "}
+                        trait(s)
+                      </span>
+                    </summary>
                     <p className="muted">
-                      Une période commence à sa date fictive et reste active
-                      jusqu’à la suivante. Renseigne tous les traits évolutifs
-                      valables à cette époque, sans répéter le socle.
+                      Utilisé dans les histoires sans horloge, ou sans période
+                      datée. Jamais importé automatiquement dans un flashback.
+                      Tu peux copier ce profil dans une période datée à l’étape
+                      03.
                     </p>
-                    {periods.map((period, index) => (
-                      <details className="trait-presets" key={index}>
-                        <summary>
-                          {period.label || "Nouvelle période"}{" "}
-                          <small>
-                            {period.startsAt.replace("T", " · ") ||
-                              "Date à définir"}
-                          </small>
-                        </summary>
-                        <div className="field-row">
-                          <label className="character-field">
-                            Nom de la période
-                            <input
-                              maxLength={100}
-                              value={period.label}
-                              onChange={(e) =>
-                                updateTimeline(
-                                  fundamental,
-                                  periods.map((p, i) =>
-                                    i === index
-                                      ? { ...p, label: e.target.value }
-                                      : p,
-                                  ),
-                                )
-                              }
-                            />
-                          </label>
-                          <label className="character-field">
-                            À partir du
-                            <input
-                              type="datetime-local"
-                              value={period.startsAt}
-                              onChange={(e) =>
-                                updateTimeline(
-                                  fundamental,
-                                  periods.map((p, i) =>
-                                    i === index
-                                      ? { ...p, startsAt: e.target.value }
-                                      : p,
-                                  ),
-                                )
-                              }
-                            />
-                          </label>
-                        </div>
-                        <CharacterPersonality
-                          value={period.personality}
-                          onChange={(personality) =>
-                            updateTimeline(
-                              fundamental,
-                              periods.map((p, i) =>
-                                i === index ? { ...p, personality } : p,
-                              ),
-                            )
-                          }
-                          disabled={busy || mediaBusy}
-                        />
+                    <CharacterPersonality
+                      value={form.personality}
+                      onChange={(text) => update("personality", text)}
+                      disabled={busy || mediaBusy}
+                    />
+                  </details>
+                  <details className="trait-presets personality-section">
+                    <summary>
+                      <span className="personality-section-label">
+                        <strong>03 · Périodes de vie</strong>
+                        <span>
+                          Les traits qui changent au fil de l’histoire.
+                        </span>
+                      </span>
+                      <span className="personality-section-count">
+                        {periods.length} période(s)
+                      </span>
+                    </summary>
+                    <div className="personality-periods">
+                      <p className="muted">
+                        Une période commence à sa date fictive et reste active
+                        jusqu’à la suivante. Renseigne tous les traits évolutifs
+                        valables à cette époque, sans répéter le socle.
+                      </p>
+                      {!periods.length && (
+                        <p className="muted">
+                          Aucune période pour le moment. Ajoute par exemple «
+                          Université » et « Vie adulte ».
+                        </p>
+                      )}
+                      {periods.map((period, index) => (
+                        <details
+                          className="trait-presets personality-life-period"
+                          key={index}
+                          ref={(element) => {
+                            if (element && pendingPeriod.current === index) {
+                              element.open = true;
+                              pendingPeriod.current = null;
+                            }
+                          }}
+                        >
+                          <summary>
+                            {period.label || "Nouvelle période"}{" "}
+                            <small>
+                              {period.startsAt.replace("T", " · ") ||
+                                "Date à définir"}{" "}
+                              ·{" "}
+                              {
+                                splitPersonality(period.personality).selected
+                                  .length
+                              }{" "}
+                              trait(s)
+                            </small>
+                          </summary>
+                          <div className="field-row">
+                            <label className="character-field">
+                              Nom de la période
+                              <input
+                                maxLength={100}
+                                value={period.label}
+                                onChange={(e) =>
+                                  updateTimeline(
+                                    fundamental,
+                                    periods.map((p, i) =>
+                                      i === index
+                                        ? { ...p, label: e.target.value }
+                                        : p,
+                                    ),
+                                  )
+                                }
+                              />
+                            </label>
+                            <label className="character-field">
+                              À partir du
+                              <input
+                                type="datetime-local"
+                                value={period.startsAt}
+                                onChange={(e) =>
+                                  updateTimeline(
+                                    fundamental,
+                                    periods.map((p, i) =>
+                                      i === index
+                                        ? { ...p, startsAt: e.target.value }
+                                        : p,
+                                    ),
+                                  )
+                                }
+                              />
+                            </label>
+                          </div>
+                          <CharacterPersonality
+                            value={period.personality}
+                            onChange={(personality) =>
+                              updateTimeline(
+                                fundamental,
+                                periods.map((p, i) =>
+                                  i === index ? { ...p, personality } : p,
+                                ),
+                              )
+                            }
+                            disabled={busy || mediaBusy}
+                          />
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() =>
+                              updateTimeline(
+                                fundamental,
+                                periods.filter((_, i) => i !== index),
+                              )
+                            }
+                          >
+                            Retirer cette période
+                          </button>
+                        </details>
+                      ))}
+                      <div className="actions">
                         <button
                           type="button"
                           className="secondary"
-                          onClick={() =>
-                            updateTimeline(
-                              fundamental,
-                              periods.filter((_, i) => i !== index),
-                            )
-                          }
+                          disabled={periods.length >= MAX_PERSONALITY_PERIODS}
+                          onClick={() => addPersonalityPeriod()}
                         >
-                          Retirer cette période
+                          + Ajouter une période
                         </button>
-                      </details>
-                    ))}
-                    <div className="actions">
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={periods.length >= MAX_PERSONALITY_PERIODS}
-                        onClick={() =>
-                          updateTimeline(fundamental, [
-                            ...periods,
-                            { startsAt: "", label: "", personality: "" },
-                          ])
-                        }
-                      >
-                        + Ajouter une période
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={
-                          !form.personality ||
-                          periods.length >= MAX_PERSONALITY_PERIODS
-                        }
-                        onClick={() =>
-                          updateTimeline(fundamental, [
-                            ...periods,
-                            {
-                              startsAt: "",
-                              label: "",
-                              personality: form.personality,
-                            },
-                          ])
-                        }
-                      >
-                        + Copier le profil sans date
-                      </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={
+                            !form.personality ||
+                            periods.length >= MAX_PERSONALITY_PERIODS
+                          }
+                          onClick={() => addPersonalityPeriod(form.personality)}
+                        >
+                          + Copier le profil sans date
+                        </button>
+                      </div>
                     </div>
-                    {temporalIssues.length > 0 && (
-                      <p className="error" role="alert">
-                        {temporalIssues.join(" · ")}
-                      </p>
-                    )}
-                  </div>
+                  </details>
+                  {temporalIssues.length > 0 && (
+                    <p className="error" role="alert">
+                      {temporalIssues.join(" · ")}
+                    </p>
+                  )}
                   <div className="field-row">
                     {field(
                       "tone",

@@ -679,11 +679,74 @@ main {
 .personality-periods {
   display: grid;
   gap: 12px;
-  margin: 20px 0;
+  margin: 0;
 }
-.personality-periods > h3,
 .personality-periods > p {
   margin: 0;
+}
+.persona-step > .personality-section {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.personality-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  min-width: 0;
+}
+.personality-section > summary::-webkit-details-marker {
+  display: none;
+}
+.personality-section > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  flex: 0 0 7px;
+}
+.personality-section[open] > summary::before {
+  transform: rotate(45deg);
+}
+.personality-section-label {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.personality-section-label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.personality-section-count {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--soft);
+  color: var(--brand);
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.personality-section[open] > summary {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.personality-section .character-personality {
+  margin-bottom: 0;
+}
+.personality-transfer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.personality-transfer > p {
+  margin: 0 0 10px;
+}
+.personality-life-period {
+  background: var(--surface);
 }
 .personality-periods .trait-presets[open],
 .persona-step > .trait-presets[open] {
