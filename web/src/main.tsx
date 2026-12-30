@@ -220,7 +220,7 @@ function MemoryCard({
   const [content, setContent] = useState(memory.content);
   const [reason, setReason] = useState("");
   return (
-    <article className="memory-card">
+    <article className="memory-card reviewed-memory">
       <div className="memory-top">
         <span className={`badge ${memory.status}`}>
           {statusLabel[memory.status] ?? memory.status}
@@ -228,6 +228,13 @@ function MemoryCard({
         <span className="muted">Importance {memory.importance}/5</span>
       </div>
       <h3>{memory.title}</h3>
+      {typeof memory.eligibleForContext === "boolean" && (
+        <p className="memory-eligibility">
+          {memory.eligibleForContext
+            ? "Peut être rappelé par le personnage."
+            : "Non éligible au rappel."}
+        </p>
+      )}
       {memory.acquiredStoryTime && (
         <p className="muted">
           Connu depuis : {memory.acquiredStoryTime.replace("T", " ")}

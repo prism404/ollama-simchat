@@ -1,5 +1,9 @@
 # Journal des validations
 
+## Soulframe — lisibilité des souvenirs
+
+- `npm run verify` : 136 tests, formatage, typecheck et build réussis. Indication d'éligibilité issue du champ API existant ; aucun changement métier. Pas de nouvelle capture navigateur.
+
 ## Soulframe — histoire et continuité, 30 décembre 2026
 
 - `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.

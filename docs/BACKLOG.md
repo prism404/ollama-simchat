@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Soulframe : statuts des souvenirs harmonisés avec la palette Citrus et indication explicite de leur éligibilité au rappel (sans modifier la sélection effective).
+
 - Soulframe, lot 4 (30 décembre 2026) : horloge narrative et indicateurs d'échéances, agenda priorisé avec états explicites, réglages et sauts temporels repliables, épisodes du passé triés par date avec accent lavande et indication de l'épisode actif. Menu replié sur mobile dans Histoire. Contrats et données conservés.
 
 - Soulframe, lot 3 (30 décembre 2026) : bandeau de scène et changement de récit groupé, portrait immersif compact et rétractable, formats narratifs distincts, saisie compacte et repli automatique du menu sur mobile. Lecture du contexte existant, aucun changement de stockage ou de génération. Téléphone interactif et nouveaux univers non inclus.

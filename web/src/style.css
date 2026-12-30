@@ -412,6 +412,25 @@ header {
   background: #f3e4de;
   color: #8d6251;
 }
+.reviewed-memory .badge.pending {
+  background: var(--citrus);
+  color: var(--ink);
+}
+.reviewed-memory .badge.accepted,
+.reviewed-memory .badge.corrected {
+  background: var(--soft);
+  color: var(--ink);
+}
+.reviewed-memory .badge.rejected,
+.reviewed-memory .badge.superseded {
+  background: var(--canvas);
+  color: var(--muted);
+}
+.reviewed-memory .memory-eligibility {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0 10px;
+}
 .muted {
   font-size: 11px;
   color: #8c9580;
