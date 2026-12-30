@@ -5,6 +5,7 @@ import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
 import { FragmentCut, MotionHeading, useMotionSettings } from "./MotionStudio";
+import { ChapterMarker } from "./ChapterMarker";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
 import type { SecondaryActor } from "./SecondaryCast";
@@ -1570,23 +1571,28 @@ function App() {
                   }
                 />
               </h1>
-              {tab === "chat" && current && (
-                <p className="chat-subtitle">
-                  {current.parentConversationId && (
-                    <span className="header-past-label">Flashback · </span>
-                  )}
-                  {current.storyTitle}
-                  {current.personaName && ` · Avec ${current.personaName}`}
-                  {current.status !== "active" ? " · Lecture seule" : ""}
-                </p>
-              )}
-              {tab === "story" && current && (
-                <p className="chat-subtitle">
-                  {current.parentConversationId ? "Flashback · " : ""}
-                  {current.characterName}
-                  {current.personaName && ` · Avec ${current.personaName}`}
-                  {current.storyTime &&
-                    ` · ${current.storyTime.replace("T", " ")}`}
+              {(tab === "chat" || tab === "story") && current && (
+                <p className="chat-subtitle chapter-subtitle">
+                  <ChapterMarker
+                    storyId={String(current.id)}
+                    storyTime={current.storyTime}
+                    past={!!current.parentConversationId}
+                    mode={motionSettings.effective}
+                  />
+                  <span
+                    className="chapter-subtitle-text"
+                    title={
+                      tab === "chat"
+                        ? current.storyTitle
+                        : (current.characterName ?? undefined)
+                    }
+                  >
+                    {tab === "chat"
+                      ? current.storyTitle
+                      : current.characterName}
+                    {current.personaName && ` · Avec ${current.personaName}`}
+                    {current.status !== "active" ? " · Lecture seule" : ""}
+                  </span>
                 </p>
               )}
             </div>
@@ -1648,8 +1654,8 @@ function App() {
           </div>
           <FragmentCut
             sceneKey={
-              (tab === "chat" || tab === "story") && selected !== null
-                ? String(selected)
+              (tab === "chat" || tab === "story") && current
+                ? `${current.id}:${current.storyTime ?? ""}`
                 : null
             }
             past={!!current?.parentConversationId}

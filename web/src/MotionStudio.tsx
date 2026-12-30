@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { m, LazyMotion, domAnimation } from "motion/react";
+import { ChapterMarker } from "./ChapterMarker";
 
 export type MotionMode = "hybrid" | "cut" | "off";
 const storageKey = "simchat.motion";
@@ -151,12 +152,14 @@ export function MotionStudio({
   onChange: (mode: MotionMode) => void;
 }) {
   const [sequence, setSequence] = useState(0);
-  const [kind, setKind] = useState<"scene" | "portrait" | "route">("scene");
+  const [kind, setKind] = useState<"scene" | "portrait" | "route" | "chapter">(
+    "scene",
+  );
   const [past, setPast] = useState(false);
   function replay(next: typeof kind) {
     setKind(next);
     setSequence((n) => n + 1);
-    if (next === "scene") setPast((v) => !v);
+    if (next === "scene" || next === "chapter") setPast((v) => !v);
   }
   return (
     <section className="diagnostic-card motion-studio">
@@ -202,22 +205,31 @@ export function MotionStudio({
       <div className="motion-demo" data-preview-kind={kind}>
         <div className="motion-demo-stripes" aria-hidden="true" />
         <div className="motion-demo-copy">
-          <span
-            className={`motion-demo-tag${past && kind === "scene" ? " past" : ""}`}
-          >
-            {kind === "scene"
-              ? past
-                ? "FLASHBACK"
-                : "HISTOIRE PRINCIPALE"
-              : kind === "portrait"
-                ? "IMMERSION"
-                : "BIBLIOTHÈQUE"}
-          </span>
+          {kind === "chapter" ? (
+            <ChapterMarker
+              storyId={String(sequence)}
+              storyTime={past ? "2020-05-01T10:00" : "2026-10-12T18:42"}
+              past={past}
+              mode={effective}
+            />
+          ) : (
+            <span
+              className={`motion-demo-tag${past && kind === "scene" ? " past" : ""}`}
+            >
+              {kind === "scene"
+                ? past
+                  ? "FLASHBACK"
+                  : "HISTOIRE PRINCIPALE"
+                : kind === "portrait"
+                  ? "IMMERSION"
+                  : "BIBLIOTHÈQUE"}
+            </span>
+          )}
           <h3>
             <MotionHeading
               mode={effective}
               value={
-                kind === "scene"
+                kind === "scene" || kind === "chapter"
                   ? past
                     ? "Avant le rappel."
                     : "Le dernier rappel."
@@ -241,13 +253,22 @@ export function MotionStudio({
           </div>
         )}
         <FragmentCut
-          sceneKey={kind === "scene" ? String(sequence) : null}
+          sceneKey={
+            kind === "scene" || kind === "chapter" ? String(sequence) : null
+          }
           past={past}
           mode={effective}
           preview
         />
       </div>
       <div className="motion-demo-controls">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => replay("chapter")}
+        >
+          Chapitre / époque
+        </button>
         <button
           type="button"
           className="secondary"

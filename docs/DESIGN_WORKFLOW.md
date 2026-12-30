@@ -72,6 +72,8 @@ Scénario commun : lire et poursuivre une conversation longue, en présence d'un
 
 Motion V1 : reprise du langage graphique et des trois intensités du prototype V5 validé. Intégration de Motion for React, GSAP à la demande et CSS ; réglages et aperçus dans Diagnostics. Recette PO du mouvement réel à effectuer. Three.js n’est pas chargé dans cette version : son intérêt doit être démontré sur un effet ponctuel, sans concurrencer le moteur IA.
 
+Chapter Reveal : recette Motion V1 validée par la PO ; ajout du repère temporel animé issu du prototype V5, directement dans l'en-tête. Aperçu « Chapitre / époque » dans Motion Lab et rafraîchissement lors d'un saut temporel confirmé. Aucun nouvel écran ni dépendance.
+
 Creator Studio : concept A, prototype V2 validé puis intégré au formulaire persona. La prochaine recette PO porte sur une fiche réelle (édition, image, traits, sauvegarde) ; ensuite, atelier mouvement et transitions globales. Synchronisation Figma toujours à effectuer.
 
 Intégration V5 : lots 1–4 livrés (fondations, galeries, conversation/immersion, histoire et continuité). Prochain lot : souvenirs et évolution ; reprendre les composants existants, leurs états de validation et leurs sources. Téléphone interactif et synchronisation Figma restent distincts.

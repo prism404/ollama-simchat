@@ -11,6 +11,113 @@
   display: inline-block;
   max-width: 100%;
 }
+/* The chapter reveal lives inside the existing subtitle; it adds no toolbar
+   and never animates the messages or the composer. */
+.chapter-subtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.chapter-subtitle-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chapter-marker {
+  --chapter-accent: var(--citrus);
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+  overflow: hidden;
+  background: #303030;
+  border: 1px solid #5b5b5b;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.chapter-marker.past {
+  --chapter-accent: var(--past);
+}
+.chapter-marker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  background: var(--chapter-accent);
+  color: var(--accent-ink);
+  font-weight: 850;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.chapter-marker-label svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.chapter-marker-clock {
+  padding: 3px 6px;
+  color: white;
+}
+.chapter-marker[data-chapter-motion="hybrid"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--chapter-accent);
+  opacity: 0;
+  pointer-events: none;
+  clip-path: polygon(0 0, 18% 0, 10% 100%, 0 100%);
+  animation: chapter-slice 420ms var(--motion-ease) both;
+}
+.chapter-marker[data-chapter-motion="hybrid"] .chapter-marker-clock,
+.chapter-marker[data-chapter-motion="cut"] .chapter-marker-clock {
+  animation: chapter-clock-in var(--motion-normal) var(--motion-ease) both;
+}
+@keyframes chapter-slice {
+  from {
+    opacity: 0.8;
+    transform: translateX(-20%);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+@keyframes chapter-clock-in {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.motion-demo .chapter-marker {
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .chapter-subtitle {
+    gap: 3px 6px;
+  }
+  .chapter-subtitle-text {
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chapter-marker::after,
+  .chapter-marker-clock {
+    animation: none !important;
+  }
+}
 .motion-fragments {
   position: absolute;
   inset: 0;

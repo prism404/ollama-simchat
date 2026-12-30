@@ -1,5 +1,10 @@
 # Journal des validations
 
+## Soulframe — Chapter Reveal
+
+- `npm run verify` : format, typecheck, 136 tests et build réussis.
+- Chromium, données fictives : conversation, thème clair/sombre et responsive 1440/1280/390 px. Motion Lab : bascule entre deux dates fictives, absence d'animation en mode désactivé, trois intensités et respect du mouvement réduit. Flashback : date du passé correcte, saut temporel d'un jour confirmé et affiché, retour au récit principal avec sa date intacte. Aucune erreur JavaScript. Aucun appel de génération IA ni mesure de latence.
+
 ## Soulframe — Motion V1
 
 - `npm run verify` : format, typecheck, 136 tests et build réussis. Build Vite avec avertissements de directives client de Motion ; pas d’erreur. Dépendances locales identiques aux versions et intégrités déjà utilisées dans le prototype, installation fraîche depuis npm à vérifier sur la machine de la PO (registre indisponible ici).
