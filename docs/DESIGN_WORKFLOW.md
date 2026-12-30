@@ -30,7 +30,13 @@ La PO est Véronique. L'équipe est simulée par Codex ; annoncer les éventuell
 
 ## Atelier 01 — Conversation
 
-**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. Pas encore de nom, logo ou maquette finale approuvés.
+**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. La PO a validé le brief fonctionnel et l'exploration de marque ; pas encore de nom, logo ou maquette finale approuvés.
+
+### Arbitrage PO — deuxième exploration de marque
+
+- Soulframe : référence de tonalité appréciée (âme, incarnation et cadre narratif), pas un nom validé. Le nom est déjà utilisé par Digital Extremes pour un jeu ; chercher une alternative distinctive.
+- Fragments : piste de logo préférée, explorer les variations de panneaux, pages, cadres et souvenirs imbriqués. Aucun logo définitif.
+- Exigences de portrait immersif, distinction des communications, smartphone intégré et séparation des contextes narratifs ci-dessous validées comme point de départ. Le détail des interactions et les maquettes restent à approuver.
 
 ### Brief enrichi — marque, immersion et univers
 
