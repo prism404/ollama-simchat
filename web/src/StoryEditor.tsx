@@ -6,6 +6,7 @@ import { Flashbacks } from "./Flashbacks";
 import { AutonomyPanel } from "./AutonomyPanel";
 import { SecondaryCast } from "./SecondaryCast";
 import { request } from "./api";
+import { useToast } from "./Toast";
 type Setup = {
   title: string;
   relationship: string;
@@ -105,7 +106,7 @@ export function StoryEditor({
     [current, setCurrent] = useState<Current>(emptyCurrent),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    setNotice = useToast();
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [castRevision, setCastRevision] = useState(0);
   const [section, setSection] = useState<StorySection>("current");
@@ -294,11 +295,6 @@ export function StoryEditor({
       {error && (
         <div className="error" role="alert">
           {error}
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
         </div>
       )}
       {!data && busy && (

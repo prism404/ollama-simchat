@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useToast } from "./Toast";
 import type {
   DiagnosticsReport,
   GenerationDiagnostic,
@@ -151,6 +152,7 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
+  const notify = useToast();
   const [refresh, setRefresh] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -203,7 +205,7 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setExportNotice(
+      notify(
         "Rapport téléchargé. Tu peux le joindre à notre échange avec Codex.",
       );
     } catch {
@@ -237,7 +239,11 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
         nom de personnage ni fiche n’est inclus dans le rapport. Rien n’est
         envoyé automatiquement.
       </p>
-      {exportNotice && <p role="status">{exportNotice}</p>}
+      {exportNotice && (
+        <p className="error" role="alert">
+          {exportNotice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

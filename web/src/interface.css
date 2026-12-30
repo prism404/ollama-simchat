@@ -326,6 +326,69 @@ main {
   background: #e5efe5;
   color: #31553c;
 }
+.toast-viewport {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 100;
+  width: min(390px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.app-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 12px 14px 16px;
+  background: #203b30;
+  color: #fff;
+  border: 1px solid #456658;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px #162c2430;
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: auto;
+  animation: toast-enter 180ms ease-out;
+}
+.app-toast > svg {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  color: #b6d6c1;
+}
+.app-toast > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+button.toast-dismiss {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  min-height: 26px;
+  width: 28px;
+  flex: 0 0 28px;
+  font-size: 20px;
+  line-height: 1;
+  box-shadow: none;
+}
+button.toast-dismiss:hover {
+  background: #ffffff20;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+}
 
 /* The chat uses its own scrolling region, keeping the composer in view. */
 .chat-view {

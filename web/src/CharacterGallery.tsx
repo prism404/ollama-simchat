@@ -212,7 +212,7 @@ export const CharacterGallery = forwardRef<
       updateChoice("");
       await load(characterId);
       await onChanged?.();
-      setNotice("Images et avatar enregistrés.");
+      setNotice("");
     } catch (e) {
       await load(characterId).catch(() => {});
       setError((e as Error).message);

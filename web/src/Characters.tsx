@@ -1,5 +1,6 @@
 import { CharacterStories } from "./StoryEditor";
 import { request } from "./api";
+import { useToast } from "./Toast";
 import { createPortal } from "react-dom";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterEvolution } from "./CharacterEvolution";
@@ -118,7 +119,7 @@ export function Characters({
   const [removing, setRemoving] = useState<Character | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [archives, setArchives] = useState<Character[] | null>(null);
-  const [notice, setNotice] = useState("");
+  const setNotice = useToast();
   const [preview, setPreview] = useState<Detail | null>(null);
   const gallery = useRef<GalleryHandle>(null);
   const [galleryKey, setGalleryKey] = useState(0);
@@ -406,11 +407,6 @@ export function Characters({
       {error && (
         <div className="error" role="alert">
           {error}
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
         </div>
       )}
       {mode === "list" ? (

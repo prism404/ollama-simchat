@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { PersonalityGuide } from "./PersonalityGuide";
 import { request } from "./api";
+import { useToast } from "./Toast";
 import {
   PERSONA_FIELDS,
   PERSONA_PROFILE_LIMIT,
@@ -89,7 +90,7 @@ export function Personas({
     [baseline, setBaseline] = useState(() => JSON.stringify(blank())),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    setNotice = useToast();
   const gallery = useRef<GalleryHandle>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -332,11 +333,6 @@ export function Personas({
       {error && (
         <div className="error" role="alert">
           {error}
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
         </div>
       )}
       <form
@@ -597,13 +593,11 @@ export function Personas({
         <div className="persona-savebar">
           <div className="persona-save-status" role="status">
             <strong>
-              {notice
-                ? "Persona enregistré"
-                : dirty
-                  ? "Brouillon modifié"
-                  : id === null
-                    ? "Prêt à créer"
-                    : "Fiche enregistrée"}
+              {dirty
+                ? "Brouillon modifié"
+                : id === null
+                  ? "Prêt à créer"
+                  : "Fiche enregistrée"}
             </strong>
             <small>
               {error

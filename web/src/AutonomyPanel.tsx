@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "./api";
+import { useToast } from "./Toast";
 import type { AutonomyContext, AutonomyLevel } from "../../src/chat/autonomy";
 import {
   advanceStoryTime,
@@ -49,7 +50,7 @@ export function AutonomyPanel({
     [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    setNotice = useToast();
   const path = `/api/conversations/${conversationId}/autonomy`;
   useEffect(() => {
     let active = true;
@@ -112,11 +113,6 @@ export function AutonomyPanel({
       {error && (
         <p role="alert" className="error">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="notice">
-          {notice}
         </p>
       )}
       <form

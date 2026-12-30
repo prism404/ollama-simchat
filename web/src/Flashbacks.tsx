@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "./api";
+import { useToast } from "./Toast";
 
 type Data = {
   parentConversationId: number;
@@ -58,7 +59,7 @@ export function Flashbacks({
     [selectedMemories, setSelectedMemories] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    setNotice = useToast();
   const path = `/api/conversations/${conversationId}/flashbacks`;
   useEffect(() => {
     let active = true;
@@ -121,11 +122,6 @@ export function Flashbacks({
       {error && (
         <p className="error" role="alert">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
         </p>
       )}
       {data && (

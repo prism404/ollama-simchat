@@ -1,4 +1,5 @@
 import { StoryEditor } from "./StoryEditor";
+import { ToastProvider, useToast } from "./Toast";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
@@ -489,7 +490,7 @@ function App() {
   const [filter, setFilter] = useState("pending");
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const setNotice = useToast();
   const [busy, setBusy] = useState("");
   const [dialogue, setDialogue] = useState<{
     conversationId: number;
@@ -964,8 +965,13 @@ function App() {
         }
       } catch {
         if (currentSelection.current === conversationId)
-          setNotice(
-            "Historique indisponible. Actualise la page avant de renvoyer le message.",
+          setError((previous) =>
+            [
+              previous,
+              "Historique indisponible. Actualise la page avant de renvoyer le message.",
+            ]
+              .filter(Boolean)
+              .join(" "),
           );
       }
     } finally {
@@ -1402,7 +1408,6 @@ function App() {
                 {openingErrors[selected]}
               </div>
             )}
-          {notice && <div className="notice">{notice}</div>}
           {working && (
             <div className="working">
               <span className="pulse" />
@@ -1932,6 +1937,8 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <ToastProvider>
+      <App />
+    </ToastProvider>
   </StrictMode>,
 );
