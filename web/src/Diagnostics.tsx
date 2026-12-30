@@ -73,6 +73,7 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
         : count(item.tokensPerSecond) + " tok/s",
     ],
     ["Tokens de contexte", count(item.promptTokens)],
+    ["Tokens réutilisés (cache)", count(item.cachedPromptTokens ?? null)],
     ["Tokens générés", count(item.generatedTokens)],
   ];
   return (
@@ -114,6 +115,15 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
             Budget estimé : {count(item.contextBudget.estimatedPromptTokens)}{" "}
             tokens · {item.contextBudget.omittedExamples} exemple(s) et{" "}
             {item.contextBudget.omittedMemories} souvenir(s) optionnels écartés.{" "}
+            {item.contextBudget.permanentPromptTokens != null &&
+              item.contextBudget.evolvingPromptTokens != null && (
+                <>
+                  Prompt système estimé :{" "}
+                  {count(item.contextBudget.permanentPromptTokens)} tokens
+                  stables · {count(item.contextBudget.evolvingPromptTokens)}{" "}
+                  tokens évolutifs (hors messages).{" "}
+                </>
+              )}
             {item.contextBudget.contextLength && (
               <>
                 Fenêtre minimale demandée :{" "}

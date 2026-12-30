@@ -46,7 +46,7 @@ const { openDatabase } = await import("../db/connection.ts");
 const { saveCharacter, startStory } =
   await import("../db/character-repository.ts");
 const { loadConversationContext } = await import("../db/chat-repository.ts");
-const { buildBudgetedMessages, buildModelMessages } =
+const { buildBudgetedMessages, buildModelMessages, buildPermanentPrompt } =
   await import("../chat/prompt-builder.ts");
 const { createAppServer } = await import("../server.ts");
 const db = openDatabase();
@@ -470,4 +470,100 @@ test("contexte extrême : seuls les échanges les plus anciens sont écartés du
   assert.equal(budget.messages.at(-1)?.content, "Dernier message exact");
   assert.match(budget.messages.at(-2)?.content ?? "", /Échange 11/);
   assert.equal(long.recentMessages.length, 12);
+});
+
+test("préfixe permanent identique malgré les changements de scène, mémoire, évolution et initiative", () => {
+  const { id } = fixture(2);
+  const context = {
+    ...loadConversationContext(id),
+    dialogueExamples: [
+      {
+        situation_description: "Une plaisanterie",
+        user_message: "Salut",
+        ideal_response: "Tiens, te voilà.",
+        response_strategy: "Humour discret",
+        anti_pattern: "Exagération",
+      },
+    ],
+  };
+  const before = buildBudgetedMessages(context, "Bonjour");
+  const changed = {
+    ...context,
+    scene: {
+      ...context.scene,
+      location: "Nouveau lieu",
+      summary: "Récapitulatif actualisé",
+    },
+    relationship: { ...context.relationship, label: "Nouvelle relation" },
+    evolution: {
+      version: 2,
+      summary: "Évolution validée",
+      mood: [],
+      goals: [],
+      relationship: [],
+      lessons: [],
+    },
+    rollingSummary: {
+      content: "Synthèse récente",
+      throughSequence: 1,
+      version: 1,
+    },
+    autonomy: {
+      ...context.autonomy,
+      storyTime: "2026-01-01T10:00",
+      turns: 10,
+      sinceInitiative: 8,
+    },
+  };
+  const after = buildBudgetedMessages(
+    changed,
+    "Question précise " + "détail ".repeat(900),
+    [
+      {
+        id: 1,
+        memoryType: "event",
+        scope: "story",
+        title: "Rendez-vous",
+        content: "Souvenir sélectionné",
+        eventDatetime: null,
+      },
+    ],
+    (ctx, msg, memories) => buildModelMessages(ctx, msg, memories, true),
+  );
+  const prefix = buildPermanentPrompt(context);
+  assert.ok(before.messages[0].content.startsWith(prefix + "\n\n"));
+  assert.ok(after.messages[0].content.startsWith(prefix + "\n\n"));
+  assert.equal(
+    after.stats.permanentPromptTokens,
+    before.stats.permanentPromptTokens,
+  );
+  assert.equal(before.stats.omittedExamples, 0);
+  assert.equal(after.stats.omittedExamples, 0);
+  for (const text of [
+    "Nouveau lieu",
+    "Nouvelle relation",
+    "Évolution validée",
+    "Synthèse récente",
+    "Récapitulatif actualisé",
+    "Souvenir sélectionné",
+    "2026-01-01T10:00",
+  ]) {
+    assert.ok(after.messages[0].content.includes(text));
+    assert.ok(!prefix.includes(text));
+  }
+  assert.notEqual(
+    after.stats.evolvingPromptTokens,
+    before.stats.evolvingPromptTokens,
+  );
+  assert.notEqual(
+    buildPermanentPrompt({
+      ...context,
+      character: { ...context.character, name: "Autre personnage" },
+    }),
+    prefix,
+  );
+  assert.notEqual(
+    buildPermanentPrompt({ ...context, isFlashback: true }),
+    prefix,
+  );
 });

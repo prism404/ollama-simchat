@@ -10,6 +10,7 @@ import {
   assertContextFits,
   CONTEXT_TARGET,
   estimateMessagesTokens,
+  estimateTextTokens,
   contextLengthFor,
   MAX_CHAT_CONTEXT_LENGTH,
 } from "./context-budget.ts";
@@ -74,11 +75,13 @@ ${example.anti_pattern}
     .join("\n\n");
 }
 
-export function buildSystemPrompt(
-  context: ConversationContext,
-  memories: readonly RelevantMemory[] = [],
-  initiativeRequested = false,
-): string {
+const EVOLVING_CONTEXT_HEADING = "CONTEXTE ÉVOLUTIF — CETTE HISTOIRE";
+const MAX_STABLE_EXAMPLE_TOKENS = 400;
+const MAX_PREFIX_WITH_EXAMPLE_TOKENS = 3800;
+
+// Keep this prefix independent of the current turn, retrieval and story state.
+// Use a single system message for compatibility with local chat templates.
+export function buildPermanentPrompt(context: ConversationContext): string {
   return `
 Tu incarnes exclusivement ${context.character.name}.
 
@@ -121,6 +124,9 @@ si sa fiche ne donne aucune consigne plus précise.
 - Ne découpe pas chaque phrase avec une nouvelle action.
 - Privilégie le dialogue à la description des gestes.
 - Réponds d'abord au dernier message, même s'il change de sujet. Ne répète ni les phrases, ni les questions, ni les gestes de tes réponses précédentes ; fais progresser l'échange.
+
+CONTEXTE SOCIAL ET INTIMITÉ
+Déduis qui peut voir et entendre la scène à partir du lieu, de l'action en cours, des échanges récents et des personnes présentes, y compris les groupes anonymes (collègues, public, famille). Une réunion reste une réunion tant qu'un départ ou une transition n'est pas établi. En présence de tiers, adapte registre, proximité et révélations à la situation et à la personnalité : garde les sujets intimes pour un moment privé, n'annonce pas un tête-à-tête personnel devant les collègues si cela contredit la discrétion du personnage. Une invitation collective reste possible. Si la présence de tiers est incertaine, reste discret ; n'invente pas de témoins, leur départ, leurs pensées ou leurs réactions. En tête-à-tête établi, laisse la proximité évoluer naturellement. Les envies et initiatives ne priment jamais sur les contraintes sociales ni sur la continuité.
 
 HISTOIRE
 
@@ -202,6 +208,29 @@ ${formatData(context.character.core.behaviorRules)}
 Faits immuables :
 ${formatData(context.character.core.immutableFacts)}
 
+EXEMPLES DE DIALOGUE — STYLE UNIQUEMENT
+
+Ces exemples sont fictifs et ne sont pas des événements ou souvenirs établis.
+${formatDialogueExamples(context)}
+
+CONSIGNES DE STYLE
+
+Ces indications définissent uniquement la manière de répondre.
+Elles ne décrivent aucun événement réellement survenu.
+Ne rejoue pas les exemples. Adapte le dialogue à la scène et au style de la fiche.
+`.trim();
+}
+
+export function buildEvolvingPrompt(
+  context: ConversationContext,
+  memories: readonly RelevantMemory[] = [],
+  initiativeRequested = false,
+): string {
+  return `
+${EVOLVING_CONTEXT_HEADING}
+
+Les repères qui suivent évoluent au fil de cette histoire. Ils actualisent la situation, les connaissances et la relation sans réécrire la fiche permanente. Les échanges récents précisent ce qui se passe maintenant.
+
 RELATION — CONTEXTE INITIAL
 
 Nature de la relation au départ :
@@ -225,9 +254,6 @@ ${formatData(context.evolution)}
 SCÈNE ACTUELLE
 
 Ces repères sont le dernier état enregistré manuellement. Les échanges récents peuvent les avoir fait évoluer : poursuis leur continuité sans relancer la scène d’ouverture ni imposer les émotions initiales. Un récapitulatif validé conserve les événements anciens ; il ne remplace pas les décisions de la joueuse.
-
-CONTEXTE SOCIAL ET INTIMITÉ
-Déduis qui peut voir et entendre la scène à partir du lieu, de l'action en cours, des échanges récents et des personnes présentes, y compris les groupes anonymes (collègues, public, famille). Une réunion reste une réunion tant qu'un départ ou une transition n'est pas établi. En présence de tiers, adapte registre, proximité et révélations à la situation et à la personnalité : garde les sujets intimes pour un moment privé, n'annonce pas un tête-à-tête personnel devant les collègues si cela contredit la discrétion du personnage. Une invitation collective reste possible. Si la présence de tiers est incertaine, reste discret ; n'invente pas de témoins, leur départ, leurs pensées ou leurs réactions. En tête-à-tête établi, laisse la proximité évoluer naturellement. Les envies et initiatives ne priment jamais sur les contraintes sociales ni sur la continuité.
 
 Récapitulatif de continuité validé :
 ${context.scene.summary || "Non renseigné"}
@@ -254,24 +280,23 @@ ${context.scene.atmosphere || "Non renseignée"}
 
 ${context.scene.socialContext ? `Dernier contexte social enregistré (les transitions ultérieures explicites priment) : ${context.scene.socialContext}` : ""}
 
-${formatMemorySection(memories)}
-
 ${context.secondaryCast?.length ? `PERSONNAGES SECONDAIRES PRÉSENTS (faits connus de toi uniquement)\n${context.secondaryCast.map((a) => `${a.name} : ${a.publicRole}${a.mainKnowledge ? ` ; tu sais : ${a.mainKnowledge}` : ""}`).join("\n")}\nNe parle pas à leur place. Leurs interventions sont des paroles/actions distinctes des tiennes.` : ""}
 
 ${autonomyPrompt(context.autonomy, initiativeRequested)}
 
-EXEMPLES DE DIALOGUE — STYLE UNIQUEMENT
-
-Ces exemples sont fictifs et ne sont pas des événements ou souvenirs établis.
-${formatDialogueExamples(context)}
-
-CONSIGNES DE STYLE
-
-Ces indications définissent uniquement la manière de répondre.
-Elles ne décrivent aucun événement réellement survenu.
-
-Ne rejoue pas les exemples. Adapte le dialogue à la scène et au style de la fiche.
+${formatMemorySection(memories)}
 `.trim();
+}
+
+export function buildSystemPrompt(
+  context: ConversationContext,
+  memories: readonly RelevantMemory[] = [],
+  initiativeRequested = false,
+): string {
+  return [
+    buildPermanentPrompt(context),
+    buildEvolvingPrompt(context, memories, initiativeRequested),
+  ].join("\n\n");
 }
 
 export function buildModelMessages(
@@ -339,9 +364,25 @@ export function buildBudgetedMessages(
   memories: readonly RelevantMemory[] = [],
   build = buildModelMessages,
 ) {
-  // Keep the full profile and recent exchanges; one style example is enough
-  // for the live turn and avoids repeatedly prefilling an entire example bank.
+  // Select a style example using only permanent data, not the current turn.
+  // Otherwise crossing the soft budget changes the cached system prefix.
   let examples = Math.min(1, context.dialogueExamples.length);
+  if (
+    examples &&
+    (estimateTextTokens(
+      formatDialogueExamples({
+        ...context,
+        dialogueExamples: context.dialogueExamples.slice(0, 1),
+      }),
+    ) > MAX_STABLE_EXAMPLE_TOKENS ||
+      estimateTextTokens(
+        buildPermanentPrompt({
+          ...context,
+          dialogueExamples: context.dialogueExamples.slice(0, 1),
+        }),
+      ) > MAX_PREFIX_WITH_EXAMPLE_TOKENS)
+  )
+    examples = 0;
   let memoryCount = memories.length;
   let omittedRecentMessages = 0;
   const target = isSimpleExchange(newUserMessage) ? 4000 : CONTEXT_TARGET;
@@ -356,7 +397,7 @@ export function buildBudgetedMessages(
       memories.slice(0, memoryCount),
     );
   let messages = assemble();
-  while (estimateMessagesTokens(messages) > target && examples > 0) {
+  while (contextLengthFor(messages) > MAX_CHAT_CONTEXT_LENGTH && examples > 0) {
     examples--;
     messages = assemble();
   }
@@ -380,10 +421,23 @@ export function buildBudgetedMessages(
   }
   assertContextFits(messages);
   const contextLength = contextLengthFor(messages);
+  const permanentPrompt = buildPermanentPrompt({
+    ...context,
+    dialogueExamples: context.dialogueExamples.slice(0, examples),
+  });
   return {
     messages,
     stats: {
       estimatedPromptTokens: estimateMessagesTokens(messages),
+      ...(messages[0]?.role === "system" &&
+      messages[0].content.startsWith(permanentPrompt + "\n\n")
+        ? {
+            permanentPromptTokens: estimateTextTokens(permanentPrompt),
+            evolvingPromptTokens: estimateTextTokens(
+              messages[0].content.slice(permanentPrompt.length).trim(),
+            ),
+          }
+        : {}),
       omittedExamples: context.dialogueExamples.length - examples,
       omittedMemories: memories.length - memoryCount,
       omittedRecentMessages,

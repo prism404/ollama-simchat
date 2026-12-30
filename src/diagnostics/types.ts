@@ -10,6 +10,8 @@ export type GenerationKind =
   "chat" | "opening" | "memory" | "summary" | "initiative";
 export type ContextBudgetStats = {
   estimatedPromptTokens: number;
+  permanentPromptTokens?: number;
+  evolvingPromptTokens?: number;
   omittedExamples: number;
   omittedMemories: number;
   omittedRecentMessages?: number;
