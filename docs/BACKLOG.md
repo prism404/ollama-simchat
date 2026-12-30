@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Soulframe : Motion Lab et animation V1 (direction du prototype V5 approuvé). Navigation, titre, popup, portrait et changement de récit en fragments Citrus/lavande ; intensité locale Cinématique / Minimal / Désactivé, mouvement réduit prioritaire. Three.js reste à évaluer en aperçu facultatif, hors du chat.
+
 - Soulframe : Creator Studio, concept A V2 approuvé. Formulaire persona en quatre chapitres, aperçu du brouillon et de l’avatar, traits compatibles sans plafond artificiel, détails facultatifs repliables, navigation et transitions légères. Aucun changement de schéma ni de moteur.
 
 - Soulframe : statuts des souvenirs harmonisés avec la palette Citrus et indication explicite de leur éligibilité au rappel (sans modifier la sélection effective).

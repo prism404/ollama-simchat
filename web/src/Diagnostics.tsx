@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "./Toast";
+import { MotionStudio, type useMotionSettings } from "./MotionStudio";
 import type {
   DiagnosticsReport,
   GenerationDiagnostic,
@@ -147,7 +148,13 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
   );
 }
 
-export function Diagnostics({ onBack }: { onBack: () => void }) {
+export function Diagnostics({
+  onBack,
+  motionSettings,
+}: {
+  onBack: () => void;
+  motionSettings: ReturnType<typeof useMotionSettings>;
+}) {
   const [report, setReport] = useState<DiagnosticsReport | null>(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -234,6 +241,12 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
           {exporting ? "Export…" : "Exporter le rapport JSON"}
         </button>
       </div>
+      <MotionStudio
+        mode={motionSettings.mode}
+        effective={motionSettings.effective}
+        reduced={motionSettings.reduced}
+        onChange={motionSettings.setMode}
+      />
       <p className="muted">
         Historique local des 200 dernières générations. Aucun message, souvenir,
         nom de personnage ni fiche n’est inclus dans le rapport. Rien n’est

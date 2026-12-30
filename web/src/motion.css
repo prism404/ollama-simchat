@@ -1,0 +1,300 @@
+/* Soulframe motion vocabulary. Effects are short, non-blocking and local. */
+:root {
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root[data-motion="cut"] {
+  --motion-normal: 120ms;
+}
+.motion-heading {
+  display: inline-block;
+  max-width: 100%;
+}
+.motion-fragments {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+  --fragment-accent: var(--citrus);
+}
+.motion-fragments.past {
+  --fragment-accent: var(--past);
+}
+.motion-fragments i {
+  position: absolute;
+  inset: 0 -12% 0 -28%;
+  background: #303030;
+  clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%);
+  opacity: 0;
+  transform: translateX(-145%);
+}
+.motion-fragments i:nth-child(2) {
+  background: var(--fragment-accent);
+  inset: 0 18% 0 -28%;
+}
+.motion-fragments i:nth-child(3) {
+  background: #191919;
+  inset: 0 42% 0 -28%;
+}
+.story-picker-dialog[open] {
+  animation: motion-popup var(--motion-normal) var(--motion-ease) both;
+}
+.story-picker-dialog[open]::backdrop {
+  animation: motion-backdrop var(--motion-normal) ease-out both;
+}
+.sidebar .nav-item.active {
+  animation: motion-selection var(--motion-normal) var(--motion-ease) both;
+}
+.stage-portrait {
+  /* Overrides the old reveal duration, not its geometry. */
+  animation-duration: var(--motion-normal);
+}
+.creator-studio .persona-step:not([hidden]) {
+  animation-duration: var(--motion-normal);
+}
+.motion-studio {
+  margin-bottom: 16px;
+}
+.motion-studio-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.motion-studio-top h2 {
+  margin: 4px 0;
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(20px, 2.4vw, 29px);
+  letter-spacing: -0.045em;
+}
+.motion-studio-status,
+.motion-demo-tag {
+  background: var(--citrus);
+  color: var(--accent-ink);
+  padding: 5px 8px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.motion-choice {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.motion-choice legend {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+.motion-choice label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  padding: 11px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  background: var(--paper);
+}
+.motion-choice label.selected {
+  border-color: var(--focus);
+  box-shadow: inset 3px 0 var(--citrus);
+}
+.motion-choice label:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.motion-choice input {
+  accent-color: var(--focus);
+  margin: 0;
+}
+.motion-choice small {
+  grid-column: 2;
+  color: var(--muted);
+}
+.motion-demo {
+  min-height: 176px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #191919;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 36px);
+}
+.motion-demo-stripes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    130deg,
+    transparent 52%,
+    #2c2c2c 52% 64%,
+    transparent 64% 72%,
+    #363636 72% 83%,
+    transparent 83%
+  );
+}
+.motion-demo-copy {
+  min-width: 0;
+  flex: 1;
+}
+.motion-demo-copy h3 {
+  color: #fff;
+  margin: 10px 0 4px;
+  font-style: italic;
+  font-weight: 950;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  font-size: clamp(24px, 3vw, 42px);
+  overflow-wrap: anywhere;
+}
+.motion-demo-copy p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #ddd;
+}
+.motion-demo-tag {
+  display: inline-block;
+  transform: rotate(-3deg);
+}
+.motion-demo-tag.past {
+  background: var(--past);
+}
+.motion-demo-portrait {
+  width: clamp(70px, 15vw, 124px);
+  aspect-ratio: 4/5;
+  flex-shrink: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 3px solid #494949;
+  font-size: clamp(42px, 6vw, 76px);
+  font-weight: 950;
+  font-style: italic;
+  background: linear-gradient(140deg, #434343 55%, #303030 55%);
+  color: var(--citrus);
+  animation: motion-portrait var(--motion-normal) var(--motion-ease) both;
+}
+.motion-demo-portrait span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: var(--citrus);
+  color: var(--accent-ink);
+  padding: 3px 5px;
+  font-size: 9px;
+}
+.motion-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.motion-demo-controls button {
+  flex: 1;
+  min-height: 42px;
+}
+.motion-demo-controls button.secondary {
+  color: var(--ink);
+  background: var(--surface);
+}
+.motion-demo-controls button.secondary:hover:not(:disabled) {
+  background: var(--soft);
+}
+@keyframes motion-popup {
+  from {
+    opacity: 0.8;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes motion-selection {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes motion-portrait {
+  from {
+    opacity: 0.5;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 600px) {
+  .motion-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .motion-choice label {
+    padding: 9px;
+  }
+  .motion-studio-top {
+    flex-wrap: wrap;
+  }
+  .motion-demo {
+    min-height: 160px;
+  }
+}
+:root[data-motion="off"]
+  :is(
+    .story-picker-dialog,
+    .sidebar .nav-item,
+    .stage-portrait,
+    .creator-studio .persona-step,
+    .motion-demo-portrait,
+    .app-toast,
+    .pulse
+  ),
+:root[data-motion="off"] .story-picker-dialog::backdrop {
+  animation: none !important;
+}
+:root[data-motion="off"]
+  :is(.character-card, .fragment-create, .fragment-create::after, .nav-item) {
+  transition: none !important;
+}
+:root[data-motion="off"] .motion-fragments {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-fragments {
+    display: none;
+  }
+  :is(
+    .story-picker-dialog,
+    .sidebar .nav-item,
+    .stage-portrait,
+    .creator-studio .persona-step,
+    .motion-demo-portrait,
+    .app-toast,
+    .pulse
+  ),
+  .story-picker-dialog::backdrop {
+    animation: none !important;
+  }
+}

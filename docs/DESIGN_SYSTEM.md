@@ -75,6 +75,8 @@ Les deux directions utilisent les mêmes tokens et contrats métier. Les maquett
 
 ## Contrôle avant livraison
 
+Motion V1 : Motion for React anime uniquement le titre, GSAP (chargé à la demande) les fragments du bandeau sur changement de récit ; CSS pour le sélecteur, la sélection de menu et le portrait. Les effets ne retardent pas les actions, ne remontent pas les formulaires et ne bloquent pas le pointeur. Durées nominales 120–180 ms, exception narrative 160–340 ms ; accent lavande pour le passé. Trois intensités persistantes localement, mouvement réduit système prioritaire. Motion Lab dans Diagnostics avec démos sans IA. Pas de rendu 3D continu.
+
 Creator Studio (concept A V2) : quatre chapitres — Identité, Apparence, Personnalité, Univers — avec aperçu en direct, progression indicative et sauvegarde accessible. Les champs anciens restent présents dans les détails. Le sélecteur de traits partagé préserve le texte libre et bloque les opposés ; les archétypes ne modifient les traits existants qu’après confirmation. Transition CSS discrète, désactivée si le mouvement réduit est demandé. Sur écran étroit, navigation horizontale et portrait compact.
 
 Révision conversation : la carte « Récit en cours » ouvre un dialogue de sélection groupé (histoires principales et flashbacks). Le bandeau de scène au-dessus du fil est supprimé ; lieu et présence restent dans le portrait immersif et les détails de l'histoire. La navigation est compacte ; seuls les contenus longs nécessitent un défilement. Le thème sombre est initial et le choix clair/sombre est mémorisé localement. Les couleurs Citrus et lavande gardent un texte graphite dans les deux thèmes.

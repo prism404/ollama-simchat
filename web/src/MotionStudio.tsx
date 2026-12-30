@@ -1,0 +1,279 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { m, LazyMotion, domAnimation } from "motion/react";
+
+export type MotionMode = "hybrid" | "cut" | "off";
+const storageKey = "simchat.motion";
+export function useMotionSettings() {
+  const [mode, setMode] = useState<MotionMode>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === "cut" || saved === "off") return saved;
+    } catch {
+      // Session only.
+    }
+    return "hybrid";
+  });
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => setReduced(query.matches);
+    query.addEventListener("change", change);
+    change();
+    return () => query.removeEventListener("change", change);
+  }, []);
+  const effective = reduced ? "off" : mode;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.motion = effective;
+    try {
+      localStorage.setItem(storageKey, mode);
+    } catch {
+      // Session only.
+    }
+  }, [mode, effective]);
+  return { mode, setMode, effective, reduced };
+}
+
+// Only the title changes; its parent and all interactive content stay mounted.
+export function MotionHeading({
+  value,
+  mode,
+}: {
+  value: string;
+  mode: MotionMode;
+}) {
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <m.span
+        key={value}
+        className="motion-heading"
+        initial={mode === "off" ? false : { opacity: 0.65, x: -7 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{
+          duration: mode === "off" ? 0 : mode === "cut" ? 0.12 : 0.18,
+        }}
+      >
+        {value}
+      </m.span>
+    </LazyMotion>
+  );
+}
+
+// Never covers the composer or changes the page layout. GSAP is loaded only
+// when an actual cut is requested; the timeline is killed on rapid navigation.
+export function FragmentCut({
+  sceneKey,
+  past,
+  mode,
+  preview = false,
+}: {
+  sceneKey: string | null;
+  past: boolean;
+  mode: MotionMode;
+  preview?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const previous = useRef(sceneKey);
+  useEffect(() => {
+    if (!sceneKey) return;
+    const isChange = previous.current !== sceneKey;
+    const hadScene = previous.current !== null;
+    previous.current = sceneKey;
+    if ((!hadScene && !preview) || !isChange || mode === "off" || !ref.current)
+      return;
+    const host = ref.current;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("gsap")
+      .then(({ gsap }) => {
+        if (cancelled || document.hidden) return;
+        const strips = Array.from(host.children);
+        const timeline = gsap.timeline({
+          onComplete: () => {
+            gsap.set(strips, { clearProps: "transform,opacity" });
+          },
+        });
+        timeline.fromTo(
+          strips,
+          { xPercent: -145, opacity: 1 },
+          {
+            xPercent: 190,
+            opacity: 1,
+            duration: mode === "cut" ? 0.16 : 0.29,
+            stagger: mode === "cut" ? 0.009 : 0.025,
+            ease: "power3.inOut",
+          },
+        );
+        stop = () => {
+          timeline.kill();
+          gsap.set(strips, { clearProps: "transform,opacity" });
+        };
+      })
+      .catch(() => {
+        // The title and chapter remain visible if the optional effect fails.
+      });
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelled = true;
+        stop?.();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      stop?.();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [sceneKey, mode, preview]);
+  return (
+    <div
+      ref={ref}
+      className={`motion-fragments${past ? " past" : ""}${preview ? " preview" : ""}`}
+      aria-hidden="true"
+    >
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
+export function MotionStudio({
+  mode,
+  effective,
+  reduced,
+  onChange,
+}: {
+  mode: MotionMode;
+  effective: MotionMode;
+  reduced: boolean;
+  onChange: (mode: MotionMode) => void;
+}) {
+  const [sequence, setSequence] = useState(0);
+  const [kind, setKind] = useState<"scene" | "portrait" | "route">("scene");
+  const [past, setPast] = useState(false);
+  function replay(next: typeof kind) {
+    setKind(next);
+    setSequence((n) => n + 1);
+    if (next === "scene") setPast((v) => !v);
+  }
+  return (
+    <section className="diagnostic-card motion-studio">
+      <div className="motion-studio-top">
+        <div>
+          <span className="eyebrow">Soulframe / Motion lab</span>
+          <h2>Le mouvement, à ton rythme.</h2>
+          <p className="muted">
+            Essaie les effets avant de retourner dans ton histoire.
+          </p>
+        </div>
+        <span className="motion-studio-status">
+          {effective === "off" ? "STATIQUE" : "EN DIRECT"}
+        </span>
+      </div>
+      <fieldset className="motion-choice">
+        <legend>Intensité des animations</legend>
+        {(
+          [
+            ["hybrid", "Cinématique", "Fragments, titres et portraits"],
+            ["cut", "Minimal", "Transitions plus courtes"],
+            ["off", "Désactivé", "Interface statique"],
+          ] as const
+        ).map(([id, title, detail]) => (
+          <label key={id} className={mode === id ? "selected" : ""}>
+            <input
+              type="radio"
+              name="motion-intensity"
+              value={id}
+              checked={mode === id}
+              onChange={() => onChange(id)}
+            />
+            <strong>{title}</strong>
+            <small>{detail}</small>
+          </label>
+        ))}
+      </fieldset>
+      {reduced && (
+        <p className="muted" role="status">
+          Le réglage de mouvement réduit de ton système est prioritaire.
+        </p>
+      )}
+      <div className="motion-demo" data-preview-kind={kind}>
+        <div className="motion-demo-stripes" aria-hidden="true" />
+        <div className="motion-demo-copy">
+          <span
+            className={`motion-demo-tag${past && kind === "scene" ? " past" : ""}`}
+          >
+            {kind === "scene"
+              ? past
+                ? "FLASHBACK"
+                : "HISTOIRE PRINCIPALE"
+              : kind === "portrait"
+                ? "IMMERSION"
+                : "BIBLIOTHÈQUE"}
+          </span>
+          <h3>
+            <MotionHeading
+              mode={effective}
+              value={
+                kind === "scene"
+                  ? past
+                    ? "Avant le rappel."
+                    : "Le dernier rappel."
+                  : kind === "portrait"
+                    ? "Entrer dans la scène."
+                    : sequence % 2
+                      ? "Tes personas."
+                      : "Le casting."
+              }
+            />
+          </h3>
+          <p>Un mouvement bref. Le récit reste au premier plan.</p>
+        </div>
+        {kind === "portrait" && (
+          <div
+            key={sequence}
+            className="motion-demo-portrait"
+            aria-hidden="true"
+          >
+            M<span>01 / CAST</span>
+          </div>
+        )}
+        <FragmentCut
+          sceneKey={kind === "scene" ? String(sequence) : null}
+          past={past}
+          mode={effective}
+          preview
+        />
+      </div>
+      <div className="motion-demo-controls">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => replay("route")}
+        >
+          Navigation
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => replay("scene")}
+        >
+          Changement de récit
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => replay("portrait")}
+        >
+          Portrait
+        </button>
+      </div>
+      <p className="muted">
+        Préférence enregistrée sur ce navigateur. Aucun appel IA ; aucune
+        animation de fond en continu.
+      </p>
+    </section>
+  );
+}

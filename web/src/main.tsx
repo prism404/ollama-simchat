@@ -4,6 +4,7 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
+import { FragmentCut, MotionHeading, useMotionSettings } from "./MotionStudio";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
 import type { SecondaryActor } from "./SecondaryCast";
@@ -22,6 +23,7 @@ import "./style.css";
 import "./interface.css";
 import "./graphic-theme.css";
 import "./creator-studio.css";
+import "./motion.css";
 
 type Conversation = {
   id: number;
@@ -440,6 +442,7 @@ function SidebarToggle({
   );
 }
 function App() {
+  const motionSettings = useMotionSettings();
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     try {
       return localStorage.getItem("simchat.theme") === "light"
@@ -505,7 +508,7 @@ function App() {
     "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
   useEffect(() => {
-    if (tab !== "chat" && tab !== "story") return;
+    if (tab !== "chat" && tab !== "story" && tab !== "diagnostics") return;
     const narrow = window.matchMedia("(max-width: 600px)");
     const collapse = () => {
       if (narrow.matches) setSidebarHidden(true);
@@ -1550,17 +1553,22 @@ function App() {
                   </span>
                 )}
               <h1>
-                {tab === "chat"
-                  ? characterName || "Choisis un personnage"
-                  : tab === "personas"
-                    ? "Mes personas"
-                    : tab === "characters"
-                      ? "Les personnages"
-                      : tab === "story"
-                        ? current?.storyTitle || "Histoire et continuité"
-                        : tab === "diagnostics"
-                          ? "Diagnostics"
-                          : "Les souvenirs"}
+                <MotionHeading
+                  mode={motionSettings.effective}
+                  value={
+                    tab === "chat"
+                      ? characterName || "Choisis un personnage"
+                      : tab === "personas"
+                        ? "Mes personas"
+                        : tab === "characters"
+                          ? "Les personnages"
+                          : tab === "story"
+                            ? current?.storyTitle || "Histoire et continuité"
+                            : tab === "diagnostics"
+                              ? "Diagnostics"
+                              : "Les souvenirs"
+                  }
+                />
               </h1>
               {tab === "chat" && current && (
                 <p className="chat-subtitle">
@@ -1638,6 +1646,15 @@ function App() {
             )}
             <div ref={setHeaderActions} />
           </div>
+          <FragmentCut
+            sceneKey={
+              (tab === "chat" || tab === "story") && selected !== null
+                ? String(selected)
+                : null
+            }
+            past={!!current?.parentConversationId}
+            mode={motionSettings.effective}
+          />
         </header>
         <div className="feedback" aria-live="polite">
           {error && (
@@ -1662,7 +1679,10 @@ function App() {
           )}
         </div>
         {tab === "diagnostics" ? (
-          <Diagnostics onBack={() => setTab(beforeDiagnostics.current)} />
+          <Diagnostics
+            onBack={() => setTab(beforeDiagnostics.current)}
+            motionSettings={motionSettings}
+          />
         ) : tab === "story" && selected ? (
           <StoryEditor
             key={selected}

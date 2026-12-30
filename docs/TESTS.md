@@ -1,5 +1,10 @@
 # Journal des validations
 
+## Soulframe — Motion V1
+
+- `npm run verify` : format, typecheck, 136 tests et build réussis. Build Vite avec avertissements de directives client de Motion ; pas d’erreur. Dépendances locales identiques aux versions et intégrités déjà utilisées dans le prototype, installation fraîche depuis npm à vérifier sur la machine de la PO (registre indisponible ici).
+- Chromium avec fixtures et base temporaire : captures avant/après de la conversation, popup, portrait, thème clair/sombre et flashback ; brouillon conservé lors de la bascule immersive et de l’annulation du sélecteur. Motion Lab : trois intensités, persistance après rechargement, exécution et nettoyage de GSAP, mouvement réduit dynamique, navigation et responsive 1440/1280/390 px sans débordement horizontal ni erreur JavaScript. Aucune génération réelle ni mesure de latence Ollama pour ce lot.
+
 ## Soulframe — Creator Studio
 
 - `npm run verify` : format, typecheck, tests et build réussis. Aucun changement de schéma.
