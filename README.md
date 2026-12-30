@@ -408,11 +408,15 @@ longueur des réponses et limites peuvent être précisés progressivement.
 L'exemple de dialogue est facultatif ; si utilisé, remplir ses trois champs.
 Pour démarrer rapidement, choisir un archétype facultatif (réservé, rival,
 confident, mystérieux, charmeur, compagnon), puis modifier ou désélectionner
-ses tendances parmi plusieurs catégories, avec cinq traits maximum au total.
+ses tendances parmi plusieurs catégories, sans limite de nombre de traits.
+Les choix explicitement opposés sont bloqués tant que le trait incompatible
+reste sélectionné ; le serveur contrôle également ces contradictions.
 Les choix sont convertis en comportements
 contextuels, sans appel Ollama, sans passé ni romance imposés. Les nuances
 libres et les anciennes fiches restent conservées. Les réglages avancés,
-l'apparence et les exemples sont accessibles dans des sections facultatives.
+l'apparence et les exemples sont accessibles dans des rubriques de navigation,
+comme pour les personas. Le formulaire conserve les champs et images en attente
+entre rubriques ; la barre d’enregistrement reste accessible.
 
 **Enregistrer la fiche** valide une version rédigée manuellement. Une modification
 ajoute une nouvelle ligne dans `character_core_versions` sans réécrire l'ancienne.

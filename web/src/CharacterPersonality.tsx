@@ -1,12 +1,14 @@
+import { useState } from "react";
 import {
   CHARACTER_PRESETS,
-  MAX_TRAITS,
+  PERSONALITY_TEXT_LIMIT,
   TRAIT_GROUPS,
   applyPreset,
   canToggleTrait,
   oppositeTraits,
-  composeTraits,
+  formatTraits,
   splitPersonality,
+  traitConflicts,
   toggleTrait,
 } from "./character-personality";
 
@@ -20,6 +22,18 @@ export function CharacterPersonality({
   disabled: boolean;
 }) {
   const { selected, custom } = splitPersonality(value);
+  const [category, setCategory] = useState<string>(TRAIT_GROUPS[0].label);
+  const [query, setQuery] = useState("");
+  const normalize = (text: string) =>
+    text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const search = normalize(query.trim());
+  const groups = TRAIT_GROUPS.filter(
+    (group) => search || group.label === category,
+  );
+  const conflicts = traitConflicts(selected);
+  const selectedOptions = TRAIT_GROUPS.flatMap((g) => [...g.options]).filter(
+    (o) => selected.includes(o.id),
+  );
   const activePreset = CHARACTER_PRESETS.find(
     (p) =>
       p.traits.length === selected.length &&
@@ -27,105 +41,171 @@ export function CharacterPersonality({
   );
   return (
     <div className="character-personality">
-      <div className="character-section-heading">
-        <div>
-          <h3>Un point de départ</h3>
-          <p className="muted">
-            Choisis un archétype facultatif, puis personnalise ses réactions.
-            Aucun passé commun ou sentiment n’est imposé.
-          </p>
+      <details className="trait-presets">
+        <summary>
+          Partir d’un archétype{" "}
+          <small>Facultatif · remplace les traits sélectionnés</small>
+        </summary>
+        <div
+          className="character-preset-grid"
+          aria-label="Archétypes de personnage"
+        >
+          {CHARACTER_PRESETS.map((p) => (
+            <button
+              type="button"
+              className={`character-preset${activePreset?.id === p.id ? " selected" : ""}`}
+              key={p.id}
+              aria-pressed={activePreset?.id === p.id}
+              disabled={disabled}
+              onClick={() => onChange(applyPreset(value, p.id))}
+            >
+              <strong>{p.label}</strong>
+              <small>{p.subtitle}</small>
+            </button>
+          ))}
         </div>
-      </div>
-      <div
-        className="character-preset-grid"
-        aria-label="Archétypes de personnage"
-      >
-        {CHARACTER_PRESETS.map((p) => (
-          <button
-            type="button"
-            className={`character-preset${activePreset?.id === p.id ? " selected" : ""}`}
-            key={p.id}
-            aria-pressed={activePreset?.id === p.id}
-            disabled={disabled}
-            onClick={() => onChange(applyPreset(value, p.id))}
-          >
-            <strong>{p.label}</strong>
-            <small>{p.subtitle}</small>
-          </button>
-        ))}
-      </div>
+      </details>
       <div className="character-section-heading">
         <div>
           <h3>Ses tendances</h3>
           <p className="muted">
-            Choisis jusqu’à cinq traits dans les catégories de ton choix. Les
-            traits opposés se remplacent automatiquement.
+            Combine librement les traits compatibles. Les opposés restent
+            indisponibles jusqu’à ce que tu retires le trait sélectionné.
           </p>
         </div>
         <span className="trait-count" aria-live="polite">
-          {selected.length} / {MAX_TRAITS}
+          {selected.length} sélectionné{selected.length !== 1 ? "s" : ""}
         </span>
       </div>
-      {selected.length === MAX_TRAITS && (
-        <p className="trait-limit" role="status">
-          Cinq traits sélectionnés. Retire un trait pour en choisir un autre ;
-          tu peux toujours remplacer un trait par son opposé.
+      <div className="trait-selection" aria-label="Traits sélectionnés">
+        {selectedOptions.length ? (
+          selectedOptions.map((o) => (
+            <button
+              type="button"
+              className="trait-remove"
+              key={o.id}
+              title={o.text}
+              aria-label={`Retirer ${o.label}`}
+              disabled={disabled}
+              onClick={() => onChange(toggleTrait(value, o.id))}
+            >
+              {o.label} <span aria-hidden="true">×</span>
+            </button>
+          ))
+        ) : (
+          <span className="muted">Aucun trait sélectionné pour le moment.</span>
+        )}
+      </div>
+      {conflicts.length > 0 && (
+        <p className="error" role="alert">
+          Traits incompatibles : {conflicts.join(" ; ")}. Retire un trait de
+          chaque paire.
         </p>
       )}
-      <div className="character-trait-grid">
-        {TRAIT_GROUPS.map((group) => (
-          <div className="character-trait-group" key={group.label}>
-            <strong>{group.label}</strong>
-            <div
-              className="character-chips"
-              role="group"
-              aria-label={group.label}
+      <input
+        type="search"
+        className="trait-search"
+        aria-label="Rechercher un trait"
+        placeholder="Rechercher un trait…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        disabled={disabled}
+      />
+      {!search && (
+        <div
+          className="trait-categories"
+          role="group"
+          aria-label="Catégories de personnalité"
+        >
+          {TRAIT_GROUPS.map((g) => (
+            <button
+              type="button"
+              key={g.label}
+              aria-pressed={category === g.label}
+              onClick={() => setCategory(g.label)}
+              disabled={disabled}
             >
-              {group.options.map((o) => {
-                const blocked = !canToggleTrait(selected, o.id);
-                const replaced = TRAIT_GROUPS.flatMap((g) =>
-                  g.options
-                    .filter(
-                      (t) =>
-                        selected.includes(t.id) &&
-                        oppositeTraits(o.id).includes(t.id),
-                    )
-                    .map((t) => t.label),
-                );
-                return (
-                  <button
-                    type="button"
-                    key={o.id}
-                    aria-pressed={selected.some((s) => s === o.id)}
-                    className="character-chip"
-                    title={`${o.text}${replaced.length ? ` Remplace : ${replaced.join(", ")}.` : blocked ? " Retire un trait pour le sélectionner." : ""}`}
-                    disabled={disabled}
-                    aria-disabled={blocked || disabled}
-                    onClick={() => {
-                      if (!blocked) onChange(toggleTrait(value, o.id));
-                    }}
-                  >
-                    {o.label}
-                  </button>
-                );
-              })}
+              {g.label}{" "}
+              <small>
+                {g.options.filter((o) => selected.includes(o.id)).length || ""}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="character-trait-grid">
+        {groups
+          .filter((g) =>
+            g.options.some((o) => normalize(o.label).includes(search)),
+          )
+          .map((group) => (
+            <div className="character-trait-group" key={group.label}>
+              <strong>{group.label}</strong>
+              <div
+                className="character-chips"
+                role="group"
+                aria-label={group.label}
+              >
+                {group.options
+                  .filter((o) => normalize(o.label).includes(search))
+                  .map((o) => {
+                    const blocked = !canToggleTrait(selected, o.id);
+                    const replaced = TRAIT_GROUPS.flatMap((g) =>
+                      g.options
+                        .filter(
+                          (t) =>
+                            selected.includes(t.id) &&
+                            oppositeTraits(o.id).includes(t.id),
+                        )
+                        .map((t) => t.label),
+                    );
+                    return (
+                      <button
+                        type="button"
+                        key={o.id}
+                        aria-pressed={selected.some((s) => s === o.id)}
+                        className="character-chip"
+                        title={`${o.text}${replaced.length && blocked ? ` Incompatible avec : ${replaced.join(", ")}. Retire d’abord ce trait.` : ""}`}
+                        disabled={disabled}
+                        aria-disabled={blocked || disabled}
+                        onClick={() => {
+                          if (!blocked) onChange(toggleTrait(value, o.id));
+                        }}
+                      >
+                        <span className="trait-chip-mark" aria-hidden="true">
+                          {selected.includes(o.id) ? "✓" : blocked ? "–" : "+"}
+                        </span>
+                        <span>{o.label}</span>
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       </div>
+      {!groups.some((g) =>
+        g.options.some((o) => normalize(o.label).includes(search)),
+      ) && <p className="muted">Aucun trait trouvé.</p>}
       <label className="character-field">
         Nuances personnelles <span className="muted">· facultatif</span>
         <textarea
           rows={3}
           value={custom}
           disabled={disabled}
-          maxLength={7000}
+          maxLength={Math.max(
+            custom.length,
+            PERSONALITY_TEXT_LIMIT -
+              formatTraits(selected, "").length -
+              (selected.length ? 1 : 0),
+          )}
           placeholder="Ex. Il reste professionnel devant ses collègues mais devient plus taquin en tête-à-tête."
-          onChange={(e) => onChange(composeTraits(selected, e.target.value))}
+          onChange={(e) => onChange(formatTraits(selected, e.target.value))}
         />
         <span className="muted">
           Tes nuances précisent les tendances choisies ; évite de répéter les
           mêmes traits.
+          {value.length > PERSONALITY_TEXT_LIMIT &&
+            " La fiche dépasse la limite de texte ; raccourcis les nuances avant d’enregistrer."}
         </span>
       </label>
       {selected.length > 0 && (

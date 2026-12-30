@@ -658,6 +658,86 @@ main {
 .character-form.character-creation-form {
   max-width: none;
 }
+.character-editor-heading .avatar-frame {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+}
+.character-creation-form .persona-step-content {
+  min-width: 0;
+}
+.trait-presets {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--paper, var(--surface));
+  border-radius: 6px;
+}
+.trait-presets summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.trait-presets summary small {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.trait-presets[open] .character-preset-grid {
+  margin-top: 12px;
+}
+.trait-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 12px;
+  min-height: 48px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+button.trait-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px;
+  min-height: 30px;
+  border-radius: 4px;
+  background: var(--forest, var(--brand));
+  color: white;
+  font-size: 12px;
+}
+.trait-remove span {
+  opacity: 0.8;
+  font-size: 16px;
+}
+.trait-search {
+  width: 100%;
+}
+.trait-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 7px;
+}
+.trait-categories button {
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 9px;
+  min-height: 32px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  font-size: 12px;
+}
+.trait-categories button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--forest);
+  border-color: var(--forest);
+  box-shadow: 2px 2px 0 var(--line);
+}
+.trait-categories small {
+  color: var(--brand);
+}
 .character-personality {
   display: grid;
   gap: 16px;
@@ -697,9 +777,8 @@ button.character-preset {
 }
 .character-trait-group {
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  padding: 0;
+  border: 0;
   display: grid;
   gap: 8px;
   font-size: 13px;
@@ -710,13 +789,25 @@ button.character-preset {
   gap: 6px;
 }
 button.character-chip {
-  background: var(--canvas);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--paper, var(--surface));
   color: var(--ink);
   border: 1px solid var(--line);
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 12px;
-  border-radius: 999px;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 4px;
+  transition:
+    background 120ms,
+    box-shadow 120ms,
+    transform 120ms;
+}
+.trait-chip-mark {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--brand);
 }
 button.character-preset:hover:not(:disabled),
 button.character-chip:hover:not(:disabled),
@@ -731,6 +822,19 @@ button.character-chip[aria-disabled="true"]:not([aria-pressed="true"]) {
   cursor: not-allowed;
   background: var(--canvas);
   border-color: var(--line);
+}
+button.character-chip[aria-pressed="true"] {
+  background: var(--forest, var(--brand));
+  color: white;
+  border-color: var(--forest, var(--brand));
+  box-shadow: 2px 2px 0 var(--brass, var(--line));
+}
+button.character-chip[aria-pressed="true"] .trait-chip-mark {
+  color: white;
+}
+button.character-chip:not([aria-disabled="true"]):hover {
+  transform: translateY(-1px);
+  box-shadow: 2px 2px 0 var(--line);
 }
 .trait-limit {
   margin: -4px 0 0;

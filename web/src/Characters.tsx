@@ -4,6 +4,11 @@ import { createPortal } from "react-dom";
 import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterEvolution } from "./CharacterEvolution";
 import { CharacterPersonality } from "./CharacterPersonality";
+import {
+  PERSONALITY_TEXT_LIMIT,
+  splitPersonality,
+  traitConflicts,
+} from "./character-personality";
 import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
 
@@ -68,6 +73,14 @@ const blank: Form = {
   exampleUser: "",
   exampleReply: "",
 };
+const characterSections = [
+  "Présentation",
+  "Sa personnalité",
+  "Apparence et images",
+  "Valeurs et limites",
+  "Exemples de dialogue",
+  "Histoires et versions",
+];
 
 export function Characters({
   onStarted,
@@ -96,6 +109,9 @@ export function Characters({
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<Detail | null>(null);
   const gallery = useRef<GalleryHandle>(null);
+  const [galleryKey, setGalleryKey] = useState(0);
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLDivElement>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaDirty, setMediaDirty] = useState(false);
   const [personas, setPersonas] = useState<StoryPersona[]>([]);
@@ -123,6 +139,22 @@ export function Characters({
   function update(key: Exclude<keyof Form, "examples">, value: string) {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
+  function navigateStep(next: number) {
+    setStep(next);
+    stepHeading.current?.scrollIntoView({
+      block: "start",
+      behavior: "instant",
+    });
+  }
+  const dirty =
+    mediaDirty ||
+    (detail
+      ? JSON.stringify(form) !== JSON.stringify(detail.form)
+      : JSON.stringify(form) !== JSON.stringify(blank));
+  const conflicts = traitConflicts(splitPersonality(form.personality).selected);
+  const personalityInvalid =
+    conflicts.length > 0 || form.personality.length > PERSONALITY_TEXT_LIMIT;
+  const sections = detail ? characterSections : characterSections.slice(0, -1);
   async function open(id: number) {
     setBusy(true);
     setError("");
@@ -132,6 +164,9 @@ export function Characters({
       const result = await request<Detail>(`/api/characters/${id}`);
       setDetail(result);
       setForm(result.form);
+      setStep(0);
+      setGalleryKey((key) => key + 1);
+      setMediaDirty(false);
       setMode("edit");
       return true;
     } catch (e) {
@@ -168,6 +203,29 @@ export function Characters({
   }
   async function save() {
     if (busy || mediaBusy) return;
+    if (!form.name.trim()) {
+      setError("Le nom est obligatoire.");
+      navigateStep(0);
+      return;
+    }
+    if (personalityInvalid) {
+      setError(
+        "Vérifie les traits incompatibles et la longueur de la personnalité.",
+      );
+      navigateStep(1);
+      return;
+    }
+    if (
+      form.examples.some((example) =>
+        Object.values(example).some((value) => !value.trim()),
+      )
+    ) {
+      setError(
+        "Complète les trois champs de chaque exemple ou retire l’exemple incomplet.",
+      );
+      navigateStep(4);
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -204,6 +262,9 @@ export function Characters({
       onClick={() => {
         setDetail(null);
         setForm({ ...blank });
+        setStep(0);
+        setGalleryKey((key) => key + 1);
+        setMediaDirty(false);
         setNotice("");
         setError("");
         setMode("edit");
@@ -548,298 +609,369 @@ export function Characters({
           >
             ← Tous les personnages
           </button>
-          <h2>
-            {detail
-              ? `La fiche de ${detail.form.name}`
-              : "Un nouveau personnage"}
-          </h2>
-          <p className="muted">
-            Commence par son identité et quelques tendances. Tout le reste est
-            facultatif : tu pourras l’affiner au fil de l’histoire.
-          </p>
-          {detail && (
-            <button
-              className="secondary"
-              disabled={
-                busy ||
-                mediaBusy ||
-                mediaDirty ||
-                JSON.stringify(form) !== JSON.stringify(detail.form)
-              }
-              onClick={() => setMode("evolution")}
-            >
-              Voir son évolution
-            </button>
-          )}
-          {detail && onStory && (
-            <CharacterStories
-              characterId={detail.id}
-              onOpen={onStory}
-              disabled={
-                busy ||
-                mediaBusy ||
-                mediaDirty ||
-                JSON.stringify(form) !== JSON.stringify(detail.form)
-              }
-            />
-          )}
           <form
-            onInvalidCapture={(e) => {
-              const details = (e.target as HTMLElement).closest("details");
-              if (details) details.open = true;
-            }}
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               void save();
             }}
-            className="character-form character-creation-form"
+            className="character-form character-creation-form persona-form"
           >
-            <fieldset disabled={busy}>
-              <legend>01 · Présentation</legend>
-              <div className="field-row">
-                <label className="character-field">
-                  Nom *
-                  <input
-                    required
-                    maxLength={100}
-                    value={form.name}
-                    onChange={(e) => update("name", e.target.value)}
-                    placeholder="Comment s’appelle le personnage ?"
-                  />
-                </label>
-                <label className="character-field">
-                  Genre
-                  <select
-                    aria-label="Genre"
-                    value={form.gender}
-                    onChange={(e) => {
-                      setForm({
-                        ...form,
-                        gender: e.target.value,
-                        pronouns:
-                          e.target.value === "homme"
-                            ? "il"
-                            : e.target.value === "femme"
-                              ? "elle"
-                              : form.pronouns,
-                      });
-                    }}
+            <div
+              className="persona-editor-heading character-editor-heading"
+              ref={stepHeading}
+            >
+              <div className="persona-editing-label">
+                <Avatar
+                  src={characters.find((c) => c.id === detail?.id)?.avatarUrl}
+                  crop={characters.find((c) => c.id === detail?.id)?.avatarCrop}
+                  name={form.name || "Nouveau personnage"}
+                />
+                <h2>{form.name || "Nouveau personnage"}</h2>
+                {dirty && (
+                  <span className="persona-draft-indicator">
+                    Non enregistré
+                  </span>
+                )}
+              </div>
+              <span className="muted">
+                Rubrique {step + 1} / {sections.length} · seul le nom est
+                obligatoire
+              </span>
+            </div>
+            <div className="persona-editor">
+              <nav
+                className="persona-steps"
+                aria-label="Rubriques du personnage"
+              >
+                {sections.map((label, index) => (
+                  <button
+                    type="button"
+                    key={label}
+                    className={`persona-step-link${index === step ? " active" : ""}`}
+                    aria-current={index === step ? "step" : undefined}
+                    disabled={busy || mediaBusy}
+                    onClick={() => navigateStep(index)}
                   >
-                    <option value="">Choisir…</option>
-                    <option value="homme">Homme</option>
-                    <option value="femme">Femme</option>
-                  </select>
-                </label>
-              </div>
-              {field(
-                "description",
-                "L’essentiel de son histoire · facultatif",
-                "Ex. 29 ans, guitariste, vient de rejoindre une nouvelle équipe. Quelques faits stables et un objectif suffisent.",
-                4,
-              )}
-              <p className="muted">
-                Garde ici les faits fondamentaux. Le contexte de sa rencontre
-                avec ton persona appartient à l’histoire, ses souvenirs se
-                construiront ensuite.
-              </p>
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>02 · Sa personnalité</legend>
-              <CharacterPersonality
-                value={form.personality}
-                onChange={(text) => update("personality", text)}
-                disabled={busy || mediaBusy}
-              />
-              <div className="field-row">
-                {field(
-                  "tone",
-                  "Sa voix · facultatif",
-                  "Naturel, direct, doux…",
-                  2,
-                )}
-                {field(
-                  "humor",
-                  "Humour · facultatif",
-                  "Sarcasme léger, humour sec…",
-                  2,
-                )}
-              </div>
-            </fieldset>
-            <details className="character-optional">
-              <summary>
-                Apparence et images{" "}
-                <small>
-                  Facultatif{mediaDirty ? " · images à enregistrer" : ""}
-                </small>
-              </summary>
-              {field(
-                "appearance",
-                "Apparence physique",
-                "Quelques détails stables : silhouette, cheveux, signes distinctifs…",
-                4,
-              )}
-              <CharacterGallery
-                ref={gallery}
-                id={detail?.id}
-                disabled={busy}
-                onWorking={setMediaBusy}
-                onPendingChange={setMediaDirty}
-                onAppearance={(text) => update("appearance", text)}
-                onChanged={onChanged}
-              />
-            </details>
-            <details className="character-optional">
-              <summary>
-                Affiner le personnage{" "}
-                <small>Valeurs, motivations, limites et rythme</small>
-              </summary>
-              <p className="muted">
-                Ajoute uniquement les éléments qui changent réellement son
-                comportement. Pas besoin de répéter sa personnalité ou son
-                histoire.
-              </p>
-              {field("pronouns", "Pronoms", "il, elle, iel…", 1)}
-              <div className="field-row">
-                {field(
-                  "values",
-                  "Valeurs",
-                  "Exemple : loyauté — tient ses engagements même quand cela devient inconfortable. Choisis 2 ou 3 valeurs et montre comment elles influencent ses décisions.",
-                )}
-                {field(
-                  "motivations",
-                  "Motivations",
-                  `Objectif concret : …
+                    <span className="persona-step-number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </nav>
+              <div className="persona-step-content">
+                <fieldset
+                  className="persona-step"
+                  hidden={step !== 0}
+                  disabled={busy || mediaBusy}
+                >
+                  <legend>Présentation</legend>
+                  <div className="field-row">
+                    <label className="character-field">
+                      Nom *
+                      <input
+                        required
+                        maxLength={100}
+                        value={form.name}
+                        onChange={(e) => update("name", e.target.value)}
+                        placeholder="Comment s’appelle le personnage ?"
+                      />
+                    </label>
+                    <label className="character-field">
+                      Genre
+                      <select
+                        aria-label="Genre"
+                        value={form.gender}
+                        onChange={(e) => {
+                          setForm({
+                            ...form,
+                            gender: e.target.value,
+                            pronouns:
+                              e.target.value === "homme"
+                                ? "il"
+                                : e.target.value === "femme"
+                                  ? "elle"
+                                  : form.pronouns,
+                          });
+                        }}
+                      >
+                        <option value="">Choisir…</option>
+                        <option value="homme">Homme</option>
+                        <option value="femme">Femme</option>
+                      </select>
+                    </label>
+                  </div>
+                  {field(
+                    "description",
+                    "L’essentiel de son histoire · facultatif",
+                    "Ex. 29 ans, guitariste, vient de rejoindre une nouvelle équipe. Quelques faits stables et un objectif suffisent.",
+                    4,
+                  )}
+                  <p className="muted">
+                    Garde ici les faits fondamentaux. Le contexte de sa
+                    rencontre avec ton persona appartient à l’histoire, ses
+                    souvenirs se construiront ensuite.
+                  </p>
+                </fieldset>
+                <fieldset
+                  className="persona-step"
+                  hidden={step !== 1}
+                  disabled={busy || mediaBusy}
+                >
+                  <legend>Sa personnalité</legend>
+                  <CharacterPersonality
+                    value={form.personality}
+                    onChange={(text) => update("personality", text)}
+                    disabled={busy || mediaBusy}
+                  />
+                  <div className="field-row">
+                    {field(
+                      "tone",
+                      "Sa voix · facultatif",
+                      "Naturel, direct, doux…",
+                      2,
+                    )}
+                    {field(
+                      "humor",
+                      "Humour · facultatif",
+                      "Sarcasme léger, humour sec…",
+                      2,
+                    )}
+                  </div>
+                </fieldset>
+                <fieldset
+                  className="persona-step"
+                  hidden={step !== 2}
+                  disabled={busy || mediaBusy}
+                >
+                  <legend>
+                    Apparence et images{" "}
+                    <small>
+                      {mediaDirty ? "Images à enregistrer" : "Facultatif"}
+                    </small>
+                  </legend>
+                  {field(
+                    "appearance",
+                    "Apparence physique",
+                    "Quelques détails stables : silhouette, cheveux, signes distinctifs…",
+                    4,
+                  )}
+                  <CharacterGallery
+                    key={galleryKey}
+                    ref={gallery}
+                    id={detail?.id}
+                    disabled={busy}
+                    onWorking={setMediaBusy}
+                    onPendingChange={setMediaDirty}
+                    onAppearance={(text) => update("appearance", text)}
+                    onChanged={onChanged}
+                  />
+                </fieldset>
+                <fieldset
+                  className="persona-step"
+                  hidden={step !== 3}
+                  disabled={busy || mediaBusy}
+                >
+                  <legend>Valeurs et limites</legend>
+                  <p className="muted">
+                    Ajoute uniquement les éléments qui changent réellement son
+                    comportement. Pas besoin de répéter sa personnalité ou son
+                    histoire.
+                  </p>
+                  {field("pronouns", "Pronoms", "il, elle, iel…", 1)}
+                  <div className="field-row">
+                    {field(
+                      "values",
+                      "Valeurs",
+                      "Exemple : loyauté — tient ses engagements même quand cela devient inconfortable. Choisis 2 ou 3 valeurs et montre comment elles influencent ses décisions.",
+                    )}
+                    {field(
+                      "motivations",
+                      "Motivations",
+                      `Objectif concret : …
 Pourquoi cela compte : …
 Obstacle ou hésitation : …
 Ce qui peut le faire évoluer : …`,
-                )}
-              </div>
-              <div className="field-row">
-                {field(
-                  "responseLength",
-                  "Longueur des réponses",
-                  "1 à 3 phrases",
-                  2,
-                )}
-                {field(
-                  "boundaries",
-                  "Ses limites et refus",
-                  "Ce qu’il ne ferait pas ou ne dirait pas.",
-                )}
-              </div>
-            </details>
-            <details className="character-optional">
-              <summary>
-                Exemples de dialogue{" "}
-                <small>
-                  {form.examples.length
-                    ? `${form.examples.length} enregistré(s) / en cours`
-                    : "Facultatif"}
-                </small>
-              </summary>
-              <p className="muted">
-                Varie les situations : humour, désaccord, affection, moment
-                ordinaire. Chaque exemple reste fictif. Jusqu’à 12 exemples
-                conservés ; un seul au maximum sert au prompt pour limiter son
-                poids.
-              </p>
-              {form.examples.map((example, index) => (
-                <div className="dialogue-example" key={index}>
-                  <div className="memory-top">
-                    <h3>Exemple {index + 1}</h3>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy}
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          examples: form.examples.filter((_, i) => i !== index),
-                        })
-                      }
-                    >
-                      Retirer l’exemple {index + 1}
-                    </button>
+                    )}
                   </div>
-                  {(
-                    [
-                      ["situation", "Situation"],
-                      ["user", "Message du persona"],
-                      ["reply", "Réponse idéale du personnage"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label className="character-field" key={key}>
-                      {label} {index + 1}
-                      <textarea
-                        required
-                        disabled={busy}
-                        maxLength={2000}
-                        rows={3}
-                        value={example[key]}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            examples: form.examples.map((old, i) =>
-                              i === index
-                                ? { ...old, [key]: e.target.value }
-                                : old,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
+                  <div className="field-row">
+                    {field(
+                      "responseLength",
+                      "Longueur des réponses",
+                      "1 à 3 phrases",
+                      2,
+                    )}
+                    {field(
+                      "boundaries",
+                      "Ses limites et refus",
+                      "Ce qu’il ne ferait pas ou ne dirait pas.",
+                    )}
+                  </div>
+                </fieldset>
+                <fieldset
+                  className="persona-step"
+                  hidden={step !== 4}
+                  disabled={busy || mediaBusy}
+                >
+                  <legend>
+                    Exemples de dialogue{" "}
+                    <small>{form.examples.length || "Facultatif"}</small>
+                  </legend>
+                  <p className="muted">
+                    Varie les situations : humour, désaccord, affection, moment
+                    ordinaire. Chaque exemple reste fictif. Jusqu’à 12 exemples
+                    conservés ; un seul au maximum sert au prompt pour limiter
+                    son poids.
+                  </p>
+                  {form.examples.map((example, index) => (
+                    <div className="dialogue-example" key={index}>
+                      <div className="memory-top">
+                        <h3>Exemple {index + 1}</h3>
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              examples: form.examples.filter(
+                                (_, i) => i !== index,
+                              ),
+                            })
+                          }
+                        >
+                          Retirer l’exemple {index + 1}
+                        </button>
+                      </div>
+                      {(
+                        [
+                          ["situation", "Situation"],
+                          ["user", "Message du persona"],
+                          ["reply", "Réponse idéale du personnage"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label className="character-field" key={key}>
+                          {label} {index + 1}
+                          <textarea
+                            required
+                            disabled={busy}
+                            maxLength={2000}
+                            rows={3}
+                            value={example[key]}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                examples: form.examples.map((old, i) =>
+                                  i === index
+                                    ? { ...old, [key]: e.target.value }
+                                    : old,
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
                   ))}
-                </div>
-              ))}
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || form.examples.length >= 12}
-                onClick={() =>
-                  setForm({
-                    ...form,
-                    examples: [
-                      ...form.examples,
-                      { situation: "", user: "", reply: "" },
-                    ],
-                  })
-                }
-              >
-                + Ajouter un exemple
-              </button>
-            </details>
-            <div className="actions">
-              <button disabled={busy || mediaBusy || !form.name.trim()}>
-                {busy ? "Enregistrement…" : "Enregistrer la fiche"}
-              </button>
-              {detail && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy || form.examples.length >= 12}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        examples: [
+                          ...form.examples,
+                          { situation: "", user: "", reply: "" },
+                        ],
+                      })
+                    }
+                  >
+                    + Ajouter un exemple
+                  </button>
+                </fieldset>
+                {detail && (
+                  <fieldset
+                    className="persona-step"
+                    hidden={step !== 5}
+                    disabled={busy || mediaBusy}
+                  >
+                    <legend>Histoires et versions</legend>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={dirty || busy || mediaBusy}
+                        onClick={() => setMode("evolution")}
+                      >
+                        Voir son évolution
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={dirty || busy || mediaBusy}
+                        onClick={() => void prepareStory(detail)}
+                      >
+                        Commencer une histoire
+                      </button>
+                    </div>
+                    {onStory && (
+                      <CharacterStories
+                        characterId={detail.id}
+                        onOpen={onStory}
+                        disabled={dirty || busy || mediaBusy}
+                      />
+                    )}
+                  </fieldset>
+                )}
+              </div>
+            </div>
+            <div className="persona-savebar">
+              <div className="persona-save-status" role="status">
+                <strong>
+                  {dirty
+                    ? "Brouillon modifié"
+                    : detail
+                      ? "Fiche enregistrée"
+                      : "Nouveau personnage"}
+                </strong>
+                <small>
+                  {personalityInvalid
+                    ? "Vérifie sa personnalité."
+                    : "Les anciennes versions restent conservées."}
+                </small>
+              </div>
+              <div className="persona-step-actions">
                 <button
                   type="button"
                   className="secondary"
-                  disabled={
-                    busy ||
-                    mediaBusy ||
-                    mediaDirty ||
-                    JSON.stringify(form) !== JSON.stringify(detail.form)
-                  }
-                  onClick={() => void prepareStory(detail)}
+                  disabled={step === 0 || busy || mediaBusy}
+                  onClick={() => navigateStep(step - 1)}
                 >
-                  Commencer une histoire
+                  ← Précédent
                 </button>
-              )}
-            </div>
-            {notice && (
-              <div className="notice" role="status">
-                {notice}
+                {step < sections.length - 1 && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy || mediaBusy}
+                    onClick={() => navigateStep(step + 1)}
+                  >
+                    Suivant →
+                  </button>
+                )}
+                <button
+                  disabled={
+                    busy || mediaBusy || !form.name.trim() || personalityInvalid
+                  }
+                >
+                  {busy ? "Enregistrement…" : "Enregistrer la fiche"}
+                </button>
               </div>
-            )}
-            <p className="muted">
-              Chaque enregistrement valide une nouvelle version. L’ancienne
-              fiche est conservée. Enregistre tes modifications avant de
-              commencer l’histoire.
-            </p>
+            </div>
           </form>
-          {detail && (
+          {detail && step === 5 && (
             <details>
               <summary>Versions conservées ({detail.versions.length})</summary>
               {detail.versions.map((version) => (
@@ -872,7 +1004,7 @@ Ce qui peut le faire évoluer : …`,
               ))}
             </details>
           )}
-          {preview && detail && (
+          {preview && detail && step === 5 && (
             <section className="memory-card" aria-label="Ancienne version">
               <h3>
                 Version {preview.version} — {preview.form.name}
@@ -934,6 +1066,7 @@ Ce qui peut le faire évoluer : …`,
                 disabled={busy || mediaBusy || mediaDirty}
                 onClick={() => {
                   setForm(preview.form);
+                  navigateStep(0);
                   setNotice(
                     `Version ${preview.version} chargée dans le formulaire. Enregistre la fiche pour confirmer la restauration.`,
                   );

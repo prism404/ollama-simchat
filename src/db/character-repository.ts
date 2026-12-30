@@ -6,6 +6,11 @@ import {
 } from "../memory/memory-types.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { validStoryTime } from "../chat/autonomy.ts";
+import {
+  PERSONALITY_TEXT_LIMIT,
+  splitPersonality,
+  traitConflicts,
+} from "../character/personality.ts";
 
 export type CharacterForm = {
   examples?: { situation: string; user: string; reply: string }[];
@@ -77,9 +82,26 @@ function parseForm(value: unknown): CharacterForm {
   const form = Object.fromEntries(
     fields.map((key) => [
       key,
-      text(body, key, key === "name", key === "name" ? 100 : 8000),
+      text(
+        body,
+        key,
+        key === "name",
+        key === "name"
+          ? 100
+          : key === "personality"
+            ? PERSONALITY_TEXT_LIMIT
+            : 8000,
+      ),
     ]),
   ) as unknown as CharacterForm;
+  const conflicts = traitConflicts(
+    splitPersonality(lines(form.personality).join("\n")).selected,
+  );
+  if (conflicts.length)
+    throw new MemoryWorkflowError(
+      400,
+      `Traits incompatibles : ${conflicts.join(" ; ")}. Retire un trait de chaque paire.`,
+    );
   const examples = [form.exampleSituation, form.exampleUser, form.exampleReply];
   if (examples.some(Boolean) && !examples.every(Boolean))
     throw new MemoryWorkflowError(

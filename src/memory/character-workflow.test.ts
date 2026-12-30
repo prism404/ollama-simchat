@@ -12,7 +12,6 @@ import {
   composeTraits,
   CHARACTER_PRESETS,
   TRAIT_GROUPS,
-  MAX_TRAITS,
   oppositeTraits,
   canToggleTrait,
 } from "../../web/src/character-personality.ts";
@@ -71,7 +70,8 @@ test("personnalité rapide : archétype modifiable, nuances conservées et compo
   const custom = "Il apprécie les longues promenades.";
   const initial = applyPreset(custom, "slow-burn");
   assert.equal(splitPersonality(initial).selected.length, 5);
-  const changed = toggleTrait(initial, "outgoing");
+  assert.equal(toggleTrait(initial, "outgoing"), initial);
+  const changed = toggleTrait(toggleTrait(initial, "reserved"), "outgoing");
   assert.equal(splitPersonality(changed).custom, custom);
   assert.ok(splitPersonality(changed).selected.includes("outgoing"));
   assert.ok(!splitPersonality(changed).selected.includes("reserved"));
@@ -105,32 +105,39 @@ test("personnalité rapide : archétype modifiable, nuances conservées et compo
   assert.ok(!prompt.includes("Slow burn"));
 });
 
-test("traits : cinq au total, choix compatibles dans une même catégorie et remplacement des seuls opposés", () => {
+test("traits : sélection sans plafond et blocage explicite des opposés", () => {
   const custom = "Il apprécie les longues promenades.";
   const ids = ["reserved", "observant", "sarcastic", "discreet", "playful"];
   const value = composeTraits(ids, custom);
   assert.deepEqual(new Set(splitPersonality(value).selected), new Set(ids));
-  assert.equal(toggleTrait(value, "empathetic"), value);
-  assert.equal(canToggleTrait(ids, "empathetic"), false);
-  assert.equal(canToggleTrait(ids, "outgoing"), true);
+  assert.equal(
+    splitPersonality(toggleTrait(value, "empathetic")).selected.length,
+    6,
+  );
+  assert.equal(canToggleTrait(ids, "empathetic"), true);
+  assert.equal(canToggleTrait(ids, "outgoing"), false);
   assert.equal(canToggleTrait(ids, "reserved"), true);
-  const replacement = toggleTrait(value, "outgoing");
+  assert.equal(toggleTrait(value, "outgoing"), value);
+  const replacement = toggleTrait(toggleTrait(value, "reserved"), "outgoing");
   assert.deepEqual(
     new Set(splitPersonality(replacement).selected),
     new Set(["outgoing", "observant", "sarcastic", "discreet", "playful"]),
   );
-  const second = toggleTrait(replacement, "expressive");
+  const second = toggleTrait(
+    toggleTrait(replacement, "discreet"),
+    "expressive",
+  );
   assert.ok(splitPersonality(second).selected.includes("playful"));
   assert.ok(!splitPersonality(second).selected.includes("discreet"));
   const removed = toggleTrait(second, "sarcastic");
   const added = toggleTrait(removed, "empathetic");
-  assert.equal(splitPersonality(added).selected.length, MAX_TRAITS);
+  assert.equal(splitPersonality(added).selected.length, 5);
   assert.equal(splitPersonality(added).custom, custom);
   assert.equal(toggleTrait(value, "unknown"), value);
   assert.equal(
     splitPersonality(composeTraits([...ids, "empathetic", "reserved"], custom))
       .selected.length,
-    MAX_TRAITS,
+    6,
   );
   const catalog = TRAIT_GROUPS.flatMap((g) =>
     g.options.map((o) => ({ id: o.id, text: o.text })),
@@ -148,7 +155,7 @@ test("traits : cinq au total, choix compatibles dans une même catégorie et rem
       assert.deepEqual(
         splitPersonality(toggleTrait(composeTraits([id], custom), other))
           .selected,
-        [other],
+        [id],
       );
     }
   }
@@ -164,17 +171,39 @@ test("traits : cinq au total, choix compatibles dans une même catégorie et rem
   }
   const created = saveCharacter({ name: "Profil combiné", personality: added });
   assert.equal(getCharacter(created.id).form.personality, added);
+  const allCompatible = composeTraits(
+    catalog.map((o) => o.id),
+    custom,
+  );
+  assert.ok(splitPersonality(allCompatible).selected.length > 30);
+  const many = saveCharacter({
+    name: "Profil riche",
+    personality: allCompatible,
+  });
+  assert.equal(getCharacter(many.id).form.personality, allCompatible);
+  const conflicting = catalog
+    .filter((o) => ["reserved", "outgoing"].includes(o.id))
+    .map((o) => o.text)
+    .join("\n");
+  assert.throws(
+    () => saveCharacter({ name: "Contradiction", personality: conflicting }),
+    /Traits incompatibles/,
+  );
 });
 
 test("défauts : possessivité et obsession compatibles avec la pudeur ; seuls les traits sélectionnés entrent dans le prompt", () => {
   const ids = ["possessive", "obsessive", "discreet", "jealous", "distrustful"];
   const value = composeTraits(ids, "");
   assert.deepEqual(new Set(splitPersonality(value).selected), new Set(ids));
-  assert.equal(toggleTrait(value, "controlling"), value);
-  const changed = toggleTrait(value, "trusting");
+  assert.equal(
+    splitPersonality(toggleTrait(value, "controlling")).selected.length,
+    6,
+  );
+  assert.equal(toggleTrait(value, "trusting"), value);
+  const changed = toggleTrait(toggleTrait(value, "distrustful"), "trusting");
   assert.ok(!splitPersonality(changed).selected.includes("distrustful"));
   assert.ok(splitPersonality(changed).selected.includes("possessive"));
-  assert.equal(splitPersonality(changed).selected.length, MAX_TRAITS);
+  assert.equal(splitPersonality(changed).selected.length, 5);
   const character = saveCharacter({
     name: "Profil nuancé",
     personality: value,
