@@ -19,6 +19,28 @@ const empty = {
   privateKnowledge: "",
   mainKnowledge: "",
 };
+function CastIcon({ action }: { action: "memory" | "edit" | "archive" }) {
+  const paths = {
+    memory: "M6 4h12v17l-6-4-6 4z",
+    edit: "m14 5 5 5M4 20l5-1L20 8l-5-5L4 14z",
+    archive: "M4 4h16v5H4zM6 9v11h12V9m-8 4h4",
+  };
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[action]} />
+    </svg>
+  );
+}
 export function SecondaryCast({
   conversationId,
   disabled,
@@ -34,7 +56,8 @@ export function SecondaryCast({
     [editing, setEditing] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [show, setShow] = useState(false);
+    [show, setShow] = useState(false),
+    [loading, setLoading] = useState(true);
   const path = `/api/conversations/${conversationId}/secondary-cast`;
   useEffect(() => {
     let active = true;
@@ -44,6 +67,9 @@ export function SecondaryCast({
       })
       .catch((e) => {
         if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -63,19 +89,22 @@ export function SecondaryCast({
       setBusy(false);
     }
   }
+  const activeActors = actors.filter((a) => !a.archived);
+  const presentCount = activeActors.filter(
+    (a) => a.presentSince !== null,
+  ).length;
   return (
     <section className="secondary-cast-panel">
       <div className="secondary-cast-heading">
         <div>
           <h2>Personnages secondaires</h2>
           <p className="muted">
-            Leur présence et leurs connaissances restent propres à cette
-            histoire.
+            {activeActors.length} personnage(s) · {presentCount} dans la scène
           </p>
         </div>
         <button
           type="button"
-          className="secondary"
+          className={show ? "secondary" : ""}
           disabled={disabled || busy}
           onClick={() => {
             setEditing(null);
@@ -91,63 +120,103 @@ export function SecondaryCast({
           {error}
         </p>
       )}
-      {actors
-        .filter((a) => !a.archived)
-        .map((a) => (
-          <div key={a.id}>
+      {loading && (
+        <p className="muted" role="status">
+          Chargement…
+        </p>
+      )}
+      {!loading && !error && !activeActors.length && !show && (
+        <div className="cast-empty">
+          <strong>Une histoire à plusieurs</strong>
+          <p>
+            Ajoute un collègue, un ami ou un proche, puis indique quand il
+            rejoint la scène.
+          </p>
+        </div>
+      )}
+      <div className="secondary-cast-grid">
+        {activeActors.map((a) => (
+          <div
+            className={
+              learningActor === a.id
+                ? "secondary-cast-item expanded"
+                : "secondary-cast-item"
+            }
+            key={a.id}
+          >
             <div className="secondary-cast-row">
-              <div>
-                <strong>{a.name}</strong>
-                <p className="muted">{a.publicRole || "Rôle non renseigné"}</p>
+              <div className="cast-identity">
+                <span className="cast-avatar" aria-hidden="true">
+                  {Array.from(a.name.trim())[0]?.toUpperCase() || "?"}
+                </span>
+                <div>
+                  <strong>{a.name}</strong>
+                  <p className="muted">
+                    {a.publicRole || "Rôle non renseigné"}
+                  </p>
+                </div>
               </div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={a.presentSince !== null}
-                  disabled={disabled || busy}
-                  onChange={(e) =>
-                    void save({ id: a.id, present: e.target.checked })
-                  }
-                />{" "}
-                Dans la scène
-              </label>
-              <button
-                type="button"
-                className="secondary"
-                disabled={disabled || busy}
-                onClick={() =>
-                  setLearningActor(learningActor === a.id ? null : a.id)
-                }
-                aria-expanded={learningActor === a.id}
-              >
-                Souvenirs
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={disabled || busy}
-                onClick={() => {
-                  setEditing(a.id);
-                  setForm({
-                    name: a.name,
-                    publicRole: a.publicRole,
-                    personality: a.personality,
-                    privateKnowledge: a.privateKnowledge,
-                    mainKnowledge: a.mainKnowledge,
-                  });
-                  setShow(true);
-                }}
-              >
-                Modifier
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={disabled || busy}
-                onClick={() => void save({ id: a.id, archived: true })}
-              >
-                Archiver
-              </button>
+              <div className="cast-card-footer">
+                <label
+                  className="cast-presence"
+                  data-present={a.presentSince !== null}
+                >
+                  <input
+                    type="checkbox"
+                    checked={a.presentSince !== null}
+                    disabled={disabled || busy}
+                    onChange={(e) =>
+                      void save({ id: a.id, present: e.target.checked })
+                    }
+                  />{" "}
+                  {a.presentSince !== null ? "Dans la scène" : "Absent"}
+                </label>
+                <div className="cast-actions">
+                  <button
+                    type="button"
+                    className="secondary cast-icon-button"
+                    title="Souvenirs"
+                    aria-label={`Souvenirs de ${a.name}`}
+                    disabled={disabled || busy}
+                    onClick={() =>
+                      setLearningActor(learningActor === a.id ? null : a.id)
+                    }
+                    aria-expanded={learningActor === a.id}
+                  >
+                    <CastIcon action="memory" />
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary cast-icon-button"
+                    title="Modifier"
+                    aria-label={`Modifier ${a.name}`}
+                    disabled={disabled || busy}
+                    onClick={() => {
+                      setEditing(a.id);
+                      setForm({
+                        name: a.name,
+                        publicRole: a.publicRole,
+                        personality: a.personality,
+                        privateKnowledge: a.privateKnowledge,
+                        mainKnowledge: a.mainKnowledge,
+                      });
+                      setShow(true);
+                    }}
+                  >
+                    <CastIcon action="edit" />
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary cast-icon-button"
+                    title="Archiver"
+                    aria-label={`Archiver ${a.name}`}
+                    disabled={disabled || busy}
+                    onClick={() => void save({ id: a.id, archived: true })}
+                  >
+                    <CastIcon action="archive" />
+                  </button>
+                </div>
+              </div>
             </div>
             {learningActor === a.id && (
               <SecondaryLearning
@@ -160,9 +229,10 @@ export function SecondaryCast({
             )}
           </div>
         ))}
+      </div>
       {show && (
         <form
-          className="character-form"
+          className="character-form cast-form"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await save({ ...form, ...(editing ? { id: editing } : {}) })) {
@@ -172,64 +242,91 @@ export function SecondaryCast({
             }
           }}
         >
-          <label>
-            Nom *
-            <input
-              required
-              maxLength={80}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </label>
-          <label>
-            Rôle public (connu du personnage principal)
-            <input
-              maxLength={300}
-              value={form.publicRole}
-              onChange={(e) => setForm({ ...form, publicRole: e.target.value })}
-            />
-          </label>
-          <label>
-            Personnalité du secondaire
-            <textarea
-              rows={3}
-              maxLength={800}
-              value={form.personality}
-              onChange={(e) =>
-                setForm({ ...form, personality: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Ce qu’il sait · privé
-            <textarea
-              rows={4}
-              maxLength={1500}
-              placeholder="Ses informations, secrets et croyances. Non transmis au principal."
-              value={form.privateKnowledge}
-              onChange={(e) =>
-                setForm({ ...form, privateKnowledge: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Ce que le principal sait de lui
-            <textarea
-              rows={3}
-              maxLength={500}
-              value={form.mainKnowledge}
-              onChange={(e) =>
-                setForm({ ...form, mainKnowledge: e.target.value })
-              }
-            />
-          </label>
-          <button disabled={disabled || busy} type="submit">
-            Enregistrer
-          </button>
+          <fieldset disabled={disabled || busy}>
+            <legend>
+              {editing
+                ? "Modifier le personnage secondaire"
+                : "Nouveau personnage secondaire"}
+            </legend>
+            <div className="story-fields-grid">
+              <label>
+                Nom *
+                <input
+                  required
+                  maxLength={80}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </label>
+              <label>
+                Rôle public (connu du personnage principal)
+                <input
+                  maxLength={300}
+                  value={form.publicRole}
+                  onChange={(e) =>
+                    setForm({ ...form, publicRole: e.target.value })
+                  }
+                />
+              </label>
+              <label className="story-field-wide">
+                Personnalité du secondaire
+                <textarea
+                  rows={3}
+                  maxLength={800}
+                  value={form.personality}
+                  onChange={(e) =>
+                    setForm({ ...form, personality: e.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Ce qu’il sait · privé
+                <textarea
+                  rows={3}
+                  maxLength={1500}
+                  placeholder="Ses informations, secrets et croyances. Non transmis au principal."
+                  value={form.privateKnowledge}
+                  onChange={(e) =>
+                    setForm({ ...form, privateKnowledge: e.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Ce que le principal sait de lui
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={form.mainKnowledge}
+                  onChange={(e) =>
+                    setForm({ ...form, mainKnowledge: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <div className="story-save-row">
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  setShow(false);
+                  setEditing(null);
+                  setForm(empty);
+                }}
+              >
+                Annuler
+              </button>
+              <button
+                disabled={disabled || busy || !form.name.trim()}
+                type="submit"
+              >
+                Enregistrer
+              </button>
+            </div>
+          </fieldset>
         </form>
       )}
       {!!actors.filter((a) => a.archived).length && (
-        <details>
+        <details className="cast-archive">
           <summary>Secondaires archivés</summary>
           {actors
             .filter((a) => a.archived)

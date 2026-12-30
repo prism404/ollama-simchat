@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Avatar, type AvatarCrop } from "./Avatar";
+import { createPortal } from "react-dom";
+import type { AvatarCrop } from "./Avatar";
 import { StorySummary } from "./StorySummary";
 import { Flashbacks } from "./Flashbacks";
 import { AutonomyPanel } from "./AutonomyPanel";
@@ -49,7 +50,41 @@ const emptyCurrent: Current = {
   atmosphere: "",
   summary: "",
 };
+const sections = [
+  {
+    id: "current",
+    label: "Scène actuelle",
+    icon: "M3 5h18v14H3zM7 15l4-4 3 3 3-4",
+  },
+  {
+    id: "cast",
+    label: "Personnages secondaires",
+    icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  },
+  {
+    id: "setup",
+    label: "Point de départ",
+    icon: "M12 22s7-6 7-13a7 7 0 1 0-14 0c0 7 7 13 7 13Z M12 9h.01",
+  },
+  {
+    id: "timeline",
+    label: "Agenda et temps",
+    icon: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16",
+  },
+  {
+    id: "flashbacks",
+    label: "Flashbacks",
+    icon: "M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l3 2",
+  },
+  {
+    id: "summary",
+    label: "Synthèses",
+    icon: "M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4",
+  },
+] as const;
+type StorySection = (typeof sections)[number]["id"];
 export function StoryEditor({
+  headerActions,
   conversationId,
   onBack,
   onChanged,
@@ -57,6 +92,7 @@ export function StoryEditor({
   onOpenConversation,
   model = "",
 }: {
+  headerActions?: HTMLElement | null;
   conversationId: number;
   onBack: () => void;
   onChanged: () => Promise<void>;
@@ -72,6 +108,15 @@ export function StoryEditor({
     [notice, setNotice] = useState("");
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [castRevision, setCastRevision] = useState(0);
+  const [section, setSection] = useState<StorySection>("current");
+  const [visited, setVisited] = useState<StorySection[]>(["current"]);
+  const chooseSection = (next: StorySection) => {
+    setSection(next);
+    setVisited((previous) =>
+      previous.includes(next) ? previous : [...previous, next],
+    );
+    setNotice("");
+  };
   const path = `/api/conversations/${conversationId}/story`;
   useEffect(() => {
     let active = true;
@@ -95,12 +140,14 @@ export function StoryEditor({
       active = false;
     };
   }, [path]);
-  const dirty =
+  const setupDirty =
     !!data &&
-    (JSON.stringify(setup) !==
-      JSON.stringify(data.initial?.form ?? emptySetup) ||
-      JSON.stringify(current) !==
-        JSON.stringify(data.current?.form ?? emptyCurrent));
+    JSON.stringify(setup) !== JSON.stringify(data.initial?.form ?? emptySetup);
+  const currentDirty =
+    !!data &&
+    JSON.stringify(current) !==
+      JSON.stringify(data.current?.form ?? emptyCurrent);
+  const dirty = setupDirty || currentDirty;
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -147,33 +194,13 @@ export function StoryEditor({
     )
       onBack();
   }
-  return (
-    <section>
+  const actions = (
+    <div className="story-header-actions">
       <button
-        className="text-button"
-        disabled={busy || summaryBusy}
-        onClick={leave}
-      >
-        ← Revenir à la conversation
-      </button>
-      <h2>Histoire et continuité</h2>
-      <p>
-        Tu peux poursuivre cette même histoire aussi longtemps que tu le
-        souhaites. Le point de départ reste distinct de ce qui se passe
-        maintenant.
-      </p>
-      {error && (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
-        </div>
-      )}
-      <button
-        className="secondary"
+        type="button"
+        className="secondary story-refresh"
+        title="Actualiser l’histoire"
+        aria-label="Actualiser l’histoire"
         disabled={busy || summaryBusy}
         onClick={async () => {
           if (
@@ -185,11 +212,13 @@ export function StoryEditor({
             return;
           setBusy(true);
           setError("");
+          setNotice("");
           try {
             const next = await request<Data>(path);
             setData(next);
             setSetup(next.initial?.form ?? emptySetup);
             setCurrent(next.current?.form ?? emptyCurrent);
+            setCastRevision((r) => r + 1);
           } catch (e) {
             setError((e as Error).message);
           } finally {
@@ -197,249 +226,385 @@ export function StoryEditor({
           }
         }}
       >
-        Actualiser l’histoire
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 11a8 8 0 1 0-2 6m2-13v7h-7" />
+        </svg>
       </button>
+      <button
+        type="button"
+        className="secondary"
+        disabled={busy || summaryBusy}
+        onClick={leave}
+      >
+        ← Conversation
+      </button>
+    </div>
+  );
+  return (
+    <section className="story-editor">
+      {headerActions ? createPortal(actions, headerActions) : actions}
+      <nav className="story-section-nav" aria-label="Sections de l’histoire">
+        {sections.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            aria-pressed={section === item.id}
+            className={
+              section === item.id
+                ? "story-section-link active"
+                : "story-section-link"
+            }
+            onClick={() => chooseSection(item.id)}
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={item.icon} />
+            </svg>
+            <span>{item.label}</span>
+            {((item.id === "setup" && setupDirty) ||
+              (item.id === "current" && currentDirty)) && (
+              <span
+                className="story-dirty-dot"
+                title="Brouillon non enregistré"
+                aria-label="Brouillon non enregistré"
+              />
+            )}
+          </button>
+        ))}
+      </nav>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+      {!data && busy && (
+        <p className="muted" role="status">
+          Chargement de l’histoire…
+        </p>
+      )}
       {data && (
         <>
-          <div className="story-participants">
-            <Avatar
-              src={data.personaAvatarUrl}
-              name={data.personaName}
-              crop={data.personaAvatarCrop}
-              className="persona-list-avatar"
-            />
-            <span>
-              {data.characterName} · {data.personaName}
-            </span>
+          {visited.includes("flashbacks") && (
+            <div
+              className="story-section-content"
+              hidden={section !== "flashbacks"}
+            >
+              <Flashbacks
+                key={castRevision}
+                conversationId={conversationId}
+                disabled={busy || summaryBusy}
+                onOpen={async (id) => {
+                  if (
+                    !dirty ||
+                    window.confirm(
+                      "Quitter cette histoire sans enregistrer les modifications ?",
+                    )
+                  )
+                    await onOpenConversation(id);
+                }}
+              />
+            </div>
+          )}
+          {visited.includes("summary") && (
+            <div
+              className="story-section-content"
+              hidden={section !== "summary"}
+            >
+              <StorySummary
+                conversationId={conversationId}
+                model={model}
+                disabled={busy}
+                onBusy={setSummaryBusy}
+              />
+            </div>
+          )}
+          {visited.includes("timeline") && (
+            <div
+              className="story-section-content"
+              hidden={section !== "timeline"}
+            >
+              <AutonomyPanel
+                conversationId={conversationId}
+                disabled={busy || summaryBusy}
+                onTimeskip={() => {
+                  setCastRevision((r) => r + 1);
+                  onTimeskip?.();
+                }}
+              />
+            </div>
+          )}
+          {visited.includes("cast") && (
+            <div className="story-section-content" hidden={section !== "cast"}>
+              <SecondaryCast
+                model={model}
+                key={castRevision}
+                conversationId={conversationId}
+                disabled={busy || summaryBusy}
+              />
+            </div>
+          )}
+          <div
+            className="story-section-content story-form-section"
+            hidden={section !== "setup"}
+          >
+            <form
+              className="character-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save("setup");
+              }}
+            >
+              <fieldset disabled={busy || summaryBusy}>
+                <legend>Point de départ</legend>
+                <p className="muted">
+                  Corrige le contexte initial sans recommencer la conversation.
+                  Le persona associé reste le même. Une nouvelle version est
+                  conservée à chaque enregistrement.
+                </p>
+                <div className="story-fields-grid">
+                  {(
+                    [
+                      ["title", "Titre de l’histoire"],
+                      ["relationship", "Relation initiale"],
+                      ["location", "Lieu de départ"],
+                      ["initialContext", "Leur histoire avant cette rencontre"],
+                      ["scene", "Première scène"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      className={`character-field ${key === "title" || key === "initialContext" || key === "scene" ? "story-field-wide" : ""}`}
+                      key={key}
+                    >
+                      {label}
+                      {key === "title" ? (
+                        <input
+                          aria-label={label}
+                          required
+                          maxLength={200}
+                          value={setup[key]}
+                          onChange={(e) =>
+                            setSetup({ ...setup, [key]: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <textarea
+                          aria-label={label}
+                          rows={
+                            key === "initialContext"
+                              ? 5
+                              : key === "scene"
+                                ? 3
+                                : 2
+                          }
+                          maxLength={8000}
+                          value={setup[key]}
+                          onChange={(e) =>
+                            setSetup({ ...setup, [key]: e.target.value })
+                          }
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <div className="story-save-row">
+                  <small>
+                    {setupDirty
+                      ? "Modifications non enregistrées"
+                      : `Version ${data.initial?.version ?? 0}`}
+                  </small>
+                  <button
+                    disabled={
+                      busy || summaryBusy || !setup.title.trim() || !setupDirty
+                    }
+                  >
+                    Enregistrer le point de départ
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+            <details className="story-version-history">
+              <summary>
+                Historique du point de départ ({data.initialVersions.length})
+              </summary>
+              {data.initialVersions.map((item) => (
+                <details className="memory-card" key={item.version}>
+                  <summary>
+                    Version {item.version} · {item.createdAt}
+                  </summary>
+                  {Object.entries(item.form).map(([key, value]) => (
+                    <p className="preserve" key={key}>
+                      <strong>
+                        {
+                          (
+                            {
+                              title: "Titre",
+                              relationship: "Relation initiale",
+                              initialContext: "Passé commun",
+                              location: "Lieu de départ",
+                              scene: "Première scène",
+                            } as Record<string, string>
+                          )[key]
+                        }
+                      </strong>
+                      <br />
+                      {value || "Non renseigné"}
+                    </p>
+                  ))}
+                  <button
+                    className="secondary"
+                    disabled={busy || summaryBusy}
+                    onClick={() => {
+                      setSetup(item.form);
+                      setNotice(
+                        `Version ${item.version} chargée dans le brouillon du point de départ. Enregistre pour confirmer la restauration.`,
+                      );
+                    }}
+                  >
+                    Recharger le point de départ version {item.version}
+                  </button>
+                </details>
+              ))}
+            </details>
           </div>
-          <Flashbacks
-            key={castRevision}
-            conversationId={conversationId}
-            disabled={busy || summaryBusy}
-            onOpen={async (id) => {
-              if (
-                !dirty ||
-                window.confirm(
-                  "Quitter cette histoire sans enregistrer les modifications ?",
-                )
-              )
-                await onOpenConversation(id);
-            }}
-          />
-          <StorySummary
-            conversationId={conversationId}
-            model={model}
-            disabled={busy}
-            onBusy={setSummaryBusy}
-          />
-          <AutonomyPanel
-            conversationId={conversationId}
-            disabled={busy || summaryBusy}
-            onTimeskip={() => {
-              setCastRevision((r) => r + 1);
-              onTimeskip?.();
-            }}
-          />
-          <SecondaryCast
-            model={model}
-            key={castRevision}
-            conversationId={conversationId}
-            disabled={busy || summaryBusy}
-          />
-          <form
-            className="character-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save("setup");
-            }}
+          <div
+            className="story-section-content story-form-section"
+            hidden={section !== "current"}
           >
-            <fieldset disabled={busy || summaryBusy}>
-              <legend>Point de départ</legend>
-              <p className="muted">
-                Corrige le contexte initial sans recommencer la conversation. Le
-                persona associé reste le même. Une nouvelle version est
-                conservée à chaque enregistrement.
-              </p>
-              {(
-                [
-                  ["title", "Titre de l’histoire"],
-                  ["relationship", "Relation initiale"],
-                  ["initialContext", "Leur histoire avant cette rencontre"],
-                  ["location", "Lieu de départ"],
-                  ["scene", "Première scène"],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="character-field" key={key}>
-                  {label}
-                  {key === "title" ? (
-                    <input
-                      aria-label={label}
-                      required
-                      maxLength={200}
-                      value={setup[key]}
-                      onChange={(e) =>
-                        setSetup({ ...setup, [key]: e.target.value })
-                      }
-                    />
-                  ) : (
-                    <textarea
-                      aria-label={label}
-                      rows={key === "initialContext" ? 8 : 4}
-                      maxLength={8000}
-                      value={setup[key]}
-                      onChange={(e) =>
-                        setSetup({ ...setup, [key]: e.target.value })
-                      }
-                    />
-                  )}
-                </label>
+            <form
+              className="character-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save("current");
+              }}
+            >
+              <fieldset disabled={busy || summaryBusy}>
+                <legend>Scène actuelle</legend>
+                <p className="muted">
+                  À mettre à jour aux moments importants, pas après chaque
+                  message. Ce suivi concerne cette histoire ; les bilans de
+                  personnalité restent dans Évolution.
+                </p>
+                <div className="story-fields-grid">
+                  {(
+                    [
+                      ["location", "Lieu actuel"],
+                      ["atmosphere", "Atmosphère"],
+                      ["scene", "Situation en cours"],
+                      [
+                        "socialContext",
+                        "Personnes présentes et degré d’intimité",
+                      ],
+                      ["summary", "Récapitulatif de continuité"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      className={`character-field ${key === "summary" ? "story-field-wide" : ""}`}
+                      key={key}
+                    >
+                      {label}
+                      <textarea
+                        aria-label={label}
+                        rows={key === "summary" ? 5 : key === "scene" ? 3 : 2}
+                        maxLength={8000}
+                        value={current[key] ?? ""}
+                        placeholder={
+                          key === "summary"
+                            ? "Faits importants déjà joués, décisions, promesses, changements de relation et questions encore ouvertes. Ne transforme pas une supposition en fait."
+                            : key === "socialContext"
+                              ? "Ex. réunion avec les collègues : échanges professionnels ; seuls après leur départ."
+                              : undefined
+                        }
+                        onChange={(e) =>
+                          setCurrent({ ...current, [key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <p className="muted">
+                  Le récapitulatif manuel complète les souvenirs et les
+                  synthèses validées. L’archive intégrale reste intacte.
+                </p>
+                <div className="story-save-row">
+                  <small>
+                    {currentDirty
+                      ? "Modifications non enregistrées"
+                      : `Version ${data.current?.version ?? 0}`}
+                  </small>
+                  <button disabled={busy || summaryBusy || !currentDirty}>
+                    Enregistrer le suivi actuel
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+            <details className="story-version-history">
+              <summary>
+                Historique du suivi ({data.currentVersions.length})
+              </summary>
+              {data.currentVersions.map((item) => (
+                <details className="memory-card" key={item.version}>
+                  <summary>
+                    Version {item.version} · {item.createdAt}
+                  </summary>
+                  {Object.entries(item.form).map(([key, value]) => (
+                    <p className="preserve" key={key}>
+                      <strong>
+                        {
+                          (
+                            {
+                              location: "Lieu actuel",
+                              scene: "Situation",
+                              atmosphere: "Atmosphère",
+                              socialContext: "Contexte social",
+                              summary: "Récapitulatif",
+                            } as Record<string, string>
+                          )[key]
+                        }
+                      </strong>
+                      <br />
+                      {value || "Non renseigné"}
+                    </p>
+                  ))}
+                  <button
+                    className="secondary"
+                    disabled={busy || summaryBusy}
+                    onClick={() => {
+                      setCurrent(item.form);
+                      setNotice(
+                        `Version ${item.version} chargée dans le brouillon du suivi. Enregistre pour confirmer.`,
+                      );
+                    }}
+                  >
+                    Recharger le suivi version {item.version}
+                  </button>
+                </details>
               ))}
-              <button disabled={busy || summaryBusy || !setup.title.trim()}>
-                Enregistrer le point de départ
-              </button>
-            </fieldset>
-          </form>
-          <details>
-            <summary>
-              Historique du point de départ ({data.initialVersions.length})
-            </summary>
-            {data.initialVersions.map((item) => (
-              <details className="memory-card" key={item.version}>
-                <summary>
-                  Version {item.version} · {item.createdAt}
-                </summary>
-                {Object.entries(item.form).map(([key, value]) => (
-                  <p className="preserve" key={key}>
-                    <strong>
-                      {
-                        (
-                          {
-                            title: "Titre",
-                            relationship: "Relation initiale",
-                            initialContext: "Passé commun",
-                            location: "Lieu de départ",
-                            scene: "Première scène",
-                          } as Record<string, string>
-                        )[key]
-                      }
-                    </strong>
-                    <br />
-                    {value || "Non renseigné"}
-                  </p>
-                ))}
-                <button
-                  className="secondary"
-                  disabled={busy || summaryBusy}
-                  onClick={() => {
-                    setSetup(item.form);
-                    setNotice(
-                      `Version ${item.version} chargée dans le brouillon du point de départ. Enregistre pour confirmer la restauration.`,
-                    );
-                  }}
-                >
-                  Recharger le point de départ version {item.version}
-                </button>
-              </details>
-            ))}
-          </details>
-          <form
-            className="character-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save("current");
-            }}
-          >
-            <fieldset disabled={busy || summaryBusy}>
-              <legend>Où en est l’histoire maintenant ?</legend>
-              <p className="muted">
-                À mettre à jour aux moments importants, pas après chaque
-                message. Ce suivi concerne cette histoire ; les bilans de
-                personnalité restent dans Évolution.
-              </p>
-              {(
-                [
-                  ["location", "Lieu actuel"],
-                  ["scene", "Situation en cours"],
-                  ["atmosphere", "Atmosphère"],
-                  ["socialContext", "Personnes présentes et degré d’intimité"],
-                  ["summary", "Récapitulatif de continuité"],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="character-field" key={key}>
-                  {label}
-                  <textarea
-                    aria-label={label}
-                    rows={key === "summary" ? 10 : 4}
-                    maxLength={8000}
-                    value={current[key] ?? ""}
-                    placeholder={
-                      key === "summary"
-                        ? "Faits importants déjà joués, décisions, promesses, changements de relation et questions encore ouvertes. Ne transforme pas une supposition en fait."
-                        : key === "socialContext"
-                          ? "Ex. réunion avec les collègues : échanges professionnels ; seuls après leur départ."
-                          : undefined
-                    }
-                    onChange={(e) =>
-                      setCurrent({ ...current, [key]: e.target.value })
-                    }
-                  />
-                </label>
-              ))}
-              <p className="muted">
-                Le modèle reçoit les 12 derniers messages, une sélection de
-                souvenirs validés et ce récapitulatif enregistré. L’archive
-                complète reste consultable, mais n’est pas envoyée à chaque
-                réponse. Le récapitulatif manuel reste distinct des synthèses
-                générées et validées ci-dessus.
-              </p>
-              <button disabled={busy || summaryBusy}>
-                Enregistrer le suivi actuel
-              </button>
-            </fieldset>
-          </form>
-          <details>
-            <summary>
-              Historique du suivi ({data.currentVersions.length})
-            </summary>
-            {data.currentVersions.map((item) => (
-              <details className="memory-card" key={item.version}>
-                <summary>
-                  Version {item.version} · {item.createdAt}
-                </summary>
-                {Object.entries(item.form).map(([key, value]) => (
-                  <p className="preserve" key={key}>
-                    <strong>
-                      {
-                        (
-                          {
-                            location: "Lieu actuel",
-                            scene: "Situation",
-                            atmosphere: "Atmosphère",
-                            socialContext: "Contexte social",
-                            summary: "Récapitulatif",
-                          } as Record<string, string>
-                        )[key]
-                      }
-                    </strong>
-                    <br />
-                    {value || "Non renseigné"}
-                  </p>
-                ))}
-                <button
-                  className="secondary"
-                  disabled={busy || summaryBusy}
-                  onClick={() => {
-                    setCurrent(item.form);
-                    setNotice(
-                      `Version ${item.version} chargée dans le brouillon du suivi. Enregistre pour confirmer.`,
-                    );
-                  }}
-                >
-                  Recharger le suivi version {item.version}
-                </button>
-              </details>
-            ))}
-          </details>
+            </details>
+          </div>
         </>
       )}
     </section>

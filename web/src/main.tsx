@@ -1256,7 +1256,11 @@ function App() {
       </aside>
       <main
         className={
-          tab === "chat" && selected !== null ? "chat-view" : "workspace-view"
+          tab === "chat" && selected !== null
+            ? "chat-view"
+            : tab === "story" && selected !== null
+              ? "workspace-view story-view"
+              : "workspace-view"
         }
       >
         <header
@@ -1265,11 +1269,13 @@ function App() {
               ? "page-header personas-header"
               : tab === "chat" && selected !== null
                 ? "page-header compact-chat-header"
-                : "page-header"
+                : tab === "story" && selected !== null
+                  ? "page-header compact-chat-header story-page-header"
+                  : "page-header"
           }
         >
           <div className="page-heading">
-            {tab === "chat" && activeCharacter && (
+            {(tab === "chat" || tab === "story") && activeCharacter && (
               <Avatar
                 name={activeCharacter.name}
                 src={activeCharacter.avatarUrl}
@@ -1278,15 +1284,16 @@ function App() {
               />
             )}
             <div className="page-heading-text">
-              {tab !== "personas" && !(tab === "chat" && selected !== null) && (
-                <span className="eyebrow">
-                  {tab === "diagnostics"
-                    ? "PARAMÈTRES"
-                    : tab === "characters"
-                      ? "PERSONNAGES"
-                      : current?.storyTitle || "TON ESPACE"}
-                </span>
-              )}
+              {tab !== "personas" &&
+                !((tab === "chat" || tab === "story") && selected !== null) && (
+                  <span className="eyebrow">
+                    {tab === "diagnostics"
+                      ? "PARAMÈTRES"
+                      : tab === "characters"
+                        ? "PERSONNAGES"
+                        : current?.storyTitle || "TON ESPACE"}
+                  </span>
+                )}
               <h1>
                 {tab === "chat"
                   ? characterName || "Choisis un personnage"
@@ -1295,7 +1302,7 @@ function App() {
                     : tab === "characters"
                       ? "Les personnages"
                       : tab === "story"
-                        ? "L’histoire"
+                        ? current?.storyTitle || "Histoire et continuité"
                         : tab === "diagnostics"
                           ? "Diagnostics"
                           : "Les souvenirs"}
@@ -1308,6 +1315,15 @@ function App() {
                   {current.storyTime &&
                     ` · ${current.storyTime.replace("T", " ")}`}
                   {current.status !== "active" ? " · Lecture seule" : ""}
+                </p>
+              )}
+              {tab === "story" && current && (
+                <p className="chat-subtitle">
+                  {current.parentConversationId ? "Flashback · " : ""}
+                  {current.characterName}
+                  {current.personaName && ` · Avec ${current.personaName}`}
+                  {current.storyTime &&
+                    ` · ${current.storyTime.replace("T", " ")}`}
                 </p>
               )}
             </div>
@@ -1353,6 +1369,7 @@ function App() {
         ) : tab === "story" && selected ? (
           <StoryEditor
             key={selected}
+            headerActions={headerActions}
             conversationId={selected}
             model={model}
             onBack={() => setTab("chat")}
