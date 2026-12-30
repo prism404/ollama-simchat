@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Soulframe, lot 3 (30 décembre 2026) : bandeau de scène et changement de récit groupé, portrait immersif compact et rétractable, formats narratifs distincts, saisie compacte et repli automatique du menu sur mobile. Lecture du contexte existant, aucun changement de stockage ou de génération. Téléphone interactif et nouveaux univers non inclus.
+
 - Soulframe, lots 1 et 2 (30 décembre 2026) : palette Monochrome & Citrus, logo Fragments, navigation graphite sans séparateur sous le logo, contexte du récit, en-têtes et boutons. Galeries éditoriales, portrait sélectionnable, bascule Casting/Collection des personnages, édition séparée des personas et choix du rôle par défaut. Prototype V5 approuvé ; pas de migration, de changement de moteur ou de dépendances.
 
 - Fondations UI : audit du code, design system V1, règles de contribution et centralisation sans changement intentionnel de la palette effective. Maquettes et refonte visuelle restent à valider.

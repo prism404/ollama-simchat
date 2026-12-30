@@ -49,6 +49,8 @@ Référence Figma historique : [Simchat · Design system](https://www.figma.com/
 
 Lot 2 : `CastingHero` partage la composition éditoriale entre les deux galeries, avec portraits réellement enregistrés (ou initiales), actions contextuelles et bandeaux Citrus. Les personas ont une galerie sans recherche ni filtre, un indicateur du rôle par défaut et un éditeur distinct. La navigation retire le séparateur sous le logo.
 
+Lot 3 : bandeau Contexte et temps (date fictive, type de récit, lieu et présence enregistrés), sélecteur groupé par type de récit, portrait à droite en mode immersif et réduit sur mobile, pensées privées et SMS distingués dans le même message. Le composer et le fil restent montés lors de la bascule ; le portrait utilise une transition CSS courte désactivée en mouvement réduit. Le contenu SMS reste dans le fil tant que le téléphone interactif n'est pas implémenté.
+
 | Composant | Règle UX |
 | --- | --- |
 | Button / IconButton | Action primaire unique par zone ; secondaires discrètes ; tooltip, aria-label, focus visible |

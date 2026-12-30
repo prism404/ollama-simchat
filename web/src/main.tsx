@@ -35,6 +35,11 @@ type Conversation = {
   personaAvatarCrop?: AvatarCrop;
   status: string;
 };
+type SceneContext = {
+  location: string;
+  atmosphere: string;
+  socialContext?: string;
+};
 type Message = {
   id: number;
   senderType: string;
@@ -147,9 +152,19 @@ function NavigationIcon({
 }
 
 function MessageText({ text }: { text: string }) {
+  const parts = parseMessage(text);
   return (
     <>
-      {parseMessage(text).map((part, index) => {
+      {parts.map((part, index) => {
+        const isPrivate = (kind?: string) =>
+          kind === "thought" || kind === "phone";
+        if (
+          part.kind === "plain" &&
+          !part.text.trim() &&
+          (isPrivate(parts[index - 1]?.kind) ||
+            isPrivate(parts[index + 1]?.kind))
+        )
+          return null;
         if (part.kind === "action")
           return (
             <em key={index} title="Action ou narration">
@@ -159,7 +174,8 @@ function MessageText({ text }: { text: string }) {
         if (part.kind === "thought")
           return (
             <span key={index} className="message-thought" title="Pensée privée">
-              {part.raw}
+              <small>Pensée privée · non prononcée</small>
+              <span>{part.text}</span>
             </span>
           );
         if (part.kind === "phone")
@@ -169,7 +185,7 @@ function MessageText({ text }: { text: string }) {
               className="message-phone"
               title="Message téléphone"
             >
-              <small>SMS</small>
+              <small>SMS privé</small>
               {part.text}
             </span>
           );
@@ -180,10 +196,10 @@ function MessageText({ text }: { text: string }) {
 }
 
 const formatPaths = {
-  speech: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-3.5A8.5 8.5 0 1 1 21 11.5Z",
-  action: "M20 4c-4-1-8 1-11 5l-4 9 9-4c4-3 6-7 6-10ZM4 20l7-7",
+  speech: "m7 8-4 4 4 4m4-8-4 4 4 4m6-8 4 4-4 4m-4-8 4 4-4 4",
+  action: "m13.5 6.5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z",
   thought:
-    "M7 16a5 5 0 0 1-2-9 5 5 0 0 1 9-2 5 5 0 0 1 5 8 5 5 0 0 1-6 4H7ZM5 20h.01M2 23h.01",
+    "M8 16a5 5 0 0 1-3-9 5 5 0 0 1 9-2 5 5 0 0 1 5 8 5 5 0 0 1-6 3H8ZM6 20h.01M3 22h.01",
   phone:
     "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h2",
 };
@@ -448,10 +464,25 @@ function App() {
   );
   const [selected, setSelected] = useState<number | null>(null);
   const [secondaryActors, setSecondaryActors] = useState<SecondaryActor[]>([]);
+  const [sceneContext, setSceneContext] = useState<{
+    conversationId: number;
+    form: SceneContext | null;
+  } | null>(null);
+  const [castContextId, setCastContextId] = useState<number | null>(null);
   const [secondaryId, setSecondaryId] = useState<number | null>(null);
   const [tab, setTab] = useState<
     "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
+  useEffect(() => {
+    if (tab !== "chat") return;
+    const narrow = window.matchMedia("(max-width: 600px)");
+    const collapse = () => {
+      if (narrow.matches) setSidebarHidden(true);
+    };
+    collapse();
+    narrow.addEventListener("change", collapse);
+    return () => narrow.removeEventListener("change", collapse);
+  }, [tab]);
   const beforeDiagnostics =
     useRef<Exclude<typeof tab, "diagnostics">>("characters");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -580,12 +611,24 @@ function App() {
     return () => clearInterval(timer);
   }, [!!working]);
   const current = conversations.find((c) => c.id === selected);
+  const scene =
+    sceneContext?.conversationId === selected ? sceneContext.form : null;
+  const presentNames =
+    castContextId === selected
+      ? secondaryActors.map((actor) => actor.name)
+      : [];
+  const presence = [
+    scene?.socialContext,
+    presentNames.length ? `Présents : ${presentNames.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const characterStories = conversations.filter(
     (c) => c.characterId === selectedCharacter,
   );
   const characterName =
-    characters.find((c) => c.id === selectedCharacter)?.name ??
-    current?.characterName;
+    current?.characterName ??
+    characters.find((c) => c.id === selectedCharacter)?.name;
   const activeCharacter = characters.find((c) => c.id === selectedCharacter);
   const visibleCharacters = characters.filter((character) =>
     character.name
@@ -611,6 +654,15 @@ function App() {
     setTab(stories.length ? "chat" : "characters");
     setError("");
     setNotice("");
+  }
+  function chooseConversation(id: number) {
+    if (id === selected || navigationLocked) return;
+    setMessages([]);
+    setMemories([]);
+    setDraft("");
+    setLoading(true);
+    setSelected(id);
+    setTab("chat");
   }
   async function refreshCharacters() {
     const data = await api<{
@@ -745,7 +797,23 @@ function App() {
     }
     const list = messageList.current;
     if (list && followLatestMessage.current) list.scrollTop = list.scrollHeight;
-  }, [messages, tab, visibleOpening?.text, visibleDialogue?.pending]);
+  }, [
+    messages,
+    tab,
+    immersive,
+    visibleOpening?.text,
+    visibleDialogue?.pending,
+  ]);
+  useEffect(() => {
+    const list = messageList.current;
+    if (tab !== "chat" || !list || typeof ResizeObserver === "undefined")
+      return;
+    const observer = new ResizeObserver(() => {
+      if (followLatestMessage.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [tab, selected]);
   async function loadOlder() {
     if (locked || selected === null || olderCursor === null) return;
     const conversationId = selected;
@@ -807,21 +875,36 @@ function App() {
   useEffect(() => {
     setSecondaryActors([]);
     setSecondaryId(null);
+    setCastContextId(null);
+    setSceneContext(null);
     if (selected === null || tab !== "chat") return;
-    let active = true;
+    const controller = new AbortController();
     void api<{ actors: SecondaryActor[] }>(
       `/api/conversations/${selected}/secondary-cast`,
+      { signal: controller.signal },
     )
       .then((data) => {
-        if (active)
+        if (!controller.signal.aborted) {
           setSecondaryActors(
             data.actors.filter((a) => !a.archived && a.presentSince !== null),
           );
+          setCastContextId(selected);
+        }
       })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
+    void api<{ current: { form: SceneContext } | null }>(
+      `/api/conversations/${selected}/story`,
+      { signal: controller.signal },
+    )
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setSceneContext({
+            conversationId: selected,
+            form: data.current?.form ?? null,
+          });
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, [selected, tab]);
   async function send(initiative = false) {
     const actor = secondaryActors.find((a) => a.id === secondaryId);
@@ -1234,14 +1317,7 @@ function App() {
                   aria-label="Histoire de ce personnage"
                   value={selected ?? ""}
                   disabled={navigationLocked}
-                  onChange={(e) => {
-                    setMessages([]);
-                    setMemories([]);
-                    setDraft("");
-                    setLoading(true);
-                    setSelected(Number(e.target.value));
-                    setTab("chat");
-                  }}
+                  onChange={(e) => chooseConversation(Number(e.target.value))}
                 >
                   {characterStories.map((story) => (
                     <option key={story.id} value={story.id}>
@@ -1373,11 +1449,8 @@ function App() {
               </h1>
               {tab === "chat" && current && (
                 <p className="chat-subtitle">
-                  {current.parentConversationId ? "↶ Flashback · " : ""}
                   {current.storyTitle}
                   {current.personaName && ` · Avec ${current.personaName}`}
-                  {current.storyTime &&
-                    ` · ${current.storyTime.replace("T", " ")}`}
                   {current.status !== "active" ? " · Lecture seule" : ""}
                 </p>
               )}
@@ -1536,27 +1609,83 @@ function App() {
           </section>
         ) : tab === "chat" ? (
           <>
-            <div className={immersive ? "chat-stage immersive" : "chat-stage"}>
-              {immersive && activeCharacter && (
-                <aside
-                  className="stage-portrait"
-                  aria-label="Portrait du personnage"
+            {current && (
+              <section className="scene-strip" aria-label="Contexte et temps">
+                <div
+                  className={`scene-chapter ${current.parentConversationId ? "past" : ""}`}
                 >
-                  <Avatar
-                    name={activeCharacter.name}
-                    src={activeCharacter.avatarUrl}
-                    crop={activeCharacter.avatarCrop}
-                    className="stage-image"
-                  />
-                  <div className="stage-portrait-caption">
-                    <strong>{activeCharacter.name}</strong>
-                    <small>{current?.storyTitle}</small>
-                    {current?.storyTime && (
-                      <small>{current.storyTime.replace("T", " ")}</small>
-                    )}
+                  <span className="scene-chapter-mark" aria-hidden="true">
+                    {current.parentConversationId ? "↶" : "◆"}
+                  </span>
+                  <div className="scene-chapter-copy">
+                    <strong>
+                      {current.parentConversationId
+                        ? "Flashback"
+                        : "Histoire principale"}
+                    </strong>
+                    <small>
+                      {current.storyTime
+                        ? current.storyTime.replace("T", " · ")
+                        : "Temps fictif non défini"}
+                    </small>
                   </div>
-                </aside>
-              )}
+                  {characterStories.length > 1 && (
+                    <select
+                      className="scene-story-select"
+                      aria-label="Changer de récit"
+                      title="Changer de récit"
+                      value={selected}
+                      disabled={navigationLocked}
+                      onChange={(e) =>
+                        chooseConversation(Number(e.target.value))
+                      }
+                    >
+                      {([false, true] as const).map((past) => {
+                        const group = characterStories.filter(
+                          (story) => !!story.parentConversationId === past,
+                        );
+                        return (
+                          group.length > 0 && (
+                            <optgroup
+                              key={String(past)}
+                              label={
+                                past ? "Flashbacks" : "Histoires principales"
+                              }
+                            >
+                              {group.map((story) => (
+                                <option key={story.id} value={story.id}>
+                                  {story.storyTitle}
+                                  {story.status !== "active"
+                                    ? " · lecture seule"
+                                    : ""}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+                <div className="scene-strip-detail">
+                  <strong title={scene?.location || undefined}>
+                    {scene?.location || "Lieu non renseigné"}
+                  </strong>
+                  {(presence || scene?.atmosphere) && (
+                    <small
+                      title={[presence, scene?.atmosphere]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    >
+                      {[presence, scene?.atmosphere]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  )}
+                </div>
+              </section>
+            )}
+            <div className={immersive ? "chat-stage immersive" : "chat-stage"}>
               <section
                 className="messages"
                 ref={messageList}
@@ -1662,6 +1791,50 @@ function App() {
                   </article>
                 )}
               </section>
+              {immersive && activeCharacter && (
+                <aside
+                  className="stage-portrait"
+                  aria-label="Portrait du personnage"
+                >
+                  <div className="stage-image-wrap">
+                    <Avatar
+                      name={characterName || activeCharacter.name}
+                      src={activeCharacter.avatarUrl}
+                      crop={activeCharacter.avatarCrop}
+                      className="stage-image"
+                    />
+                    <span className="stage-image-tag">
+                      {current?.parentConversationId
+                        ? "FLASHBACK"
+                        : "SCÈNE ACTIVE"}
+                    </span>
+                  </div>
+                  <div className="stage-portrait-caption">
+                    <strong>{characterName || activeCharacter.name}</strong>
+                    <dl className="stage-facts">
+                      <div>
+                        <dt>Présence</dt>
+                        <dd>{presence || "Non précisée"}</dd>
+                      </div>
+                      <div>
+                        <dt>Environnement</dt>
+                        <dd>
+                          {[scene?.location, scene?.atmosphere]
+                            .filter(Boolean)
+                            .join(" · ") || "Non renseigné"}
+                        </dd>
+                      </div>
+                    </dl>
+                    <button
+                      className="secondary stage-collapse"
+                      type="button"
+                      onClick={() => setImmersive(false)}
+                    >
+                      Réduire le portrait
+                    </button>
+                  </div>
+                </aside>
+              )}
             </div>
             <form
               className="composer"
@@ -1670,76 +1843,81 @@ function App() {
                 void send();
               }}
             >
-              <label
-                className="model-choice"
-                title="Un modèle léger répond généralement plus vite. Le premier échange peut être plus lent pendant le chargement."
-              >
-                Modèle{" "}
-                <select
-                  value={model}
-                  disabled={locked}
-                  onChange={(e) => setModel(e.target.value)}
-                >
-                  <option value="">
-                    Par défaut
-                    {(health?.model ?? health?.ollama.model)
-                      ? ` · ${health?.model ?? health?.ollama.model}`
-                      : ""}
-                  </option>
-                  {model &&
-                    !health?.ollama.models.includes(model) &&
-                    !health?.local?.models.includes(model) && (
-                      <option value={model}>{model} (indisponible)</option>
-                    )}
-                  <optgroup label="Ollama" disabled={!health?.ollama.connected}>
-                    {health?.ollama.models
-                      .filter((name) => !/^bge-m3(?::|$)/.test(name))
-                      .map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                  </optgroup>
-                  {health?.local?.enabled && (
-                    <optgroup
-                      label="API locale · LM Studio / llama.cpp"
-                      disabled={!health.local.connected}
-                    >
-                      {health.local.models.map((name) => (
-                        <option key={name} value={name}>
-                          {name.slice("local/".length)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-              {!!secondaryActors.length && (
+              <div className="composer-settings">
                 <label
                   className="model-choice"
-                  title="Choisis qui répond dans la scène partagée."
+                  title="Un modèle léger répond généralement plus vite. Le premier échange peut être plus lent pendant le chargement."
                 >
-                  Interlocuteur{" "}
+                  Modèle{" "}
                   <select
-                    value={secondaryId ?? ""}
+                    value={model}
                     disabled={locked}
-                    onChange={(e) =>
-                      setSecondaryId(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
+                    onChange={(e) => setModel(e.target.value)}
                   >
                     <option value="">
-                      {characterName || "Personnage principal"}
+                      Par défaut
+                      {(health?.model ?? health?.ollama.model)
+                        ? ` · ${health?.model ?? health?.ollama.model}`
+                        : ""}
                     </option>
-                    {secondaryActors.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
+                    {model &&
+                      !health?.ollama.models.includes(model) &&
+                      !health?.local?.models.includes(model) && (
+                        <option value={model}>{model} (indisponible)</option>
+                      )}
+                    <optgroup
+                      label="Ollama"
+                      disabled={!health?.ollama.connected}
+                    >
+                      {health?.ollama.models
+                        .filter((name) => !/^bge-m3(?::|$)/.test(name))
+                        .map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                    </optgroup>
+                    {health?.local?.enabled && (
+                      <optgroup
+                        label="API locale · LM Studio / llama.cpp"
+                        disabled={!health.local.connected}
+                      >
+                        {health.local.models.map((name) => (
+                          <option key={name} value={name}>
+                            {name.slice("local/".length)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </label>
-              )}
+                {!!secondaryActors.length && (
+                  <label
+                    className="model-choice"
+                    title="Choisis qui répond dans la scène partagée."
+                  >
+                    Interlocuteur{" "}
+                    <select
+                      value={secondaryId ?? ""}
+                      disabled={locked}
+                      onChange={(e) =>
+                        setSecondaryId(
+                          e.target.value ? Number(e.target.value) : null,
+                        )
+                      }
+                    >
+                      <option value="">
+                        {characterName || "Personnage principal"}
+                      </option>
+                      {secondaryActors.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
               <label className="sr-only" htmlFor="message">
                 Ton message
               </label>

@@ -1,5 +1,12 @@
 # Journal des validations
 
+## Soulframe — conversation et immersion, 30 décembre 2026
+
+- `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
+- Chromium réel : captures avant/après sur base temporaire, 1440 × 900, 1280 × 720 et 390 × 844. Vérification du portrait rétractable, brouillon conservé, insertion de pensée, formats mixtes, présence filtrée, changement de récit, date et lieu du flashback, absence de débordement horizontal et composer visible sur mobile.
+- Parcours DOM simulé : navigation pendant la génération, isolation, reprise, autonomie, flashbacks, synthèses et formulaires validés. Ollama réel et PC Windows non testés.
+- Aucun changement de schéma ni de prompt. Le téléphone interactif n'est pas livré dans ce lot.
+
 ## Soulframe — galeries et menu, 30 décembre 2026
 
 - `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
