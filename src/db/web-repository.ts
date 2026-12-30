@@ -64,6 +64,7 @@ export function listConversationMessagePage(
       .prepare(
         `SELECT m.id, m.sender_type AS senderType, m.content,
       m.sequence_number AS sequenceNumber, m.narrative_time AS narrativeTime,
+      (SELECT contact_key FROM phone_exchanges WHERE trace_message_id=m.id) AS phoneContactKey,
       CASE WHEN m.sender_type='persona' THEN COALESCE(f.persona_name,p.name) WHEN m.sender_type='character' THEN COALESCE(f.character_name,c.name) WHEN json_valid(m.metadata_json) AND json_extract(m.metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(m.metadata_json,'$.authorName') END AS authorName,
       CASE WHEN m.sender_type='persona' THEN p.avatar_path WHEN m.sender_type='character' THEN c.avatar_path END AS avatarUrl,
       CASE WHEN m.sender_type='persona' THEN p.avatar_crop_json WHEN m.sender_type='character' THEN c.avatar_crop_json END AS avatarCrop
@@ -82,6 +83,8 @@ export function listConversationMessagePage(
       .map((row) => ({
         ...row,
         sequenceNumber: Number(row.sequenceNumber),
+        phoneContactKey:
+          typeof row.phoneContactKey === "string" ? row.phoneContactKey : null,
         authorName: typeof row.authorName === "string" ? row.authorName : null,
         content: String(row.content),
         avatarUrl:

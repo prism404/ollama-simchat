@@ -1,0 +1,284 @@
+.phone-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  padding: 7px;
+}
+.phone-unread {
+  background: var(--citrus);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 850;
+  min-width: 19px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  text-align: center;
+}
+.phone-trigger .phone-unread {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+}
+.phone-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(390px, 100vw);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  padding: 18px 22px 18px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+}
+.phone-dialog::backdrop {
+  background: #0007;
+}
+.phone-device {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  height: 100%;
+  max-height: 850px;
+  margin: auto;
+  background: var(--paper);
+  border: 7px solid #101010;
+  border-radius: 36px;
+  box-shadow:
+    -10px 12px 0 #0005,
+    0 0 0 1px #555;
+  overflow: hidden;
+  transform: rotate(-2deg);
+}
+.phone-dialog[open] .phone-device {
+  animation: phone-enter 0.28s cubic-bezier(0.15, 0.8, 0.2, 1) both;
+}
+.phone-device::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 65px;
+  height: 12px;
+  background: #101010;
+  border-radius: 20px;
+  pointer-events: none;
+}
+.phone-status {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 18px 16px 3px;
+}
+.phone-heading {
+  padding: 10px 13px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.phone-heading > div:not(.phone-avatar) {
+  flex: 1;
+  min-width: 0;
+}
+.phone-heading h2 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.15;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.phone-heading small,
+.phone-contact small,
+.phone-notice small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.phone-icon-button {
+  min-width: 36px;
+  padding: 4px 8px;
+  font-size: 20px;
+}
+.phone-avatar {
+  width: 37px;
+  height: 37px;
+  flex: 0 0 37px;
+  border-radius: 5px;
+}
+.phone-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overscroll-behavior: contain;
+}
+.phone-contact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 10px;
+  width: 100%;
+  min-height: 58px;
+}
+.phone-contact-text {
+  flex: 1;
+  min-width: 0;
+}
+.phone-contact-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-contact:hover:not(:disabled),
+.phone-contact:focus-visible {
+  background: var(--citrus);
+  color: var(--accent-ink);
+}
+.phone-contact:hover small,
+.phone-contact:focus-visible small {
+  color: #333;
+}
+.phone-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.phone-sms {
+  width: fit-content;
+  max-width: 90%;
+  padding: 9px 12px;
+  border-radius: 3px 13px 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.phone-sms.outgoing {
+  align-self: flex-end;
+  background: var(--citrus);
+  color: var(--accent-ink);
+  border-color: transparent;
+  border-radius: 13px 3px 13px 13px;
+}
+.phone-sms small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.75;
+}
+.phone-compose {
+  display: flex;
+  gap: 7px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  align-items: end;
+}
+.phone-compose textarea {
+  min-width: 0;
+  flex: 1;
+  resize: none;
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.phone-send {
+  background: var(--citrus);
+  color: var(--accent-ink);
+  font-weight: 900;
+  min-width: 40px;
+  padding: 8px;
+}
+.phone-send:hover:not(:disabled) {
+  background: var(--citrus);
+  color: var(--accent-ink);
+}
+.phone-home {
+  width: 80px;
+  height: 5px;
+  border-radius: 10px;
+  background: var(--muted);
+  margin: 2px auto 8px;
+}
+.phone-notice {
+  position: fixed;
+  right: 24px;
+  top: 80px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--citrus);
+  padding: 12px;
+  box-shadow: 0 8px 24px #0005;
+}
+.phone-trace {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--citrus);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.phone-trace:hover:not(:disabled) {
+  background: var(--citrus);
+  color: var(--accent-ink);
+}
+@keyframes phone-enter {
+  from {
+    transform: translateX(110%) rotate(9deg);
+    opacity: 0.2;
+  }
+  to {
+    transform: translateX(0) rotate(-2deg);
+    opacity: 1;
+  }
+}
+:root[data-motion="cut"] .phone-dialog[open] .phone-device {
+  animation-duration: 0.14s;
+}
+:root[data-motion="off"] .phone-dialog[open] .phone-device {
+  animation: none;
+}
+@media (max-width: 650px) {
+  .phone-dialog {
+    padding: 7px;
+    width: min(380px, 100vw);
+  }
+  .phone-device {
+    transform: none;
+    max-height: none;
+  }
+  .phone-dialog[open] .phone-device {
+    animation: none;
+  }
+  .phone-notice {
+    right: 10px;
+    top: 70px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-dialog[open] .phone-device {
+    animation: none;
+  }
+}

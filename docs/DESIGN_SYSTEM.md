@@ -87,6 +87,8 @@ Révision conversation : la carte « Récit en cours » ouvre un dialogue de sé
 
 Largeur de lecture : le fil et la saisie occupent toute la largeur utile ; les bulles restent ajustées à leur contenu et peuvent atteindre 94 % du fil (96 % sur mobile). Le portrait immersif conserve son espace propre. Les icônes de formatage au survol et au focus utilisent l'accent Citrus et une encre graphite, avec infobulles intactes dans les deux thèmes.
 
+Smartphone V1 validé : fenêtre native modale accessible par icône de header et de composer, ouverture latérale de 280 ms (140 ms en minimal), inclinaison -2° sur bureau, droite et sans animation sur mobile, fermeture Échap. Fils privés distincts, notification sans extrait et accès direct depuis le récit. Le chat conserve sa largeur et son brouillon ; pas de Three.js. Les anciens SMS en syntaxe textuelle restent affichés comme avant.
+
 - Capturer un état identique avant/après sur navigateur réel, à 1440 × 900, 1280 × 720 et 390 × 844 lorsque pertinent ; vérifier focus, débordements, contrastes et réduction du mouvement.
 - Vérifier navigation et génération lente simulée ; page vide, chargement, erreurs, conservation des brouillons et des données.
 - Exécuter `npm run verify` ; distinguer un test DOM simulé d'une validation pixel.

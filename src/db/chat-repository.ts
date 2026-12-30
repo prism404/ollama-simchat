@@ -6,6 +6,7 @@ import { openDatabase } from "./connection.ts";
 import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
 import { mainCastContext } from "./secondary-cast.ts";
+import { phoneContext } from "./phone-repository.ts";
 import {
   readPersonalityTimeline,
   resolvePersonality,
@@ -323,6 +324,11 @@ export function loadConversationContext(
           }
         : null,
       secondaryCast: mainCastContext(db, conversationId),
+      privatePhoneContext: phoneContext(
+        db,
+        conversationId,
+        `main:${conversation.character_id}`,
+      ),
       autonomy: time,
       rollingSummary: rolling
         ? {

@@ -78,7 +78,11 @@ import {
   MATURE_DIALOGUE,
 } from "./chat/prompt-builder.ts";
 
-import { loadHybridMemories } from "./memory/memory-retrieval.ts";
+import {
+  loadHybridMemories,
+  loadRelevantMemories,
+  formatMemorySection,
+} from "./memory/memory-retrieval.ts";
 import {
   getConflicts,
   analyzeConflicts,
@@ -86,6 +90,22 @@ import {
 } from "./memory/conflicts.ts";
 import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
 import { visiblePersonaText } from "./chat/message-format.ts";
+import {
+  getPhone,
+  getPhoneTarget,
+  markPhoneRead,
+  savePhoneExchange,
+} from "./db/phone-repository.ts";
+import {
+  buildPermanentPrompt,
+  type ModelMessage,
+} from "./chat/prompt-builder.ts";
+import {
+  assertContextFits,
+  estimateMessagesTokens,
+  CONTEXT_TARGET,
+} from "./chat/context-budget.ts";
+import { relevantSecondaryMemories } from "./memory/secondary-learning.ts";
 import { repeatsRecentReply } from "./chat/repetition.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
 import { analyzeNewMemories, createMaintenance } from "./memory/maintenance.ts";
@@ -362,6 +382,166 @@ export function createAppServer(
       const storyRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
+      const phoneRoute = url.pathname.match(
+        /^\/api\/conversations\/([^/]+)\/phone(?:\/(read|send))?$/,
+      );
+      if (phoneRoute) {
+        let lockedId: number | undefined;
+        let tracker: GenerationTracker | undefined;
+        try {
+          const id = parsePositiveId(phoneRoute[1]);
+          const action = phoneRoute[2];
+          if (!action && request.method === "GET") {
+            response.setHeader("Cache-Control", "no-store");
+            sendJson(
+              response,
+              200,
+              getPhone(id, url.searchParams.get("contact") ?? undefined),
+            );
+            return;
+          }
+          if (!action || request.method !== "POST")
+            throw new MemoryWorkflowError(405, "Méthode non autorisée.");
+          const body = (await readJsonBody(request).catch(() => {
+            throw new MemoryWorkflowError(400, "JSON invalide.");
+          })) as Record<string, unknown>;
+          const key = body.contactKey;
+          if (
+            typeof key !== "string" ||
+            !/^(main|secondary):[1-9]\d*$/.test(key)
+          )
+            throw new MemoryWorkflowError(400, "Contact invalide.");
+          if (action === "read") {
+            if (Object.keys(body).some((k) => k !== "contactKey"))
+              throw new MemoryWorkflowError(400, "Champ inconnu.");
+            markPhoneRead(id, key);
+            sendJson(response, 200, getPhone(id, key));
+            return;
+          }
+          if (
+            Object.keys(body).some(
+              (k) => !["contactKey", "message", "model"].includes(k),
+            ) ||
+            typeof body.message !== "string" ||
+            !body.message.trim() ||
+            body.message.trim().length > 2000 ||
+            (body.model !== undefined &&
+              (typeof body.model !== "string" ||
+                !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
+          )
+            throw new MemoryWorkflowError(
+              400,
+              "SMS invalide (maximum 2 000 caractères).",
+            );
+          if (dialogueInFlight.has(id) || openingInFlight.has(id))
+            throw new MemoryWorkflowError(409, "Une génération est en cours.");
+          dialogueInFlight.add(id);
+          lockedId = id;
+          const target = getPhoneTarget(id, key),
+            ctx = loadConversationContext(id),
+            message = body.message.trim();
+          if (!ctx.recentMessages.length)
+            throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
+          let profile: string;
+          if (target.contact.kind === "main")
+            profile = `${buildPermanentPrompt(ctx)}\nPersonnalité à cette époque : ${JSON.stringify(ctx.temporalPersonality?.evolving ?? {})}\nRelation établie : ${ctx.relationship.initialContext}\n${formatMemorySection(loadRelevantMemories(ctx, message, { maxMemories: 3, maxCharacters: 1000 }))}`;
+          else {
+            const db = openDatabase();
+            try {
+              const learned = relevantSecondaryMemories(
+                db,
+                id,
+                target.contact.actorId!,
+                message,
+              );
+              profile = `Tu incarnes uniquement ${target.contact.name}. Rôle : ${target.actor?.public_role}. Personnalité : ${target.actor?.personality}. Connaissances individuelles : ${target.actor?.private_knowledge}. Souvenirs validés : ${learned.map((m) => m.content).join("\n")}.`;
+            } finally {
+              db.close();
+            }
+          }
+          const system = `${profile}\n\nCANAL SMS PRIVÉ : réponds uniquement au SMS de ${ctx.persona.name} en français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
+          const messages: ModelMessage[] = [
+            { role: "system", content: system },
+            ...target.history.flatMap((e) => [
+              { role: "user" as const, content: e.outgoing },
+              { role: "assistant" as const, content: e.incoming },
+            ]),
+            { role: "user", content: message },
+          ];
+          while (
+            messages.length > 2 &&
+            estimateMessagesTokens(messages) > CONTEXT_TARGET
+          )
+            messages.splice(1, 2);
+          assertContextFits(messages);
+          tracker = beginGeneration(
+            "chat",
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          const stream = await streamMessages(
+            messages,
+            typeof body.model === "string" ? body.model : undefined,
+          );
+          // Buffer the SMS locally: no partial SMS or trace may be persisted.
+          const reader = stream.getReader();
+          const decoder = new TextDecoder();
+          let raw = "",
+            reply = "",
+            done = false;
+          function line(value: string) {
+            if (!value.trim()) return;
+            const chunk = JSON.parse(value) as OllamaStreamChunk;
+            if (chunk.error || chunk.done_reason === "length")
+              throw new Error("SMS incomplet.");
+            if (chunk.message?.content) {
+              tracker?.text();
+              reply += chunk.message.content;
+              if (reply.length > 4000) throw new Error("SMS trop long.");
+            }
+            if (chunk.done) {
+              done = true;
+              tracker?.done(chunk);
+            }
+          }
+          try {
+            while (true) {
+              const next = await reader.read();
+              if (next.done) break;
+              raw += decoder.decode(next.value, { stream: true });
+              const lines = raw.split("\n");
+              raw = lines.pop() ?? "";
+              for (const value of lines) line(value);
+            }
+            raw += decoder.decode();
+            line(raw);
+          } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+          }
+          if (!done || !reply.trim())
+            throw new Error("SMS incomplet. Réessaie.");
+          const exchangeId = savePhoneExchange(
+            id,
+            key,
+            message,
+            reply.trim(),
+            ctx.autonomy.storyTime || null,
+          );
+          tracker.finish("completed");
+          sendJson(response, 200, { exchangeId, ...getPhone(id, key) });
+        } catch (e) {
+          tracker?.finish("failed");
+          if (!response.headersSent)
+            sendJson(
+              response,
+              e instanceof MemoryWorkflowError ? e.status : 502,
+              { error: e instanceof Error ? e.message : "SMS impossible." },
+            );
+        } finally {
+          if (lockedId !== undefined) dialogueInFlight.delete(lockedId);
+        }
+        return;
+      }
       const castRoute = url.pathname.match(
         /^\/api\/conversations\/([^/]+)\/secondary-cast$/,
       );

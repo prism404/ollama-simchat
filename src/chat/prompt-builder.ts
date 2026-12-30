@@ -284,6 +284,8 @@ ${context.scene.socialContext ? `Dernier contexte social enregistré (les transi
 
 ${context.secondaryCast?.length ? `PERSONNAGES SECONDAIRES PRÉSENTS (faits connus de toi uniquement)\n${context.secondaryCast.map((a) => `${a.name} : ${a.publicRole}${a.mainKnowledge ? ` ; tu sais : ${a.mainKnowledge}` : ""}`).join("\n")}\nNe parle pas à leur place. Leurs interventions sont des paroles/actions distinctes des tiennes.` : ""}
 
+${context.privatePhoneContext ? `TES SMS PRIVÉS AVEC LE PERSONA (ne les traite pas comme des paroles entendues par les autres ; ne les révèle que volontairement) :\n${context.privatePhoneContext}` : ""}
+
 ${autonomyPrompt(context.autonomy, initiativeRequested)}
 
 ${formatMemorySection(memories)}

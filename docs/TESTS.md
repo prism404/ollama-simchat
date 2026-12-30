@@ -1,5 +1,11 @@
 # Journal des validations
 
+## Soulframe — smartphone V1 intégré
+
+- Migration v15 additive avec sauvegarde existante ; tests de migration antérieure mis à jour. Tests HTTP sur base temporaire et moteur simulé : contacts absents, lecture, trace sans contenu, rappel individuel principal et secondaire, exclusion des autres destinataires des prompts et de l'extraction commune, flashback isolé, panne et verrou concurrent.
+- Chromium avec API réelle et moteur simulé : ouverture, brouillon du SMS et du récit conservés, notification après fermeture, accès par trace, rendu bureau 1440 × 900 et 1280 × 720, mobile 390 × 844 et mouvement réduit. Génération qualitative avec Ollama/Nemotron sur Windows à tester.
+- `npm run verify` : format, typecheck, 138 tests et build.
+
 ## Soulframe — largeur et smartphone V1, 30 décembre 2026
 
 - `npm run verify` : format, typecheck, 136 tests et build réussis.

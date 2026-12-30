@@ -164,7 +164,7 @@ test("migration v9 → v10 : fiches, périodes de présence et historique conser
       copy
         .prepare("SELECT value FROM app_meta WHERE key='schema_version'")
         .get()?.value,
-      "14",
+      "15",
     );
     assert.equal(
       copy

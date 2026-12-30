@@ -5,6 +5,7 @@ import {
   parsePositiveId,
 } from "../memory/memory-types.ts";
 import { parseMessage, sharedSceneText } from "../chat/message-format.ts";
+import { phoneContext } from "./phone-repository.ts";
 import {
   relevantSecondaryMemories,
   witnessedSql,
@@ -285,6 +286,9 @@ export function buildSecondaryTurn(
         });
     }
     const visible = sharedSceneText(message);
+    const privateSms = phoneContext(db, id, `secondary:${actorId}`);
+    if (privateSms)
+      messages[0].content += `\nTES SMS PRIVÉS AVEC LE PERSONA (pas des paroles publiques) :\n${privateSms}`;
     if (visible)
       messages.push({ role: "user", content: `${names.persona} : ${visible}` });
     else

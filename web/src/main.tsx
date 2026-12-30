@@ -10,6 +10,7 @@ import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
 import type { SecondaryActor } from "./SecondaryCast";
 import { api, post } from "./api";
+import { Phone, PhoneIcon } from "./Phone";
 import { MESSAGE_FORMATS, parseMessage } from "../../src/chat/message-format";
 import {
   StrictMode,
@@ -25,6 +26,7 @@ import "./interface.css";
 import "./graphic-theme.css";
 import "./creator-studio.css";
 import "./motion.css";
+import "./phone.css";
 
 type Conversation = {
   id: number;
@@ -52,6 +54,7 @@ type Message = {
   authorName?: string | null;
   avatarUrl?: string | null;
   avatarCrop?: AvatarCrop;
+  phoneContactKey?: string | null;
 };
 type MessagePage = {
   messages: Message[];
@@ -521,6 +524,19 @@ function App() {
   const beforeDiagnostics =
     useRef<Exclude<typeof tab, "diagnostics">>("characters");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [phoneOpen, setPhoneOpen] = useState(false),
+    [phoneContact, setPhoneContact] = useState<string | null>(null),
+    [phoneBusy, setPhoneBusy] = useState(false),
+    [phoneUnread, setPhoneUnread] = useState(0);
+  function openPhone(contact: string | null = null) {
+    setPhoneContact(contact);
+    setPhoneOpen(true);
+  }
+  useEffect(() => {
+    setPhoneOpen(false);
+    setPhoneContact(null);
+    setPhoneUnread(0);
+  }, [selected]);
   const [historyReady, setHistoryReady] = useState<string | null>(null);
   const [olderCursor, setOlderCursor] = useState<number | null>(null),
     [olderLoading, setOlderLoading] = useState(false);
@@ -719,6 +735,7 @@ function App() {
     loading ||
     !!opening ||
     !!dialogue ||
+    phoneBusy ||
     historyReady !== historyKey;
   const visibleDialogue =
     dialogue?.conversationId === selected ? dialogue : null;
@@ -1598,6 +1615,20 @@ function App() {
             </div>
           </div>
           <div className="header-actions">
+            {selected && tab === "chat" && (
+              <button
+                type="button"
+                className="secondary phone-trigger"
+                aria-label="Ouvrir le téléphone"
+                title="Téléphone"
+                onClick={() => openPhone()}
+              >
+                <PhoneIcon />
+                {phoneUnread > 0 && (
+                  <span className="phone-unread">{phoneUnread}</span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               className="secondary theme-toggle"
@@ -1868,7 +1899,17 @@ function App() {
                       </span>
                     </div>
                     <div className="bubble">
-                      <MessageText text={m.content || "…"} />
+                      {m.phoneContactKey ? (
+                        <button
+                          type="button"
+                          className="phone-trace"
+                          onClick={() => openPhone(m.phoneContactKey!)}
+                        >
+                          <PhoneIcon /> SMS privé · Ouvrir le téléphone
+                        </button>
+                      ) : (
+                        <MessageText text={m.content || "…"} />
+                      )}
                     </div>
                   </article>
                 ))}
@@ -2068,10 +2109,22 @@ function App() {
                         type="button"
                         className="format-button"
                         key={format.kind}
-                        aria-label={format.hint}
-                        title={format.hint}
+                        aria-label={
+                          format.kind === "phone"
+                            ? "Ouvrir les messages privés"
+                            : format.hint
+                        }
+                        title={
+                          format.kind === "phone"
+                            ? "Ouvrir les messages privés"
+                            : format.hint
+                        }
                         disabled={loading || historyReady !== historyKey}
-                        onClick={() => insertFormat(format.open, format.close)}
+                        onClick={() =>
+                          format.kind === "phone"
+                            ? openPhone()
+                            : insertFormat(format.open, format.close)
+                        }
                       >
                         <svg
                           width="18"
@@ -2087,7 +2140,9 @@ function App() {
                           <path d={formatPaths[format.kind]} />
                         </svg>
                         <span className="format-tooltip" aria-hidden="true">
-                          {format.hint}
+                          {format.kind === "phone"
+                            ? "Ouvrir les messages privés"
+                            : format.hint}
                         </span>
                       </button>
                     ))}
@@ -2235,6 +2290,38 @@ function App() {
           </section>
         )}
       </main>
+      {selected && (
+        <Phone
+          key={selected}
+          id={selected}
+          open={phoneOpen && tab === "chat"}
+          initialContact={phoneContact}
+          onClose={() => setPhoneOpen(false)}
+          onOpenContact={openPhone}
+          model={model}
+          blocked={locked || dialogueInFlight.current}
+          readOnly={current?.status !== "active"}
+          storyTime={current?.storyTime}
+          onBusy={setPhoneBusy}
+          onUnread={(count) => {
+            if (currentSelection.current === selected) setPhoneUnread(count);
+          }}
+          onSaved={() => {
+            const id = selected;
+            void api<MessagePage>(`/api/conversations/${id}/messages`)
+              .then((history) => {
+                if (currentSelection.current === id) mergeRecent(history);
+              })
+              .catch(() => {
+                if (currentSelection.current === id)
+                  setHistoryRevisions((prev) => ({
+                    ...prev,
+                    [id]: (prev[id] ?? 0) + 1,
+                  }));
+              });
+          }}
+        />
+      )}
     </div>
   );
 }
