@@ -441,3 +441,9 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 - `npm run verify` : 140 tests réussis, typecheck et build web.
 - Chromium avec données fictives : galeries, formulaire persona, thèmes clair et sombre, responsive, stabilité du cadre de carte au survol, absence de capture du pointeur par les décorations, sélection et préférences de mouvement. Motion Lab vérifié ; le balayage du header est absent de la navigation réelle.
 - La perception des mouvements sur Windows et la recette visuelle finale restent à confirmer par la PO.
+
+## Motion V4 — conversation
+
+- `npm run verify` : format, typecheck, 140 tests réussis, build web.
+- Chromium avec serveur et base temporaires, modèle simulé par flux de fragments : attente sans bulle vide, une animation par nouveau message, curseur pendant la génération, aucun doublon lors de la reprise après panne avec message enregistré, brouillon préservé pendant navigation, mouvement réduit et absence de relance d'animations historiques.
+- Captures avant/après 1440 × 900, 1280 × 720 et 390 × 844 ; thèmes clair/sombre, portrait, formats narratifs, téléphone et changement de flashback vérifiés. Recette avec moteur réel sur Windows à confirmer.

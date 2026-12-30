@@ -195,6 +195,196 @@
 .creator-studio .persona-step:not([hidden]) {
   animation-duration: var(--motion-normal);
 }
+/* Motion V4: one entrance per live message; stable history and composer. */
+.chat-view .messages {
+  overflow-x: hidden;
+}
+.chat-view [data-message-arrival] .bubble {
+  position: relative;
+  animation: conversation-reveal var(--motion-editorial) var(--motion-ease);
+}
+.chat-view [data-message-arrival="outgoing"] .bubble {
+  animation-name: conversation-send;
+}
+.chat-view [data-message-arrival] .sender > span:last-child {
+  animation: conversation-name var(--motion-editorial) var(--motion-ease);
+}
+.chat-view [data-message-arrival] .bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--citrus);
+  pointer-events: none;
+  transform-origin: top;
+  animation: conversation-edge var(--motion-editorial) var(--motion-ease) both;
+}
+.chat-view [data-message-arrival="outgoing"] .bubble::after {
+  left: auto;
+  right: 0;
+}
+@keyframes conversation-send {
+  from {
+    opacity: 0.58;
+    transform: translateX(15px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes conversation-reveal {
+  from {
+    opacity: 0.65;
+    transform: translateX(-11px);
+    clip-path: polygon(0 0, 84% 0, 78% 100%, 0 100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+@keyframes conversation-name {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes conversation-edge {
+  0% {
+    transform: scaleY(0);
+    opacity: 1;
+  }
+  55% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+:root[data-motion="cut"] .chat-view [data-message-arrival="reply"] .bubble {
+  animation-name: editorial-block;
+}
+.stream-cursor {
+  display: inline-block;
+  width: 5px;
+  height: 12px;
+  margin-left: 4px;
+  background: var(--focus);
+  transform: skewX(-12deg);
+  vertical-align: baseline;
+}
+.conversation-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 6px;
+}
+.conversation-status [role="status"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.conversation-signal {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+  padding-inline: 2px;
+}
+.conversation-signal i {
+  width: 5px;
+  height: 11px;
+  transform: skewX(-18deg);
+  background: var(--muted);
+}
+.conversation-status:is([data-phase="wait"], [data-phase="stream"])
+  .conversation-signal
+  i {
+  background: var(--focus);
+}
+:root[data-motion="hybrid"]
+  .conversation-status[data-phase="wait"]
+  .conversation-signal
+  i {
+  animation: conversation-signal 1.1s ease-in-out infinite alternate;
+}
+.conversation-status[data-phase="wait"] .conversation-signal i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.conversation-status[data-phase="wait"] .conversation-signal i:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes conversation-signal {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.conversation-status[data-phase="error"] .conversation-signal i {
+  background: #c36c64;
+}
+.conversation-elapsed {
+  white-space: nowrap;
+}
+.conversation-status .conversation-resume {
+  margin-left: auto;
+  width: auto;
+  min-height: 28px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.chat-view .composer :is(.format-button, .composer-send) svg {
+  transition: transform var(--motion-normal) var(--motion-ease);
+}
+:root:not([data-motion="off"])
+  .chat-view
+  .composer
+  .format-button:hover:not(:disabled)
+  svg {
+  transform: translateY(-2px);
+}
+:root:not([data-motion="off"])
+  .chat-view
+  .composer
+  .composer-send:hover:not(:disabled)
+  svg {
+  transform: translateY(-3px);
+}
+.chat-view .composer .format-tooltip {
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 0;
+  max-width: 210px;
+  text-align: center;
+}
+.chat-view .composer .format-button:first-child .format-tooltip {
+  left: 0;
+  transform: none;
+}
+@media (max-width: 600px) {
+  .chat-view .composer .format-tooltip {
+    left: 0;
+    transform: none;
+    max-width: min(210px, calc(100vw - 60px));
+  }
+  .conversation-status {
+    font-size: 10px;
+  }
+}
 .motion-studio {
   margin-bottom: 16px;
 }

@@ -82,6 +82,8 @@ Creator Studio : concept A, prototype V2 validé puis intégré au formulaire pe
 
 Motion V3 : direction éditoriale approuvée avec demande de mouvements plus perceptibles et de survols mieux alignés. Première intégration : navigation, titres, galeries et blocs des pages de suivi, sans flash blanc ni déplacement des zones de clic. Recette PO du mouvement dans l'application à effectuer avant de poursuivre les transitions narratives de la conversation.
 
+Motion V4 : prototype `soulframe-conversation-motion.html` approuvé par la PO le 31 décembre 2026, puis intégré au chat réel. Envoi, attente, premier texte, erreur et reprise ; aucun effet rejoué sur l'historique. Prochaine exploration : transitions entre histoire principale et flashbacks, puis téléphone et immersion. Recette Windows et synchronisation Figma à effectuer.
+
 Intégration V5 : lots 1–4 livrés (fondations, galeries, conversation/immersion, histoire et continuité). Prochain lot : souvenirs et évolution ; reprendre les composants existants, leurs états de validation et leurs sources. Téléphone interactif et synchronisation Figma restent distincts.
 
 Galerie personnages/personas → création et personnalité → histoire/chronologie/flashbacks → souvenirs et évolution → finition. Réutiliser les décisions et les composants approuvés. À chaque atelier, annoncer la phase, les décisions déjà prises, le livrable et la prochaine validation. Conserver les anciens concepts et les versions finales distincts dans Figma.

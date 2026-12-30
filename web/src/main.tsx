@@ -11,6 +11,10 @@ import {
   useWorkspaceMotion,
 } from "./MotionStudio";
 import { ChapterMarker } from "./ChapterMarker";
+import {
+  ConversationStatus,
+  useConversationMotion,
+} from "./ConversationMotion";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
 import type { SecondaryActor } from "./SecondaryCast";
@@ -68,6 +72,7 @@ type MessagePage = {
 };
 type Opening = {
   conversationId: number;
+  motionId: number;
   text: string;
 };
 type Memory = {
@@ -594,6 +599,9 @@ function App() {
   const [filter, setFilter] = useState("pending");
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState("");
+  const [resumeConversation, setResumeConversation] = useState<number | null>(
+    null,
+  );
   const setNotice = useToast();
   const [busy, setBusy] = useState("");
   const [dialogue, setDialogue] = useState<{
@@ -766,9 +774,49 @@ function App() {
         ...messages.filter(
           (m) => (m.sequenceNumber ?? 0) <= visibleDialogue.baseline,
         ),
-        ...visibleDialogue.pending,
+        ...visibleDialogue.pending.filter(
+          (m) => m.senderType === "persona" || m.content.trim(),
+        ),
       ]
     : messages;
+  const outgoing = dialogue?.pending.find((m) => m.senderType === "persona");
+  const liveReply = dialogue?.pending.find((m) => m.senderType !== "persona");
+  const liveReplyKey = liveReply?.content.trim()
+    ? `reply-${liveReply.id}`
+    : opening?.text.trim()
+      ? `opening-${opening.motionId}`
+      : null;
+  useConversationMotion(
+    messageList,
+    liveReply
+      ? `turn-${liveReply.id}`
+      : opening
+        ? `opening-${opening.motionId}`
+        : null,
+    outgoing ? `outgoing-${outgoing.id}` : null,
+    liveReplyKey,
+    tab === "chat" && !!(visibleDialogue || visibleOpening),
+    motionSettings.effective,
+  );
+  const conversationPhase = working
+    ? (visibleDialogue || visibleOpening) && liveReplyKey
+      ? "stream"
+      : "wait"
+    : error ||
+        (selected !== null && !messages.length && openingErrors[selected])
+      ? "error"
+      : "idle";
+  const conversationStatus = working
+    ? conversationPhase === "stream"
+      ? "Réponse en cours…"
+      : working
+    : conversationPhase === "error"
+      ? "Vérifie le retour ci-dessus."
+      : current?.status !== "active"
+        ? "Lecture seule"
+        : loading
+          ? "Chargement de l’histoire…"
+          : "Prête à écrire";
   async function checkHealth() {
     try {
       setHealth(await api<Health>("/api/health"));
@@ -813,6 +861,7 @@ function App() {
   useEffect(() => {
     setDraft("");
     setError("");
+    setResumeConversation(null);
     setNotice("");
   }, [selected]);
   useEffect(() => {
@@ -997,6 +1046,7 @@ function App() {
     followLatestMessage.current = true;
     setDraft("");
     setError("");
+    setResumeConversation(null);
     setNotice("");
     const replyId = -Date.now();
     let contextRejected = false;
@@ -1110,6 +1160,7 @@ function App() {
               ? "Ton message est enregistré, mais la réponse a échoué. Utilise le bouton « Laisser le personnage poursuivre » pour relancer sans renvoyer ton message."
               : "La réponse n’a pas été enregistrée. Une répétition ou une interruption a pu être détectée. Vérifie le dernier échange avant de réessayer.",
           );
+          if (saved) setResumeConversation(conversationId);
           if (!saved && !initiative) setDraft((previous) => previous || text);
         }
       }
@@ -1147,6 +1198,7 @@ function App() {
             setError(
               "Ton message est enregistré, mais la réponse a échoué. Utilise le bouton « Laisser le personnage poursuivre » pour relancer sans renvoyer ton message.",
             );
+            setResumeConversation(conversationId);
           }
         }
       } catch {
@@ -1186,7 +1238,7 @@ function App() {
     setError("");
     setNotice("");
     setOpeningErrors((previous) => ({ ...previous, [conversationId]: "" }));
-    setOpening({ conversationId, text: "" });
+    setOpening({ conversationId, motionId: Date.now(), text: "" });
     try {
       const response = await fetch(
         `/api/conversations/${conversationId}/opening`,
@@ -1754,7 +1806,7 @@ function App() {
                 {openingErrors[selected]}
               </div>
             )}
-          {working && (
+          {working && !(tab === "chat" && selected !== null) && (
             <div className="working">
               <span className="pulse" />
               {working}{" "}
@@ -1903,7 +1955,9 @@ function App() {
                     list.scrollHeight - list.scrollTop - list.clientHeight < 90;
                 }}
                 aria-label="Historique de conversation"
-                aria-busy={!!busy || !!visibleOpening || loading}
+                aria-busy={
+                  !!busy || !!visibleOpening || !!visibleDialogue || loading
+                }
               >
                 {!messages.length && !visibleOpening && (
                   <div className="empty">
@@ -1941,7 +1995,15 @@ function App() {
                   </button>
                 )}
                 {displayedMessages.map((m) => (
-                  <article key={m.id} className={`message ${m.senderType}`}>
+                  <article
+                    key={m.id}
+                    className={`message ${m.senderType}`}
+                    data-live-message={
+                      m.id < 0
+                        ? `${m.senderType === "persona" ? "outgoing" : "reply"}-${m.id}`
+                        : undefined
+                    }
+                  >
                     <div className="sender">
                       {m.senderType === "character" && activeCharacter && (
                         <Avatar
@@ -1987,11 +2049,17 @@ function App() {
                       ) : (
                         <MessageText text={m.content || "…"} />
                       )}
+                      {m.id < 0 && m.senderType !== "persona" && (
+                        <span className="stream-cursor" aria-hidden="true" />
+                      )}
                     </div>
                   </article>
                 ))}
-                {visibleOpening && !messages.length && (
-                  <article className="message character">
+                {visibleOpening?.text.trim() && !messages.length && (
+                  <article
+                    className="message character"
+                    data-live-message={`opening-${visibleOpening.motionId}`}
+                  >
                     <div className="sender">
                       {activeCharacter && (
                         <Avatar
@@ -2005,6 +2073,7 @@ function App() {
                     </div>
                     <div className="bubble">
                       <MessageText text={visibleOpening.text || "…"} />
+                      <span className="stream-cursor" aria-hidden="true" />
                     </div>
                   </article>
                 )}
@@ -2054,6 +2123,20 @@ function App() {
                 </aside>
               )}
             </div>
+            <ConversationStatus
+              phase={conversationPhase}
+              text={conversationStatus}
+              elapsed={elapsed}
+              onResume={
+                error &&
+                resumeConversation === selected &&
+                !locked &&
+                !draft.trim() &&
+                secondaryId === null
+                  ? () => void send(true)
+                  : undefined
+              }
+            />
             <form
               className="composer"
               onSubmit={(e) => {
