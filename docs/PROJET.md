@@ -72,6 +72,7 @@ commencer une histoire avec un persona existant ou nouveau. L’histoire déjà 
 
 - [Backlog et tâches](BACKLOG.md) : livré, à vérifier, proposé.
 - [Journal des validations](TESTS.md) : preuves, commandes et limites.
+- [Design system](DESIGN_SYSTEM.md) : audit, direction artistique, tokens, composants et critères UX/UI.
 
 À chaque évolution : mettre à jour le backlog et ajouter une validation au journal,
 avec son contexte d'exécution. Les dates exactes inconnues ne doivent pas être inventées.

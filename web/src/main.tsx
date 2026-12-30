@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import "./tokens.css";
 import "./style.css";
 import "./interface.css";
 import "./graphic-theme.css";

@@ -1,17 +1,6 @@
 /* Shared visual system. Keep layout and component states consistent without
    coupling the interface to the database or the generation workflow. */
 :root {
-  --surface: #fff;
-  --canvas: #f5f6f3;
-  --sidebar: #edf0ea;
-  --ink: #223b33;
-  --muted: #59695e;
-  --brand: #315d4b;
-  --brand-hover: #264b3c;
-  --soft: #dfece4;
-  --line: #d8e0d8;
-  --radius: 12px;
-  --focus: #527d66;
   color: var(--ink);
   background: var(--canvas);
   font-size: 15px;

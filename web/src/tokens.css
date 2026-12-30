@@ -1,0 +1,18 @@
+/* Canonical Simchat theme. The initial extraction preserves the effective
+   values of the previous interface + graphic-theme cascade. */
+:root {
+  --surface: #fff;
+  --canvas: #f3f5ef;
+  --sidebar: #e8eee7;
+  --ink: #203b32;
+  --muted: #59695e;
+  --brand: #315d4b;
+  --brand-hover: #234537;
+  --soft: #dbe9df;
+  --line: #cdd9cf;
+  --paper: #fcfcf7;
+  --forest: #173c30;
+  --brass: #ad8752;
+  --focus: #527d66;
+  --radius: 8px;
+}

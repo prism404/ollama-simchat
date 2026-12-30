@@ -1,19 +1,5 @@
 /* Graphic novel identity: forest green, ivory paper and restrained brass.
    Shapes remain decorative; the content stays readable and operable. */
-:root {
-  --canvas: #f3f5ef;
-  --sidebar: #e8eee7;
-  --ink: #203b32;
-  --brand: #315d4b;
-  --brand-hover: #234537;
-  --soft: #dbe9df;
-  --line: #cdd9cf;
-  --paper: #fcfcf7;
-  --forest: #173c30;
-  --brass: #ad8752;
-  --radius: 8px;
-}
-
 .app-shell {
   background: var(--canvas);
 }

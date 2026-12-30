@@ -1,5 +1,12 @@
 # Journal des validations
 
+## Fondations UI — 30 décembre 2026
+
+- `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
+- Parcours DOM simulé : navigation, formulaires, toasts, flashbacks et génération simulée réussis. Les tokens CSS extraits reprennent les valeurs effectives précédentes.
+- Capture dans Chromium non réalisée : exécutable absent dans l'environnement. Aucun contrôle pixel revendiqué.
+- Figma : 3 collections, 27 variables dont 13 alias sémantiques et 7 styles de texte Inter créés dans le fichier de fondations ; pas encore de refonte d'écran.
+
 Mis à jour le 19 octobre 2026. Les résultats ci-dessous proviennent des exécutions
 Codex et des sorties locales partagées par l'utilisatrice. Les dates précises ne
 sont pas attribuées lorsque seul l'ordre des échanges est connu.

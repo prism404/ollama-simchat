@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Fondations UI : audit du code, design system V1, règles de contribution et centralisation sans changement intentionnel de la palette effective. Maquettes et refonte visuelle restent à valider.
+
 - F45 : budget de contexte estimé pour les dialogues, compaction JSON, réduction optionnelle des exemples/souvenirs et diagnostic des omissions.
 - F46 : synthèses cumulatives à la demande dans Histoire, sources, validation/correction/refus, versions conservées et invalidation après correction d’un message ; migration v7 et sauvegarde SQLite préalable. L'exécution hebdomadaire et la consolidation transversale restent à développer.
 
