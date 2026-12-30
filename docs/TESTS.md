@@ -1,5 +1,11 @@
 # Journal des validations
 
+## Soulframe — galeries et menu, 30 décembre 2026
+
+- `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
+- Chromium réel (base temporaire) : absence de bordure sous le logo, sélection de portrait, recherche personnage, bascule Casting/Collection, sélection de persona, changement du défaut avec préservation du profil, ouverture de l'éditeur et navigation responsive sans débordement horizontal ni erreur JavaScript. Captures inspectées sur bureau ; fixtures sans avatar.
+- Aucun changement de schéma ni de modèle IA.
+
 ## Soulframe — intégration des fondations, 30 décembre 2026
 
 - `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.

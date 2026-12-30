@@ -23,8 +23,8 @@
   gap: 10px;
 }
 .sidebar-brand {
-  padding: 0 2px 6px;
-  border-bottom: 1px solid var(--rail-line);
+  padding: 0 2px;
+  border-bottom: 0;
 }
 .wordmark {
   display: flex;
@@ -103,9 +103,11 @@
   color: white;
 }
 .sidebar .character-navigation {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   max-height: 28vh;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
 }
 .sidebar .character-tools {
   border-color: var(--rail-line);
@@ -305,6 +307,391 @@
   background: var(--forest);
   color: white;
   border-radius: 3px 9px 3px 3px;
+}
+.casting-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.casting-toolbar input {
+  flex: 1 1 180px;
+  min-width: 0;
+  border-radius: 0;
+}
+.casting-toolbar select {
+  border-radius: 0;
+}
+.casting-switch {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  background: #e5e5e5;
+}
+.casting-switch button {
+  background: transparent;
+  color: var(--ink);
+  border-radius: 0;
+  padding: 7px 12px;
+}
+.casting-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.casting-switch button:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--ink);
+}
+.casting-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  min-height: 250px;
+  background:
+    linear-gradient(
+      126deg,
+      transparent 58%,
+      #242424 58%,
+      #242424 66%,
+      transparent 66%
+    ),
+    linear-gradient(
+      126deg,
+      transparent 75%,
+      #303030 75%,
+      #303030 88%,
+      transparent 88%
+    ),
+    var(--ink);
+  color: white;
+  margin: 0 0 20px;
+  overflow: hidden;
+}
+.casting-portrait {
+  position: relative;
+  min-height: 250px;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+}
+.casting-portrait .casting-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.casting-art .avatar-fallback {
+  font-weight: 800;
+  font-size: 86px;
+  background: linear-gradient(135deg, #ddd, #9d9d9d);
+}
+.casting-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #0008, transparent 42%);
+  pointer-events: none;
+}
+.casting-label {
+  position: absolute;
+  z-index: 1;
+  bottom: 14px;
+  left: 16px;
+  background: var(--citrus);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+  font-style: italic;
+  padding: 4px 11px;
+  transform: skew(-9deg);
+}
+.casting-copy {
+  padding: 24px 28px 24px 14px;
+  min-width: 0;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.casting-copy h2 {
+  color: white;
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 950;
+  font-style: italic;
+  margin: 0 0 10px;
+  line-height: 1.1;
+}
+.casting-copy p {
+  color: #ddd;
+  margin: 0 0 15px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  white-space: pre-line;
+}
+.casting-context {
+  border-top: 1px solid #555;
+  padding-top: 10px;
+  margin-bottom: 12px;
+  color: #eee;
+  font-size: 13px;
+  font-weight: 700;
+}
+.casting-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.casting-actions button {
+  background: var(--citrus);
+  color: var(--ink);
+  font-weight: 850;
+  border-radius: 0;
+}
+.casting-actions button:hover:not(:disabled) {
+  background: #e7fa79;
+}
+.casting-actions .casting-secondary {
+  color: white;
+  border: 1px solid #777;
+  background: transparent;
+}
+.casting-actions .casting-secondary:hover:not(:disabled) {
+  background: #373737;
+}
+.casting-actions button:focus-visible {
+  outline-color: var(--citrus);
+}
+.editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 240px));
+  gap: 16px;
+  margin: 16px 0 24px;
+  align-items: start;
+}
+.editorial-grid.collection-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.editorial-grid .editorial-card {
+  position: relative;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 3px 0 #0002;
+}
+.editorial-grid .featured-card {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.editorial-grid .character-card-open {
+  border-radius: 0;
+  color: white;
+}
+.editorial-grid .character-card-portrait {
+  border-radius: 0;
+  aspect-ratio: 4/4.15;
+}
+.collection-grid .character-card-portrait {
+  aspect-ratio: 5/3;
+}
+.editorial-grid .character-card-body {
+  padding: 0;
+  gap: 0;
+  border: 0;
+}
+.editorial-grid .character-card-name,
+.persona-nameplate {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 11px 12px 8px;
+  margin-top: -3px;
+  width: 100%;
+  background: #c9d4a0;
+  color: var(--ink);
+  clip-path: polygon(0 8px, 100% 0, 100% 100%, 0 100%);
+  overflow-wrap: anywhere;
+}
+.featured-card .character-card-name,
+.featured-card .persona-nameplate {
+  background: var(--citrus);
+}
+.editorial-grid .character-card-caption {
+  color: #bbb;
+  padding: 8px 10px 0;
+  font-size: 10px;
+}
+.editorial-grid .character-card-preview {
+  color: #ddd;
+  padding: 0 10px;
+  min-height: 2.8em;
+  margin-bottom: 6px;
+}
+.editorial-grid .character-card-cta {
+  margin: 6px 10px;
+  border-radius: 0;
+  background: #333;
+  font-size: 12px;
+}
+.editorial-grid .character-card-cta[hidden] {
+  display: none;
+}
+.editorial-grid .character-card-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 34px);
+  padding: 7px;
+  gap: 5px;
+  border-color: #444;
+}
+.editorial-grid .character-card-actions .casting-resume {
+  grid-column: 1/-1;
+  background: var(--citrus);
+  color: var(--ink);
+  font-weight: 850;
+}
+.editorial-grid .character-card-actions button {
+  min-width: 0;
+  padding: 5px;
+  border-radius: 0;
+  background: #292929;
+  color: white;
+  border-color: #555;
+  font-size: 12px;
+}
+.editorial-grid .character-card-actions .danger-text {
+  color: #ffb6b6;
+}
+.editorial-grid .character-card-actions button:hover:not(:disabled) {
+  background: #505050;
+  color: white;
+}
+.editorial-grid .character-card-actions .casting-resume:hover:not(:disabled) {
+  background: #e7fa79;
+  color: var(--ink);
+}
+.editorial-grid .character-icon-action {
+  width: 34px;
+}
+.persona-editorial-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 225px));
+}
+.workspace-view:has(.persona-editorial-grid) {
+  background: linear-gradient(180deg, var(--ink) 45px, var(--canvas) 300px);
+}
+.persona-workspace:has(.persona-editorial-grid) {
+  padding-top: 0;
+}
+.persona-portrait-pick {
+  display: block;
+  position: relative;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  text-align: left;
+}
+.persona-cast-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/4.15;
+  border-radius: 0;
+}
+.persona-cast-art .avatar-fallback {
+  font-size: 64px;
+  background: linear-gradient(135deg, #e7e7e7, #b8b8b8);
+}
+.persona-nameplate {
+  justify-content: space-between;
+  gap: 8px;
+  font-style: italic;
+  font-size: 20px;
+}
+.persona-nameplate small {
+  font-size: 10px;
+  font-style: normal;
+}
+.persona-cast-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--citrus);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 850;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+.persona-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 8px;
+  gap: 4px;
+}
+.persona-card-actions button {
+  color: white;
+  background: transparent;
+  border-radius: 0;
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.persona-card-actions .persona-default-action {
+  color: var(--citrus);
+  width: 38px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.editorial-card button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.persona-card-actions button:focus-visible,
+.character-card-actions button:focus-visible {
+  outline-color: var(--citrus);
+}
+@media (max-width: 600px) {
+  .casting-hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    margin-bottom: 16px;
+  }
+  .casting-portrait {
+    min-height: 185px;
+    clip-path: polygon(0 0, 100% 0, 100% 94%, 0 100%);
+  }
+  .casting-copy {
+    padding: 10px 15px 16px;
+  }
+  .casting-copy h2 {
+    font-size: 31px;
+  }
+  .editorial-grid,
+  .editorial-grid.collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .editorial-grid .character-card-name,
+  .persona-nameplate {
+    font-size: 17px;
+    padding-inline: 8px;
+  }
+  .editorial-grid .character-card-actions {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 32px);
+    padding: 4px;
+  }
+  .editorial-grid .character-icon-action {
+    width: 32px;
+  }
+  .casting-toolbar {
+    gap: 6px;
+  }
+  .casting-toolbar input {
+    flex-basis: 100%;
+  }
 }
 .character-card-open:hover:not(:disabled) .character-card-cta {
   color: white;

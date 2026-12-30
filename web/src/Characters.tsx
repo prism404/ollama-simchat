@@ -3,6 +3,7 @@ import { request } from "./api";
 import { useToast } from "./Toast";
 import { createPortal } from "react-dom";
 import { Avatar, type AvatarCrop } from "./Avatar";
+import { CastingHero } from "./CastingHero";
 import { CharacterEvolution } from "./CharacterEvolution";
 import { CharacterPersonality } from "./CharacterPersonality";
 import {
@@ -101,7 +102,9 @@ export function Characters({
   onChanged,
   headerActions,
   onStory,
+  storyTitles = {},
 }: {
+  storyTitles?: Record<number, string>;
   onStory?: (conversationId: number) => void;
   headerActions?: HTMLElement | null;
   initialCharacterId?: number | null;
@@ -109,6 +112,12 @@ export function Characters({
   onStarted: (id: number) => Promise<void>;
 }) {
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [castingId, setCastingId] = useState<number | null>(null);
+  const [directoryMode, setDirectoryMode] = useState<"casting" | "collection">(
+    "casting",
+  );
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directorySort, setDirectorySort] = useState("recent");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [form, setForm] = useState<Form>(blank);
   const [mode, setMode] = useState<"list" | "edit" | "story" | "evolution">(
@@ -331,6 +340,29 @@ export function Characters({
       + Créer un personnage
     </button>
   );
+  const visible = characters.filter((character) =>
+    `${character.name} ${character.description}`
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLocaleLowerCase("fr")
+      .includes(
+        directoryQuery
+          .trim()
+          .normalize("NFD")
+          .replace(/\p{M}/gu, "")
+          .toLocaleLowerCase("fr"),
+      ),
+  );
+  if (directorySort === "name")
+    visible.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const featured = visible.find((c) => c.id === castingId) ?? visible[0];
+  function resumeCharacter(character: Character) {
+    if (character.lastConversationId)
+      void onStarted(character.lastConversationId).catch((e) =>
+        setError(e.message),
+      );
+    else void open(character.id);
+  }
   const archiveLabel =
     archives !== null ? "Masquer les archives" : "Personnages archivés";
   const directoryActions = (
@@ -415,22 +447,98 @@ export function Characters({
           {headerActions
             ? createPortal(directoryActions, headerActions)
             : directoryActions}
-          <div className="memory-heading">
-            <p>Une personnalité, une voix, une histoire à inventer.</p>
+          <div className="casting-toolbar">
+            <input
+              type="search"
+              aria-label="Rechercher dans le casting"
+              placeholder="Rechercher un personnage…"
+              value={directoryQuery}
+              onChange={(e) => setDirectoryQuery(e.target.value)}
+            />
+            <select
+              aria-label="Trier les personnages"
+              value={directorySort}
+              onChange={(e) => setDirectorySort(e.target.value)}
+            >
+              <option value="recent">Récents</option>
+              <option value="name">Nom A–Z</option>
+            </select>
+            <div className="casting-switch" aria-label="Mode d’affichage">
+              <button
+                type="button"
+                aria-pressed={directoryMode === "casting"}
+                onClick={() => setDirectoryMode("casting")}
+              >
+                Casting
+              </button>
+              <button
+                type="button"
+                aria-pressed={directoryMode === "collection"}
+                onClick={() => setDirectoryMode("collection")}
+              >
+                Collection
+              </button>
+            </div>
           </div>
-          <div className="character-card-grid">
-            {characters.map((character) => (
-              <article key={character.id} className="character-card">
+          {directoryMode === "casting" && featured && (
+            <CastingHero
+              name={featured.name}
+              avatarUrl={featured.avatarUrl}
+              avatarCrop={featured.avatarCrop}
+              label="CAST"
+              description={featured.description || "Une histoire à inventer."}
+              context={
+                featured.lastConversationId
+                  ? storyTitles[featured.lastConversationId] ||
+                    "Une histoire à poursuivre"
+                  : "Une nouvelle histoire t’attend"
+              }
+              actions={
+                <>
+                  <button
+                    disabled={busy}
+                    onClick={() => resumeCharacter(featured)}
+                  >
+                    {featured.lastConversationId
+                      ? "Reprendre ↗"
+                      : "Commencer ↗"}
+                  </button>
+                  <button
+                    className="casting-secondary"
+                    disabled={busy}
+                    onClick={() => void open(featured.id)}
+                  >
+                    Voir la fiche
+                  </button>
+                </>
+              }
+            />
+          )}
+          <div
+            className={`character-card-grid editorial-grid ${directoryMode === "collection" ? "collection-grid" : ""}`}
+          >
+            {visible.map((character) => (
+              <article
+                key={character.id}
+                className={`character-card editorial-card ${directoryMode === "casting" && featured?.id === character.id ? "featured-card" : ""}`}
+              >
                 <button
                   className="character-card-open"
-                  aria-label={`${character.lastConversationId ? "Reprendre la conversation avec" : "Ouvrir la fiche de"} ${character.name}`}
+                  aria-label={
+                    directoryMode === "casting"
+                      ? `Sélectionner ${character.name}`
+                      : `Ouvrir ${character.name}`
+                  }
+                  aria-pressed={
+                    directoryMode === "casting"
+                      ? featured?.id === character.id
+                      : undefined
+                  }
                   disabled={busy}
                   onClick={() =>
-                    character.lastConversationId
-                      ? void onStarted(character.lastConversationId).catch(
-                          (e) => setError(e.message),
-                        )
-                      : void open(character.id)
+                    directoryMode === "casting"
+                      ? setCastingId(character.id)
+                      : resumeCharacter(character)
                   }
                 >
                   <Avatar
@@ -455,7 +563,7 @@ export function Characters({
                           ? "Aucun message · Commencer à discuter"
                           : "Commencer sa première histoire"}
                     </span>
-                    <span className="character-card-cta">
+                    <span className="character-card-cta" hidden>
                       {character.lastConversationId
                         ? "Reprendre le chat"
                         : "Commencer une histoire"}
@@ -476,6 +584,13 @@ export function Characters({
                   </span>
                 </button>
                 <div className="character-card-actions">
+                  <button
+                    className="secondary casting-resume"
+                    disabled={busy}
+                    onClick={() => resumeCharacter(character)}
+                  >
+                    {character.lastConversationId ? "Reprendre ↗" : "Ouvrir ↗"}
+                  </button>
                   <button
                     className="secondary"
                     disabled={busy}
@@ -534,6 +649,11 @@ export function Characters({
               </article>
             ))}
           </div>
+          {characters.length > 0 && !visible.length && (
+            <p className="muted">
+              Aucun personnage ne correspond à ta recherche.
+            </p>
+          )}
           {removing && (
             <section
               className="memory-card"

@@ -1492,6 +1492,9 @@ function App() {
         ) : tab === "characters" ? (
           <Characters
             key={selectedCharacter ?? "directory"}
+            storyTitles={Object.fromEntries(
+              conversations.map((c) => [c.id, c.storyTitle]),
+            )}
             initialCharacterId={selectedCharacter}
             onStory={(id) => {
               setSelected(id);

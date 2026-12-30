@@ -41,6 +41,8 @@ La PO est Véronique. L'équipe est simulée par Codex ; annoncer les éventuell
 3. Conversation et contexte : portrait rétractable, navigation chronologique et formats narratifs, en gardant les garanties de streaming.
 4. Autres écrans et mouvement ; téléphone et nouveaux univers nécessitent une spécification métier distincte. Figma à synchroniser dans les pages existantes.
 
+Lots 1 et 2 intégrés : fondations, galerie Casting/Collection, galerie des personas avec édition séparée, suppression du trait sous le logo. Prochaine étape : conversation et contexte.
+
 ### Arbitrage PO — deuxième exploration de marque
 
 - Soulframe : nom choisi par la PO pour son app personnelle, simple à prononcer et mémoriser. Un jeu de Digital Extremes utilise déjà ce nom ; avant toute diffusion publique, réexaminer la distinctivité et la disponibilité. Ne pas utiliser l'identité visuelle du jeu.

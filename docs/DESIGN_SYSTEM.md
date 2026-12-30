@@ -47,6 +47,8 @@ Référence Figma historique : [Simchat · Design system](https://www.figma.com/
 
 ## Composants à standardiser
 
+Lot 2 : `CastingHero` partage la composition éditoriale entre les deux galeries, avec portraits réellement enregistrés (ou initiales), actions contextuelles et bandeaux Citrus. Les personas ont une galerie sans recherche ni filtre, un indicateur du rôle par défaut et un éditeur distinct. La navigation retire le séparateur sous le logo.
+
 | Composant | Règle UX |
 | --- | --- |
 | Button / IconButton | Action primaire unique par zone ; secondaires discrètes ; tooltip, aria-label, focus visible |
