@@ -439,6 +439,29 @@ function SidebarToggle({
   );
 }
 function App() {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return localStorage.getItem("simchat.theme") === "light"
+        ? "light"
+        : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("simchat.theme", theme);
+    } catch {
+      /* Session only. */
+    }
+  }, [theme]);
+  const [storyPickerOpen, setStoryPickerOpen] = useState(false);
+  const storyPicker = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = storyPicker.current;
+    if (storyPickerOpen && dialog && !dialog.open) dialog.showModal();
+  }, [storyPickerOpen]);
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(
     null,
   );
@@ -1305,7 +1328,14 @@ function App() {
           <div className="character-tools">
             <div className="sidebar-heading">RÉCIT EN COURS</div>
             {current && (
-              <div className="sidebar-story-context">
+              <button
+                type="button"
+                className={`sidebar-story-context ${current.parentConversationId ? "past" : ""}`}
+                aria-label="Changer de récit"
+                aria-haspopup="dialog"
+                disabled={navigationLocked}
+                onClick={() => setStoryPickerOpen(true)}
+              >
                 <strong>{current.storyTitle}</strong>
                 <span>
                   {current.parentConversationId
@@ -1315,26 +1345,19 @@ function App() {
                 {current.storyTime && (
                   <small>{current.storyTime.replace("T", " ")}</small>
                 )}
-              </div>
-            )}
-            {characterStories.length > 1 && (
-              <label className="conversation-picker">
-                HISTOIRE
-                <select
-                  aria-label="Histoire de ce personnage"
-                  value={selected ?? ""}
-                  disabled={navigationLocked}
-                  onChange={(e) => chooseConversation(Number(e.target.value))}
+                <svg
+                  className="story-picker-chevron"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
                 >
-                  {characterStories.map((story) => (
-                    <option key={story.id} value={story.id}>
-                      {story.parentConversationId ? "↶ Flashback · " : ""}
-                      {story.storyTitle}
-                      {story.status !== "active" ? " · archivée" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
             )}
             <button
               className={tab === "chat" ? "nav-item active" : "nav-item"}
@@ -1401,6 +1424,90 @@ function App() {
           </button>
         </div>
       </aside>
+      <dialog
+        ref={storyPicker}
+        className="story-picker-dialog"
+        aria-labelledby="story-picker-title"
+        onClose={() => setStoryPickerOpen(false)}
+        onCancel={() => setStoryPickerOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget)
+            storyPicker.current?.close();
+        }}
+      >
+        <div className="story-picker-body">
+          <header className="story-picker-heading">
+            <div>
+              <span className="eyebrow">Récits · {characterName}</span>
+              <h2 id="story-picker-title">Choisir une histoire</h2>
+            </div>
+            <button
+              type="button"
+              className="secondary story-picker-close"
+              aria-label="Fermer la sélection"
+              onClick={() => storyPicker.current?.close()}
+            >
+              ×
+            </button>
+          </header>
+          <div className="story-picker-list">
+            {([false, true] as const).map((past) => {
+              const group = characterStories.filter(
+                (story) => !!story.parentConversationId === past,
+              );
+              return (
+                group.length > 0 && (
+                  <section
+                    key={String(past)}
+                    className={
+                      past ? "story-picker-group past" : "story-picker-group"
+                    }
+                  >
+                    <h3>{past ? "Flashbacks" : "Histoires principales"}</h3>
+                    {group.map((story) => (
+                      <button
+                        key={story.id}
+                        type="button"
+                        className="story-picker-card"
+                        data-story-id={story.id}
+                        aria-current={
+                          story.id === selected ? "true" : undefined
+                        }
+                        disabled={navigationLocked}
+                        onClick={() => {
+                          storyPicker.current?.close();
+                          chooseConversation(story.id);
+                          if (window.matchMedia("(max-width: 600px)").matches)
+                            setSidebarHidden(true);
+                        }}
+                      >
+                        <span className="story-picker-mark" aria-hidden="true">
+                          {past ? "↶" : "◆"}
+                        </span>
+                        <span className="story-picker-copy">
+                          <strong>{story.storyTitle}</strong>
+                          <small>
+                            {[
+                              story.storyTime?.replace("T", " · "),
+                              story.status !== "active" ? "Lecture seule" : "",
+                              story.id === selected ? "Récit actif" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Date non définie"}
+                          </small>
+                        </span>
+                        <span aria-hidden="true">
+                          {story.id === selected ? "✓" : "›"}
+                        </span>
+                      </button>
+                    ))}
+                  </section>
+                )
+              );
+            })}
+          </div>
+        </div>
+      </dialog>
       <main
         className={
           tab === "chat" && selected !== null
@@ -1456,6 +1563,9 @@ function App() {
               </h1>
               {tab === "chat" && current && (
                 <p className="chat-subtitle">
+                  {current.parentConversationId && (
+                    <span className="header-past-label">Flashback · </span>
+                  )}
                   {current.storyTitle}
                   {current.personaName && ` · Avec ${current.personaName}`}
                   {current.status !== "active" ? " · Lecture seule" : ""}
@@ -1473,6 +1583,38 @@ function App() {
             </div>
           </div>
           <div className="header-actions">
+            <button
+              type="button"
+              className="secondary theme-toggle"
+              aria-label={
+                theme === "dark"
+                  ? "Activer le thème clair"
+                  : "Activer le thème sombre"
+              }
+              title={theme === "dark" ? "Thème clair" : "Thème sombre"}
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {theme === "dark" ? (
+                  <>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+                  </>
+                ) : (
+                  <path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z" />
+                )}
+              </svg>
+            </button>
             {selected && tab === "chat" && (
               <button
                 className="secondary chat-mode-toggle"
@@ -1616,82 +1758,6 @@ function App() {
           </section>
         ) : tab === "chat" ? (
           <>
-            {current && (
-              <section className="scene-strip" aria-label="Contexte et temps">
-                <div
-                  className={`scene-chapter ${current.parentConversationId ? "past" : ""}`}
-                >
-                  <span className="scene-chapter-mark" aria-hidden="true">
-                    {current.parentConversationId ? "↶" : "◆"}
-                  </span>
-                  <div className="scene-chapter-copy">
-                    <strong>
-                      {current.parentConversationId
-                        ? "Flashback"
-                        : "Histoire principale"}
-                    </strong>
-                    <small>
-                      {current.storyTime
-                        ? current.storyTime.replace("T", " · ")
-                        : "Temps fictif non défini"}
-                    </small>
-                  </div>
-                  {characterStories.length > 1 && (
-                    <select
-                      className="scene-story-select"
-                      aria-label="Changer de récit"
-                      title="Changer de récit"
-                      value={selected}
-                      disabled={navigationLocked}
-                      onChange={(e) =>
-                        chooseConversation(Number(e.target.value))
-                      }
-                    >
-                      {([false, true] as const).map((past) => {
-                        const group = characterStories.filter(
-                          (story) => !!story.parentConversationId === past,
-                        );
-                        return (
-                          group.length > 0 && (
-                            <optgroup
-                              key={String(past)}
-                              label={
-                                past ? "Flashbacks" : "Histoires principales"
-                              }
-                            >
-                              {group.map((story) => (
-                                <option key={story.id} value={story.id}>
-                                  {story.storyTitle}
-                                  {story.status !== "active"
-                                    ? " · lecture seule"
-                                    : ""}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )
-                        );
-                      })}
-                    </select>
-                  )}
-                </div>
-                <div className="scene-strip-detail">
-                  <strong title={scene?.location || undefined}>
-                    {scene?.location || "Lieu non renseigné"}
-                  </strong>
-                  {(presence || scene?.atmosphere) && (
-                    <small
-                      title={[presence, scene?.atmosphere]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    >
-                      {[presence, scene?.atmosphere]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                  )}
-                </div>
-              </section>
-            )}
             <div className={immersive ? "chat-stage immersive" : "chat-stage"}>
               <section
                 className="messages"

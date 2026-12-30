@@ -1734,6 +1734,58 @@ blockquote {
   background: #f8faf7;
 }
 
+:root[data-theme="dark"]
+  :is(
+    .secondary,
+    .text-button,
+    summary,
+    .diagnostic-metrics strong,
+    .avatar-fallback,
+    .persona-step-link.active
+  ) {
+  color: var(--brand-text);
+}
+:root[data-theme="dark"] .secondary {
+  border-color: var(--line);
+  background: var(--surface);
+}
+:root[data-theme="dark"] .secondary:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+:root[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+:root[data-theme="dark"]
+  :is(
+    blockquote,
+    .diagnostic-metrics > div,
+    .diagnostic-table th,
+    .diagnostic-table tbody tr:nth-child(even),
+    .persona-step-number,
+    .persona-step-link:hover:not(:disabled)
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .persona-step-link.active .persona-step-number {
+  background: var(--brand);
+}
+:root[data-theme="dark"] .error {
+  background: #432b30;
+  color: #ffc0c8;
+  border-color: #87515b;
+}
+:root[data-theme="dark"] .notice {
+  background: #293a2b;
+  color: #c6e8c8;
+}
+:root[data-theme="dark"] .danger-text {
+  color: #ffb6b6;
+}
+:root[data-theme="dark"] .format-tooltip {
+  background: #33333b;
+}
+
 @media (max-width: 850px) {
   .sidebar {
     width: 220px;

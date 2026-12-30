@@ -19,4 +19,24 @@
   --rail-muted: #b7b7b7;
   --rail-line: #484848;
   --radius: 8px;
+  --graphic-ink: #191919;
+  --accent-ink: #191919;
+  --brand-text: #242424;
+  --past: #e6ddfa;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #171719;
+  --surface: #242428;
+  --paper: #202024;
+  --ink: #f0eff2;
+  --muted: #b6b4bd;
+  --line: #44444c;
+  --soft: #333a25;
+  --brand: #37373e;
+  --brand-hover: #484852;
+  --brand-text: #e4e3e8;
+  --focus: #d7ef45;
 }
