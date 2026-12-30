@@ -1,5 +1,12 @@
 # Journal des validations
 
+## Soulframe — intégration des fondations, 30 décembre 2026
+
+- `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
+- Chromium réel : captures avant/après sur base SQLite temporaire et fixtures fictives, à 1440 × 900, 1280 × 720 et 390 × 844. Navigation personnages/personas, repli et réouverture du menu, absence de débordement horizontal et d'erreurs JavaScript vérifiés.
+- Parcours DOM simulé : navigation pendant ouverture et réponse lente, isolation, brouillons, flashbacks, autonomie, synthèses et formulaires réussis. Ollama réel et PC Windows non testés.
+- Lot visuel uniquement, aucune migration, aucune nouvelle dépendance. Le menu mobile reste repliable via son bouton existant ; galerie éditoriale et tiroir mobile sont des lots ultérieurs.
+
 ## Fondations UI — 30 décembre 2026
 
 - `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.

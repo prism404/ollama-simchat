@@ -17,32 +17,33 @@ Une expérience narrative personnelle et mature, entre roman graphique et visual
 
 Audit du code, pas une certification visuelle. Les usages réels à vérifier sont listés ci-dessous.
 
-## Fondations V1
+## Fondations Soulframe V2 — 30 décembre 2026
 
-La palette actuelle est conservée à l'identique pendant la consolidation. La source technique est `web/src/tokens.css`.
+La palette Monochrome & Citrus est validée dans le prototype HTML V5. La source technique est `web/src/tokens.css`. Le premier lot remplace la palette commune, la marque, le menu et les en-têtes ; certains composants historiques gardent encore leurs styles locaux jusqu'à leur intégration dédiée.
 
-Référence Figma : [Simchat · Design system](https://www.figma.com/design/frBiNIYz54L8T3CHrsmCna) — variables de couleur et rayon liées aux noms CSS, styles de texte Inter, fondations claires. La refonte d'écran reste à valider.
+Référence Figma historique : [Simchat · Design system](https://www.figma.com/design/frBiNIYz54L8T3CHrsmCna) — variables et styles Inter. Synchronisation avec la version HTML V5 encore à faire.
 
 | Rôle | Token | Valeur |
 | --- | --- | --- |
-| Fond principal | canvas | #F3F5EF |
-| Papier narratif | paper | #FCFCF7 |
+| Fond principal | canvas | #F4F4F4 |
+| Papier narratif | paper | #FCFCFC |
 | Surface | surface | #FFFFFF |
-| Navigation | sidebar | #E8EEE7 |
-| Encre | ink | #203B32 |
-| Texte secondaire | muted | #59695E |
-| Action principale | brand | #315D4B |
-| Action survolée | brand-hover | #234537 |
-| Sélection douce | soft | #DBE9DF |
-| Bordures | line | #CDD9CF |
-| Accent profond | forest | #173C30 |
-| Accent décoratif | brass | #AD8752 |
-| Focus | focus | #527D66 |
+| Navigation | sidebar | #191919 |
+| Encre | ink | #191919 |
+| Texte secondaire | muted | #626262 |
+| Action standard | brand | #242424 |
+| Action survolée | brand-hover | #3A3A3A |
+| Sélection douce | soft | #E9EDCF |
+| Bordures | line | #D4D4D4 |
+| Accent profond (alias historique) | forest | #191919 |
+| Accent Citrus | citrus / brass (alias historique) | #D7EF45 |
+| Focus sur fond clair | focus | #687300 |
+| Texte du menu | rail-ink / rail-muted | #E9E9E9 / #B7B7B7 |
 
 - Typographie : Inter si disponible, Segoe UI puis Arial. Corps narratif 15–16 px, interligne 1,65–1,75 ; labels 12–13 px ; titres de section 20–24 px ; titres de page 28–32 px, contraste de poids plutôt que tailles excessives.
 - Grille cible : 4, 8, 12, 16, 24, 32 px ; rayon courant 8 px ; coins asymétriques réservés aux éléments identitaires. Cibles interactives au moins 40 px, idéalement 44 px sur tactile.
 - Mouvement cible : transitions 120–200 ms ; aucun mouvement permanent hors retour explicite de chargement, respect de `prefers-reduced-motion`.
-- Contraste cible : WCAG AA pour texte et contrôles ; le laiton est décoratif, pas la seule indication d'un état, et ne sert pas au petit texte sur ivoire.
+- Contraste cible : WCAG AA pour texte et contrôles ; Citrus reçoit du texte graphite, pas du blanc. Le focus sur graphite est Citrus. Les formes obliques sont appliquées aux accents et aux actions principales, pas aux paragraphes.
 
 ## Composants à standardiser
 
@@ -56,9 +57,9 @@ Référence Figma : [Simchat · Design system](https://www.figma.com/design/frBi
 | Timeline / Flashback | Date fictive et période visibles ; contexte passé séparé du présent ; édition sans perte d'historique |
 | Toast / Alert / Loading | Succès temporaire, erreur persistante et récupérable ; ne pas masquer le contexte de lecture |
 
-## Directions à valider avant la refonte
+## Directions historiques avant la refonte
 
-Les nouveaux arbitrages et le processus de validation sont tenus dans [DESIGN_WORKFLOW.md](DESIGN_WORKFLOW.md). Les directions ci-dessous décrivent l'exploration initiale ; elles sont remplacées pour les prochaines maquettes par Narrative Chat et Visual Novel Studio avec Monochrome & Citrus. Les tokens V1 ci-dessus restent les couleurs effectivement livrées.
+Les nouveaux arbitrages et le processus de validation sont tenus dans [DESIGN_WORKFLOW.md](DESIGN_WORKFLOW.md). Les directions ci-dessous décrivent l'exploration initiale ; elles sont remplacées par Narrative Chat et Visual Novel Studio avec Monochrome & Citrus.
 
 **A — Roman graphique (recommandée).** Canvas clair, navigation forêt compacte, bandeau éditorial fin, portraits dans une colonne optionnelle, dialogue au centre ; accents angulaires laiton et badges de scène. La structure reste légère au quotidien.
 

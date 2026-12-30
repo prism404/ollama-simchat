@@ -241,10 +241,6 @@ export function Personas({
             <strong title={currentPersona?.name}>
               {currentPersona?.name || "Nouveau persona"}
             </strong>
-            <small>
-              {items.length} persona{items.length !== 1 ? "s" : ""}
-              {currentPersona?.isDefault ? " · Par défaut" : ""}
-            </small>
           </span>
           <svg
             className="persona-picker-chevron"
@@ -317,7 +313,7 @@ export function Personas({
       </div>
       <button
         type="button"
-        className="persona-create"
+        className="persona-create fragment-create"
         disabled={locked}
         onClick={() => {
           if (choose()) closePicker();

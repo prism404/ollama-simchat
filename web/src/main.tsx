@@ -120,7 +120,7 @@ function NavigationIcon({
     characters:
       "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
     personas:
-      "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+      "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm4 8a2.3 2.3 0 1 0 0-4.6A2.3 2.3 0 0 0 9 12Zm-3.5 5a3.5 3.5 0 0 1 7 0M15 9h3m-3 4h3",
     chat: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-3.5A8.5 8.5 0 1 1 21 11.5Z",
     story:
       "M12 7c-3-3-7-3-10-2v14c3-1 7-1 10 2 3-3 7-3 10-2V5c-3-1-7-1-10 2Zm0 0v14",
@@ -1119,8 +1119,16 @@ function App() {
       )}
       <aside id="main-sidebar" className="sidebar" hidden={sidebarHidden}>
         <div className="sidebar-brand">
-          <a className="brand wordmark" href="/" aria-label="SimChat, accueil">
-            simchat
+          <a
+            className="brand wordmark"
+            href="/"
+            aria-label="Soulframe, accueil"
+          >
+            <svg viewBox="0 0 34 38" width="30" height="34" aria-hidden="true">
+              <path fill="white" d="M1 8 20 1v29L1 37Z" />
+              <path fill="var(--citrus)" d="m14 15 19-7v24l-19 6Z" />
+            </svg>
+            soulframe
           </a>
           <SidebarToggle
             hidden={false}
@@ -1128,7 +1136,7 @@ function App() {
           />
         </div>
         <nav aria-label="Navigation principale" className="primary-navigation">
-          <div className="sidebar-heading">ESPACE PERSONNEL</div>
+          <div className="sidebar-heading">BIBLIOTHÈQUE</div>
           <button
             className={
               tab === "characters" && selectedCharacter === null
@@ -1205,7 +1213,20 @@ function App() {
         </nav>
         {selectedCharacter !== null && characterStories.length > 0 && (
           <div className="character-tools">
-            <div className="sidebar-heading">HISTOIRE EN COURS</div>
+            <div className="sidebar-heading">RÉCIT EN COURS</div>
+            {current && (
+              <div className="sidebar-story-context">
+                <strong>{current.storyTitle}</strong>
+                <span>
+                  {current.parentConversationId
+                    ? "Flashback"
+                    : "Histoire principale"}
+                </span>
+                {current.storyTime && (
+                  <small>{current.storyTime.replace("T", " ")}</small>
+                )}
+              </div>
+            )}
             {characterStories.length > 1 && (
               <label className="conversation-picker">
                 HISTOIRE

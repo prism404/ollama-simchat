@@ -315,6 +315,7 @@ export function Characters({
   }
   const createButton = (
     <button
+      className="fragment-create"
       disabled={busy}
       onClick={() => {
         setDetail(null);

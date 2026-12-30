@@ -1,18 +1,22 @@
-/* Canonical Simchat theme. The initial extraction preserves the effective
-   values of the previous interface + graphic-theme cascade. */
+/* Soulframe — Monochrome & Citrus. Dark ink remains the default button
+   background; citrus is reserved for selected states and key actions. */
 :root {
   --surface: #fff;
-  --canvas: #f3f5ef;
-  --sidebar: #e8eee7;
-  --ink: #203b32;
-  --muted: #59695e;
-  --brand: #315d4b;
-  --brand-hover: #234537;
-  --soft: #dbe9df;
-  --line: #cdd9cf;
-  --paper: #fcfcf7;
-  --forest: #173c30;
-  --brass: #ad8752;
-  --focus: #527d66;
+  --canvas: #f4f4f4;
+  --sidebar: #191919;
+  --ink: #191919;
+  --muted: #626262;
+  --brand: #242424;
+  --brand-hover: #3a3a3a;
+  --soft: #e9edcf;
+  --line: #d4d4d4;
+  --paper: #fcfcfc;
+  --forest: #191919;
+  --brass: #d7ef45;
+  --citrus: #d7ef45;
+  --focus: #687300;
+  --rail-ink: #e9e9e9;
+  --rail-muted: #b7b7b7;
+  --rail-line: #484848;
   --radius: 8px;
 }

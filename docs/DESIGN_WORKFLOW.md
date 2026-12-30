@@ -5,13 +5,13 @@
 | Décision | Statut |
 | --- | --- |
 | Trois piliers : Persona 5 Royal (énergie graphique), visual novel (immersion), chatbot IA (lecture et efficacité) | Validé |
-| Monochrome & Citrus : graphite #191919, citron #D7EF45, fond #F4F4F4, blanc #FFFFFF, gris #E5E5E5 | Retenu pour exploration, pas pour intégration |
-| Narrative Chat et Visual Novel Studio | Deux concepts retenus pour comparaison |
+| Monochrome & Citrus : graphite #191919, citron #D7EF45, fond #F4F4F4, blanc #FFFFFF, gris #E5E5E5 | Validé pour intégration (prototype V5) |
+| Narrative Chat et Visual Novel Studio | Deux modes validés, même conversation |
 | Story RPG | Écarté |
 | Mobbin gratuit | Pas de nouvel abonnement ; pas d'appel MCP refusé ni de contournement |
-| Maquettes finales Figma avant intégration | Obligatoire |
+| Référence finale | Prototype HTML interactif V5 explicitement approuvé par la PO ; Figma reste à synchroniser |
 | Soulframe | Nom retenu pour l'application personnelle, malgré l'homonyme existant ; pas de décision de diffusion publique |
-| Fragments | Concept de logo retenu : deux panneaux décalés, blanc et citron sur graphite ; dessin final à valider |
+| Fragments | Logo validé : deux panneaux décalés, blanc et citron sur graphite |
 
 Figma : [Simchat · Design system](https://www.figma.com/design/frBiNIYz54L8T3CHrsmCna), espace Solo Project. Les fondations vertes représentent encore le code livré.
 
@@ -32,7 +32,14 @@ La PO est Véronique. L'équipe est simulée par Codex ; annoncer les éventuell
 
 ## Atelier 01 — Conversation
 
-**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. La PO a validé le brief fonctionnel, le nom Soulframe pour son usage personnel et le concept Fragments. Le logo final et les maquettes restent à approuver.
+**Étape actuelle : intégration.** La PO a validé l'ensemble du prototype interactif V5 le 30 décembre 2026. La référence finale est `soulframe-studio-v5.html` (fichier privé conservé dans Library). Le présent document conserve l'historique des explorations ci-dessous ; la validation HTML fait foi pour cette intégration. Elle n'implique pas que toutes les interactions simulées soient déjà implémentées.
+
+### Séquence d'intégration
+
+1. Fondations : tokens, marque, navigation, en-têtes et actions principales ; aucune modification d'API ou de données.
+2. Galeries : portrait mis en avant, cartes, formulaire persona séparé, actions et archives réelles.
+3. Conversation et contexte : portrait rétractable, navigation chronologique et formats narratifs, en gardant les garanties de streaming.
+4. Autres écrans et mouvement ; téléphone et nouveaux univers nécessitent une spécification métier distincte. Figma à synchroniser dans les pages existantes.
 
 ### Arbitrage PO — deuxième exploration de marque
 
