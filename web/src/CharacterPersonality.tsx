@@ -16,14 +16,19 @@ export function CharacterPersonality({
   value,
   onChange,
   disabled,
+  compact = false,
+  textLimit = PERSONALITY_TEXT_LIMIT,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  compact?: boolean;
+  textLimit?: number;
 }) {
   const { selected, custom } = splitPersonality(value);
   const [category, setCategory] = useState<string>(TRAIT_GROUPS[0].label);
   const [query, setQuery] = useState("");
+  const [detail, setDetail] = useState("");
   const normalize = (text: string) =>
     text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const search = normalize(query.trim());
@@ -40,7 +45,9 @@ export function CharacterPersonality({
       p.traits.every((t) => selected.some((s) => s === t)),
   );
   return (
-    <div className="character-personality">
+    <div
+      className={`character-personality${compact ? " creator-personality" : ""}`}
+    >
       <details className="trait-presets">
         <summary>
           Partir d’un archétype{" "}
@@ -57,7 +64,22 @@ export function CharacterPersonality({
               key={p.id}
               aria-pressed={activePreset?.id === p.id}
               disabled={disabled}
-              onClick={() => onChange(applyPreset(value, p.id))}
+              onClick={(event) => {
+                if (
+                  compact &&
+                  selected.length &&
+                  activePreset?.id !== p.id &&
+                  !window.confirm(
+                    "Remplacer les traits sélectionnés ? Tes nuances personnelles seront conservées.",
+                  )
+                )
+                  return;
+                onChange(applyPreset(value, p.id));
+                if (compact)
+                  event.currentTarget
+                    .closest("details")
+                    ?.removeAttribute("open");
+              }}
             >
               <strong>{p.label}</strong>
               <small>{p.subtitle}</small>
@@ -111,28 +133,44 @@ export function CharacterPersonality({
         onChange={(e) => setQuery(e.target.value)}
         disabled={disabled}
       />
-      {!search && (
-        <div
-          className="trait-categories"
-          role="group"
-          aria-label="Catégories de personnalité"
-        >
-          {TRAIT_GROUPS.map((g) => (
-            <button
-              type="button"
-              key={g.label}
-              aria-pressed={category === g.label}
-              onClick={() => setCategory(g.label)}
-              disabled={disabled}
-            >
-              {g.label}{" "}
-              <small>
-                {g.options.filter((o) => selected.includes(o.id)).length || ""}
-              </small>
-            </button>
-          ))}
-        </div>
-      )}
+      {!search &&
+        (compact ? (
+          <select
+            className="creator-trait-category"
+            aria-label="Catégorie de personnalité"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            disabled={disabled}
+          >
+            {TRAIT_GROUPS.map((g) => (
+              <option key={g.label} value={g.label}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div
+            className="trait-categories"
+            role="group"
+            aria-label="Catégories de personnalité"
+          >
+            {TRAIT_GROUPS.map((g) => (
+              <button
+                type="button"
+                key={g.label}
+                aria-pressed={category === g.label}
+                onClick={() => setCategory(g.label)}
+                disabled={disabled}
+              >
+                {g.label}{" "}
+                <small>
+                  {g.options.filter((o) => selected.includes(o.id)).length ||
+                    ""}
+                </small>
+              </button>
+            ))}
+          </div>
+        ))}
       <div className="character-trait-grid">
         {groups
           .filter((g) =>
@@ -168,6 +206,24 @@ export function CharacterPersonality({
                         title={`${o.text}${replaced.length && blocked ? ` Incompatible avec : ${replaced.join(", ")}. Retire d’abord ce trait.` : ""}`}
                         disabled={disabled}
                         aria-disabled={blocked || disabled}
+                        onPointerEnter={() =>
+                          compact &&
+                          setDetail(
+                            o.text +
+                              (blocked
+                                ? ` Incompatible avec : ${replaced.join(", ")}.`
+                                : ""),
+                          )
+                        }
+                        onFocus={() =>
+                          compact &&
+                          setDetail(
+                            o.text +
+                              (blocked
+                                ? ` Incompatible avec : ${replaced.join(", ")}.`
+                                : ""),
+                          )
+                        }
                         onClick={() => {
                           if (!blocked) onChange(toggleTrait(value, o.id));
                         }}
@@ -186,6 +242,12 @@ export function CharacterPersonality({
       {!groups.some((g) =>
         g.options.some((o) => normalize(o.label).includes(search)),
       ) && <p className="muted">Aucun trait trouvé.</p>}
+      {compact && (
+        <p className="creator-trait-hint" aria-live="polite">
+          {detail ||
+            "Survole ou sélectionne un trait pour découvrir son comportement."}
+        </p>
+      )}
       <label className="character-field">
         Nuances personnelles <span className="muted">· facultatif</span>
         <textarea
@@ -194,7 +256,7 @@ export function CharacterPersonality({
           disabled={disabled}
           maxLength={Math.max(
             custom.length,
-            PERSONALITY_TEXT_LIMIT -
+            textLimit -
               formatTraits(selected, "").length -
               (selected.length ? 1 : 0),
           )}
@@ -204,7 +266,7 @@ export function CharacterPersonality({
         <span className="muted">
           Tes nuances précisent les tendances choisies ; évite de répéter les
           mêmes traits.
-          {value.length > PERSONALITY_TEXT_LIMIT &&
+          {value.length > textLimit &&
             " La fiche dépasse la limite de texte ; raccourcis les nuances avant d’enregistrer."}
         </span>
       </label>

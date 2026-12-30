@@ -1,5 +1,10 @@
 # Journal des validations
 
+## Soulframe — Creator Studio
+
+- `npm run verify` : format, typecheck, tests et build réussis. Aucun changement de schéma.
+- Chromium sur base temporaire : navigation entre quatre chapitres, aperçu du nom et de l’avatar en direct, sélection de traits et exclusion des opposés, conservation du texte libre, du passé et des secrets, enregistrement de l’image, thèmes clair/sombre et absence de débordement horizontal à 1440, 1280 et 390 px. Aucune erreur JavaScript. Recette PO avec données locales à effectuer.
+
 ## Soulframe — lisibilité des souvenirs
 
 - `npm run verify` : 136 tests, formatage, typecheck et build réussis. Indication d'éligibilité issue du champ API existant ; aucun changement métier. Pas de nouvelle capture navigateur.

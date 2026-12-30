@@ -3,7 +3,8 @@ import { CastingHero } from "./CastingHero";
 import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { PersonalityGuide } from "./PersonalityGuide";
+import { CharacterPersonality } from "./CharacterPersonality";
+import { splitPersonality, TRAIT_GROUPS } from "./character-personality";
 import { request } from "./api";
 import { useToast } from "./Toast";
 import {
@@ -40,38 +41,27 @@ const blank = (): Form => ({
 const sections = [
   {
     id: "identity",
-    title: "Présentation",
-    help: "Le socle de ton persona. Conserve ici les faits stables ; laisse vide ce que tu n’as pas encore défini.",
+    title: "Identité",
+    headline: "Donne-lui un nom.",
+    help: "Quelques repères suffisent pour commencer. Seul le nom est obligatoire.",
   },
   {
     id: "appearance",
-    title: "Apparence et images",
+    title: "Apparence",
+    headline: "Donne-lui un visage.",
     help: "Donne-lui un visage et quelques repères visuels. Tu peux ajouter des images maintenant ou plus tard.",
-  },
-  {
-    id: "timeline",
-    title: "Passé et présent",
-    help: "Sépare ce qui l’a construit de sa situation actuelle. Cette fiche accompagne toutes ses histoires : leurs relations et scènes particulières se définissent au début de chaque histoire.",
   },
   {
     id: "personality",
     title: "Personnalité",
-    help: "Décris des comportements selon la situation plutôt qu’une liste d’adjectifs. Tes réactions pendant le jeu restent libres.",
+    headline: "Affirme son caractère.",
+    help: "Choisis ses tendances. Tes réactions pendant le jeu restent libres.",
   },
   {
-    id: "relationships",
-    title: "Relations et limites",
-    help: "Ces repères aident le personnage à adapter son comportement sans présumer d’une intimité ni de ton accord.",
-  },
-  {
-    id: "details",
-    title: "Voix et habitudes",
-    help: "Quelques détails concrets suffisent pour donner de la présence à ton persona.",
-  },
-  {
-    id: "knowledge",
-    title: "Informations et secrets",
-    help: "Le dossier sert de repère de cohérence au modèle. Il ne signifie pas que le personnage sait déjà tout de ton persona.",
+    id: "universe",
+    title: "Univers",
+    headline: "Imagine son histoire.",
+    help: "Son passé, son quotidien et ce que les autres peuvent réellement connaître de lui.",
   },
 ] as const;
 function searchKey(value: string) {
@@ -101,6 +91,11 @@ export function Personas({
   const pickerTrigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState("forward");
+  const [avatarPreview, setAvatarPreview] = useState<{
+    src: string | null;
+    crop: AvatarCrop;
+  } | null>(null);
   const stepHeading = useRef<HTMLDivElement>(null);
   const [mediaBusy, setMediaBusy] = useState(false),
     [mediaDirty, setMediaDirty] = useState(false),
@@ -116,6 +111,37 @@ export function Personas({
   ].filter((value) => value.trim()).length;
   const fieldCount = PERSONA_FIELDS.length + 4;
   const currentPersona = items.find((item) => item.id === id);
+  const invalidProfile =
+    profileLength > PERSONA_PROFILE_LIMIT ||
+    Object.values(form.profile).some((value) => value.length > 8000);
+  const traits = splitPersonality(form.profile.personality).selected;
+  const traitLabels = TRAIT_GROUPS.flatMap((group) => [...group.options])
+    .filter((option) => traits.includes(option.id))
+    .map((option) => option.label);
+  const complete = [
+    !!form.name.trim(),
+    !!(
+      avatarPreview?.src ||
+      currentPersona?.avatarUrl ||
+      form.profile.appearance.trim()
+    ),
+    [
+      form.profile.personality,
+      form.profile.values,
+      form.profile.motivations,
+      form.profile.fears,
+    ].some((value) => value.trim()),
+    [
+      form.profile.past,
+      form.profile.present,
+      form.profile.relationships,
+      form.profile.boundaries,
+      form.profile.speech,
+      form.profile.habits,
+      form.profile.sharedKnowledge,
+      form.profile.privateInfo,
+    ].some((value) => value.trim()),
+  ];
   const featured =
     items.find((item) => item.id === featuredId) ??
     items.find((item) => item.isDefault) ??
@@ -150,11 +176,15 @@ export function Personas({
     }
   }, [locked]);
   function navigateStep(next: number) {
+    setDirection(next < step ? "backward" : "forward");
     setStep(next);
-    stepHeading.current?.scrollIntoView({
-      block: "start",
-      behavior: "instant",
-    });
+    const top = stepHeading.current?.getBoundingClientRect().top;
+    if (top !== undefined && top < 0) {
+      stepHeading.current?.scrollIntoView({
+        block: "start",
+        behavior: "instant",
+      });
+    }
   }
   async function load() {
     const data = await request<{ personas: Persona[] }>("/api/personas");
@@ -190,6 +220,7 @@ export function Personas({
         }
       : blank();
     setMediaDirty(false);
+    setAvatarPreview(null);
     setGalleryKey((previous) => previous + 1);
     setId(item?.id ?? null);
     setFeaturedId(item?.id ?? featuredId);
@@ -206,6 +237,27 @@ export function Personas({
       ...previous,
       profile: { ...previous.profile, [key]: value },
     }));
+  }
+  function fields(...keys: (keyof PersonaProfile)[]) {
+    return (
+      <div className="persona-fields-grid">
+        {PERSONA_FIELDS.filter((field) => keys.includes(field.key)).map(
+          (field) => (
+            <label className="character-field" key={field.key}>
+              {field.label}
+              <span className="muted field-guidance">{field.hint}</span>
+              <textarea
+                aria-label={field.label}
+                rows={4}
+                maxLength={8000}
+                value={form.profile[field.key]}
+                onChange={(e) => profileField(field.key, e.target.value)}
+              />
+            </label>
+          ),
+        )}
+      </div>
+    );
   }
   function backToGallery() {
     if (
@@ -483,12 +535,7 @@ export function Personas({
             className="character-form persona-form"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (
-                busy ||
-                mediaBusy ||
-                !form.name.trim() ||
-                profileLength > PERSONA_PROFILE_LIMIT
-              )
+              if (busy || mediaBusy || !form.name.trim() || invalidProfile)
                 return;
               setBusy(true);
               setError("");
@@ -534,7 +581,10 @@ export function Personas({
               }
             }}
           >
-            <div className="persona-editor-heading" ref={stepHeading}>
+            <div
+              className="persona-editor-heading creator-status"
+              ref={stepHeading}
+            >
               <div className="persona-editing-label">
                 <h2>
                   {id === null
@@ -561,7 +611,10 @@ export function Personas({
                 />
               </div>
             </div>
-            <div className="persona-editor">
+            <div
+              className="persona-editor creator-studio"
+              data-direction={direction}
+            >
               <nav className="persona-steps" aria-label="Rubriques du persona">
                 {sections.map((section, index) => (
                   <button
@@ -577,9 +630,20 @@ export function Personas({
                     onClick={() => navigateStep(index)}
                   >
                     <span className="persona-step-number">
-                      {String(index + 1).padStart(2, "0")}
+                      {complete[index] && index !== step
+                        ? "✓"
+                        : String(index + 1).padStart(2, "0")}
                     </span>
-                    <span>{section.title}</span>
+                    <span>
+                      {section.title}
+                      <small>
+                        {index === step
+                          ? "En cours"
+                          : complete[index]
+                            ? "Renseigné"
+                            : "Facultatif"}
+                      </small>
+                    </span>
                   </button>
                 ))}
               </nav>
@@ -591,13 +655,12 @@ export function Personas({
                     hidden={index !== step}
                     className="persona-step"
                   >
-                    <legend>
-                      {section.title}{" "}
-                      <small>
-                        {index + 1}/{sections.length}
-                      </small>
-                    </legend>
-                    <p className="muted">{section.help}</p>
+                    <legend className="creator-legend">{section.title}</legend>
+                    <div className="creator-chapter">
+                      <span>0{index + 1} / 04</span>
+                      <h2>{section.headline}</h2>
+                    </div>
+                    <p className="muted creator-intro">{section.help}</p>
                     {section.id === "identity" && (
                       <>
                         <div className="persona-identity-grid">
@@ -636,6 +699,24 @@ export function Personas({
                               <option value="femme">Femme</option>
                             </select>
                           </label>
+                        </div>
+                        <label className="character-field">
+                          Présentation générale
+                          <textarea
+                            aria-label="Présentation générale"
+                            rows={4}
+                            maxLength={8000}
+                            value={form.description}
+                            placeholder="Qui est-il ? Quelques phrases suffisent."
+                            onChange={(e) =>
+                              setForm({ ...form, description: e.target.value })
+                            }
+                          />
+                        </label>
+                        <details className="creator-details">
+                          <summary>
+                            Préciser son identité <small>Facultatif</small>
+                          </summary>
                           <label className="character-field">
                             Pronoms (facultatif)
                             <input
@@ -646,20 +727,8 @@ export function Personas({
                               }
                             />
                           </label>
-                        </div>
-                        <label className="character-field">
-                          Présentation générale
-                          <textarea
-                            aria-label="Présentation générale"
-                            rows={5}
-                            maxLength={8000}
-                            value={form.description}
-                            placeholder="L’essentiel de son identité en quelques phrases. Les détails ont leurs champs ci-dessous ; ton ancienne description est conservée ici."
-                            onChange={(e) =>
-                              setForm({ ...form, description: e.target.value })
-                            }
-                          />
-                        </label>
+                          {fields("dailyLife")}
+                        </details>
                         <label className="persona-default-option">
                           <input
                             type="checkbox"
@@ -674,52 +743,64 @@ export function Personas({
                       </>
                     )}
                     {section.id === "personality" && (
-                      <PersonalityGuide
-                        key={id ?? "new"}
-                        disabled={busy || mediaBusy}
-                        onApply={(text) => profileField("personality", text)}
-                      />
+                      <>
+                        <CharacterPersonality
+                          compact
+                          textLimit={8000}
+                          value={form.profile.personality}
+                          disabled={locked}
+                          onChange={(text) => profileField("personality", text)}
+                        />
+                        <details className="creator-details">
+                          <summary>
+                            Valeurs, motivations et fragilités{" "}
+                            <small>Facultatif</small>
+                          </summary>
+                          {fields("values", "motivations", "fears")}
+                        </details>
+                      </>
                     )}
-                    <div className="persona-fields-grid">
-                      {PERSONA_FIELDS.filter((field) =>
-                        field.key === "appearance"
-                          ? section.id === "appearance"
-                          : field.section === section.id,
-                      ).map((field) => (
-                        <label className="character-field" key={field.key}>
-                          {field.label}
-                          <span className="muted field-guidance">
-                            {field.hint}
-                          </span>
-                          <textarea
-                            aria-label={field.label}
-                            rows={
-                              field.key === "past" || field.key === "present"
-                                ? 7
-                                : 5
-                            }
-                            maxLength={8000}
-                            value={form.profile[field.key]}
-                            onChange={(e) =>
-                              profileField(field.key, e.target.value)
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
+                    {section.id === "universe" && (
+                      <>
+                        {fields("past", "present")}
+                        <details className="creator-details">
+                          <summary>
+                            Relations et limites <small>Facultatif</small>
+                          </summary>
+                          {fields("relationships", "boundaries")}
+                        </details>
+                        <details className="creator-details">
+                          <summary>
+                            Voix et habitudes <small>Facultatif</small>
+                          </summary>
+                          {fields("speech", "habits")}
+                        </details>
+                        <details className="creator-details">
+                          <summary>
+                            Informations publiques et secrets{" "}
+                            <small>Facultatif</small>
+                          </summary>
+                          {fields("sharedKnowledge", "privateInfo")}
+                        </details>
+                      </>
+                    )}
                     {section.id === "appearance" && (
-                      <CharacterGallery
-                        key={galleryKey}
-                        ref={gallery}
-                        id={id ?? undefined}
-                        entity="persona"
-                        disabled={busy}
-                        onWorking={setMediaBusy}
-                        onPendingChange={setMediaDirty}
-                        onAppearance={(text) =>
-                          profileField("appearance", text)
-                        }
-                      />
+                      <>
+                        {fields("appearance")}
+                        <CharacterGallery
+                          key={galleryKey}
+                          ref={gallery}
+                          id={id ?? undefined}
+                          entity="persona"
+                          disabled={busy}
+                          onWorking={setMediaBusy}
+                          onPendingChange={setMediaDirty}
+                          onAvatarPreview={setAvatarPreview}
+                          onAppearance={(text) =>
+                            profileField("appearance", text)
+                          }
+                        />
+                      </>
                     )}
                   </fieldset>
                 ))}
@@ -742,6 +823,37 @@ export function Personas({
                   </p>
                 </details>
               </div>
+              <aside className="creator-preview" aria-label="Aperçu du persona">
+                <div className="creator-portrait">
+                  <Avatar
+                    src={
+                      avatarPreview
+                        ? avatarPreview.src
+                        : currentPersona?.avatarUrl
+                    }
+                    crop={avatarPreview?.crop ?? currentPersona?.avatarCrop}
+                    name={form.name.trim() || "?"}
+                    className="creator-avatar"
+                  />
+                  <span className="creator-preview-tag">PERSONA / APERÇU</span>
+                </div>
+                <div className="creator-preview-body">
+                  <h3>{form.name.trim() || "Ton persona"}</h3>
+                  <p>
+                    {form.description.trim() || "Ton histoire commence ici."}
+                  </p>
+                  {traitLabels.length > 0 && (
+                    <div className="creator-preview-traits">
+                      {traitLabels.slice(0, 6).map((label) => (
+                        <span key={label}>{label}</span>
+                      ))}
+                      {traitLabels.length > 6 && (
+                        <span>+{traitLabels.length - 6}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </aside>
             </div>
             <div className="persona-savebar">
               <div className="persona-save-status" role="status">
@@ -757,7 +869,7 @@ export function Personas({
                     ? "Un problème est survenu : consulte le message en haut de la fiche."
                     : !form.name.trim()
                       ? "Le nom est obligatoire."
-                      : profileLength > PERSONA_PROFILE_LIMIT
+                      : invalidProfile
                         ? "La fiche dépasse la limite de caractères."
                         : `${profileLength.toLocaleString("fr-FR")} / ${PERSONA_PROFILE_LIMIT.toLocaleString("fr-FR")} caractères de profil`}
                 </small>
@@ -784,10 +896,7 @@ export function Personas({
                 <button
                   type="submit"
                   disabled={
-                    busy ||
-                    mediaBusy ||
-                    !form.name.trim() ||
-                    profileLength > PERSONA_PROFILE_LIMIT
+                    busy || mediaBusy || !form.name.trim() || invalidProfile
                   }
                 >
                   {busy ? "Enregistrement…" : "Enregistrer"}

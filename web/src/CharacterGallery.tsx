@@ -48,6 +48,7 @@ export const CharacterGallery = forwardRef<
     onChanged?: () => Promise<void>;
     onWorking?: (value: boolean) => void;
     onPendingChange?: (value: boolean) => void;
+    onAvatarPreview?: (value: { src: string | null; crop: AvatarCrop }) => void;
     onAppearance: (text: string) => void;
   }
 >(function CharacterGallery(
@@ -58,6 +59,7 @@ export const CharacterGallery = forwardRef<
     onChanged,
     onWorking,
     onPendingChange,
+    onAvatarPreview,
     onAppearance,
   },
   ref,
@@ -236,6 +238,12 @@ export const CharacterGallery = forwardRef<
       isAvatar: false,
     })),
   ];
+  const previewSrc =
+    entries.find((image) => (choice ? image.key === choice : image.isAvatar))
+      ?.url ?? null;
+  useEffect(() => {
+    onAvatarPreview?.({ src: previewSrc, crop });
+  }, [onAvatarPreview, previewSrc, crop]);
   async function analyze() {
     working(true);
     setError("");
