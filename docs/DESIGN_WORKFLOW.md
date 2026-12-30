@@ -30,7 +30,17 @@ La PO est Véronique. L'équipe est simulée par Codex ; annoncer les éventuell
 
 ## Atelier 01 — Conversation
 
-**Étape actuelle : exploration.** Brief validé, deux directions à comparer. Pas encore de maquette finale approuvée.
+**Étape actuelle : exploration.** Deux directions retenues, brief enrichi par la PO. Pas encore de nom, logo ou maquette finale approuvés.
+
+### Brief enrichi — marque, immersion et univers
+
+- Rechercher un nom plus évocateur que Simchat, ouvert aux histoires réalistes, fantastiques et alternatives ; proposer plusieurs noms, significations et pistes de logo. Vérifier la disponibilité avant de considérer un nom comme définitif. Ne pas renommer le dépôt, les données ni le produit livré avant arbitrage.
+- Faire du portrait du personnage un élément central de l'expérience, avec une place dédiée dans les deux explorations ; le rendre rétractable pour les écrans étroits et les longues lectures. Ne pas conditionner la conversation à des images générées ou à un service externe.
+- Distinguer visuellement dialogue (texte libre ou guillemets), actions/narration (astérisques simples), pensées privées (parenthèses) et SMS (doubles astérisques). Ajouter une exploration de téléphone intégré : contacts, notifications discrètes, historique par interlocuteur, fermeture sans perte du brouillon. Une trace de SMS dans le fil conserve sa place chronologique sans dupliquer le contenu; les SMS privés ne deviennent pas des paroles publiques.
+- Distinguer **mode d'affichage** (chat / immersion, sans changement des données) et **contexte narratif** (histoire principale, flashback canonique, side story canonique, univers alternatif). Ne pas traiter une fiction parallèle comme un flashback. Le flashback respecte les dates et connaissances de l'époque; les side stories canoniques peuvent être rattachées à la continuité selon date et validation; les univers alternatifs isolent souvenirs, relations, versions évolutives, événements et règles du monde. Aucun transfert automatique d'un univers alternatif vers le canon.
+- Montrer le contexte actif dans le header et lors du retour/changement de récit avec un libellé et un repère visuel (ne pas dépendre de la couleur seule). Proposer dates fictives et règles propres à chaque univers. Les nouvelles catégories au-delà des flashbacks existants nécessiteront une spécification métier et des tests d'isolation distincts, après validation UX.
+
+Ces éléments sont des exigences de conception, pas des fonctionnalités déclarées livrées. Le nom, le logo, la composition des deux modes, le téléphone et les parcours de création/changement de récit doivent être validés visuellement dans Figma avant intégration.
 
 Scénario commun : lire et poursuivre une conversation longue, en présence d'un personnage, pendant une génération lente ; accéder à la continuité ou aux souvenirs sans perdre le brouillon. Utiliser uniquement des fixtures fictives.
 
