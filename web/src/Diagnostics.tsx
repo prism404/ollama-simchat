@@ -107,7 +107,7 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
           </>
         )}
         Répartition du modèle après l’opération :{" "}
-        {allocation(item.runningModel)}. Un « — » signifie qu’Ollama n’a pas
+        {allocation(item.runningModel)}. Un « — » signifie que le moteur n’a pas
         fourni la mesure.
       </p>
     </section>
@@ -215,13 +215,22 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
       {report && (
         <>
           <section className="diagnostic-card">
-            <h2>Ton ordinateur et Ollama</h2>
+            <h2>Ton ordinateur et les moteurs IA</h2>
             <p>
               {report.ollama.connected
                 ? "Ollama connecté"
                 : "État des modèles chargés indisponible"}
               {report.ollama.version ? ` · v${report.ollama.version}` : ""}
             </p>
+            {report.local?.enabled && (
+              <p>
+                API locale (LM Studio / llama.cpp) :{" "}
+                {report.local.connected
+                  ? `connectée · ${report.local.models.length} modèle(s)`
+                  : "non connectée"}
+                . Les détails CPU/GPU de ce moteur ne sont pas disponibles ici.
+              </p>
+            )}
             <p>
               {report.system.cpu ?? "Processeur inconnu"} ·{" "}
               {report.system.logicalCores} cœurs logiques ·{" "}
@@ -243,7 +252,7 @@ export function Diagnostics({ onBack }: { onBack: () => void }) {
             </p>
             {report.settings.singleModel !== undefined && (
               <p className="muted">
-                Gestion de la RAM :{" "}
+                Gestion de la RAM (Ollama) :{" "}
                 {report.settings.singleModel
                   ? "un seul modèle à la fois"
                   : "plusieurs modèles autorisés"}

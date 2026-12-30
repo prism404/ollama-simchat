@@ -17,7 +17,67 @@ export async function managedChat(
   requestFetch: typeof fetch = fetch,
   endpoint: "chat" | "embed" = "chat",
 ): Promise<Response> {
-  if (!singleModelEnabled) return requestFetch(`${base}/api/${endpoint}`, init);
+  return managedRequest(init, async () => {
+    if (!singleModelEnabled)
+      return requestFetch(`${base}/api/${endpoint}`, init);
+    const list = async () => {
+      const response = await requestFetch(`${base}/api/ps`, {
+        signal: init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(5_000)])
+          : AbortSignal.timeout(5_000),
+      });
+      if (!response.ok)
+        throw new Error(
+          "Impossible de vérifier les modèles chargés dans Ollama.",
+        );
+      return normalizeRunningModels(await response.json());
+    };
+    const otherModels =
+      endpoint === "embed"
+        ? []
+        : (await list()).filter(
+            (item) => canonical(item.name) !== canonical(model),
+          );
+    for (const other of otherModels) {
+      init.signal?.throwIfAborted();
+      const response = await requestFetch(`${base}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(20_000)])
+          : AbortSignal.timeout(20_000),
+        body: JSON.stringify({
+          model: other.name,
+          keep_alive: 0,
+          stream: false,
+        }),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(
+          `Impossible de libérer le modèle ${other.name}. Vérifie Ollama puis réessaie.`,
+        );
+      }
+      await response.text();
+    }
+    if (
+      otherModels.length &&
+      (await list()).some((item) => canonical(item.name) !== canonical(model))
+    )
+      throw new Error(
+        "Ollama conserve un autre modèle chargé. Attends sa libération avant de réessayer.",
+      );
+    init.signal?.throwIfAborted();
+    return requestFetch(`${base}/api/${endpoint}`, init);
+  });
+}
+
+// Keep alternative local runtimes on the same generation lease.
+export async function managedRequest(
+  init: RequestInit,
+  execute: () => Promise<Response>,
+): Promise<Response> {
+  if (!singleModelEnabled) return execute();
   const previous = tail;
   let release!: () => void;
   const lease = new Promise<void>((resolve) => {
@@ -53,57 +113,7 @@ export async function managedChat(
   };
   try {
     init.signal?.throwIfAborted();
-    const list = async () => {
-      const response = await requestFetch(`${base}/api/ps`, {
-        signal: init.signal
-          ? AbortSignal.any([init.signal, AbortSignal.timeout(5_000)])
-          : AbortSignal.timeout(5_000),
-      });
-      if (!response.ok)
-        throw new Error(
-          "Impossible de vérifier les modèles chargés dans Ollama.",
-        );
-      return normalizeRunningModels(await response.json());
-    };
-    // Embeddings are short-lived and must not evict the dialogue model.
-    const otherModels =
-      endpoint === "embed"
-        ? []
-        : (await list()).filter(
-            (item) => canonical(item.name) !== canonical(model),
-          );
-    for (const other of otherModels) {
-      init.signal?.throwIfAborted();
-      const response = await requestFetch(`${base}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: init.signal
-          ? AbortSignal.any([init.signal, AbortSignal.timeout(20_000)])
-          : AbortSignal.timeout(20_000),
-        body: JSON.stringify({
-          model: other.name,
-          keep_alive: 0,
-          stream: false,
-        }),
-      });
-      if (!response.ok) {
-        await response.body?.cancel();
-        throw new Error(
-          `Impossible de libérer le modèle ${other.name}. Vérifie Ollama puis réessaie.`,
-        );
-      }
-      await response.text();
-    }
-    if (
-      otherModels.length &&
-      (await list()).some((item) => canonical(item.name) !== canonical(model))
-    ) {
-      throw new Error(
-        "Ollama conserve un autre modèle chargé. Attends sa libération avant de réessayer.",
-      );
-    }
-    init.signal?.throwIfAborted();
-    const response = await requestFetch(`${base}/api/${endpoint}`, init);
+    const response = await execute();
     if (!response.body) {
       finish();
       return response;

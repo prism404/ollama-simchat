@@ -68,6 +68,7 @@ export type DiagnosticsReport = {
     version: string | null;
     runningModels: RunningModel[];
   };
+  local?: { connected: boolean; models: string[]; enabled: boolean };
   historyAvailable: boolean;
   history: GenerationDiagnostic[];
 };

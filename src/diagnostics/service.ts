@@ -4,6 +4,7 @@ import {
   getOllamaVersion,
   listRunningModels,
 } from "../ollama/client.ts";
+import { listLocalModels } from "../ollama/local-provider.ts";
 import {
   attachRunningModel,
   readDiagnostics,
@@ -70,9 +71,10 @@ export function beginGeneration(
 export type GenerationTracker = ReturnType<typeof beginGeneration>;
 
 export async function getDiagnostics(): Promise<DiagnosticsReport> {
-  const [models, version] = await Promise.all([
+  const [models, version, local] = await Promise.all([
     listRunningModels().catch(() => null),
     getOllamaVersion(),
+    listLocalModels(),
   ]);
   const processors = cpus();
   return {
@@ -91,6 +93,7 @@ export async function getDiagnostics(): Promise<DiagnosticsReport> {
       version,
       runningModels: models ?? [],
     },
+    local,
     ...readDiagnostics(),
   };
 }

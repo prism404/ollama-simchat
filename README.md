@@ -494,9 +494,50 @@ sera une étape distincte. Le chat texte n'analyse pas automatiquement la galeri
 ### Faire apparaître les réponses plus vite
 
 Le sélecteur **Modèle de dialogue** permet d'essayer les modèles déjà installés
-dans Ollama, sans changer le modèle par défaut ni celui de l'extraction mémoire.
+dans Ollama, sans changer le modèle par défaut.
 Un modèle plus léger peut réduire le délai avec un compromis possible sur la
 qualité. Le choix s'applique au prochain message ; il n'installe aucun modèle.
+
+### Tester d’autres moteurs et modèles locaux
+
+Ollama est un moteur d’inférence, pas un modèle. Nemotron, Qwen et Mistral
+sont des familles de modèles. Si une variante est disponible dans Ollama, elle
+apparaît après installation et actualisation de la connexion.
+
+Simchat détecte également un serveur local compatible OpenAI (LM Studio,
+llama.cpp server, etc.) sur `http://127.0.0.1:1234/v1`. Dans LM Studio, télécharge
+un modèle quantifié compatible, charge-le avec une fenêtre de contexte suffisante
+(8 192 à 16 384 tokens selon le budget), démarre le serveur local puis clique
+sur **Vérifier la connexion** dans Simchat. Les modèles apparaissent dans le
+sélecteur, regroupés par moteur. Le choix est conservé dans le navigateur.
+
+Pour un serveur sur un autre port, démarrer Simchat avec (Git Bash) :
+
+```bash
+SIMCHAT_LOCAL_API_URL=http://127.0.0.1:8080/v1 npm run app
+```
+
+`SIMCHAT_LOCAL_API_URL=off` désactive cette détection. Seules les adresses HTTP
+loopback sans identifiants sont acceptées ; aucune redirection, clé API ou
+requête vers OpenAI n’est nécessaire. Les identifiants alternatifs utilisent le
+préfixe interne `local/`, y compris pour un défaut configuré au lancement avec
+`SIMCHAT_MODEL=local/identifiant-du-modele`.
+
+Le dialogue, les initiatives, les ouvertures et les analyses textuelles utilisant
+le modèle sélectionné passent par le même adaptateur. Pour les souvenirs et
+synthèses, le serveur doit prendre en charge les sorties JSON avec schéma.
+Le raisonnement transmis dans des champs séparés n’est pas affiché. Les
+embeddings bge-m3 et l’analyse d’images restent pris en charge par Ollama ;
+en son absence, la recherche lexicale reste possible. Aucun changement de base
+de données ou réindexation n’est requis pour changer de modèle de dialogue.
+
+Les appels sont sérialisés par défaut, mais Simchat ne peut pas décharger
+automatiquement les modèles d’un serveur tiers : sur une machine à 32 Go,
+libère le modèle Ollama ou le modèle chargé dans LM Studio avant de passer à
+l’autre moteur si la RAM manque. Ne lance pas deux gros modèles simultanément.
+La fenêtre et les paramètres spécifiques au moteur alternatif se règlent
+dans ce moteur. Les diagnostics identifient le modèle par son préfixe et
+affichent les mesures disponibles, sans inventer les statistiques CPU/GPU.
 
 Les en-têtes de streaming sont envoyés dès que le flux Ollama est disponible,
 sans attendre le premier fragment de texte. L'attente s'affiche en secondes.

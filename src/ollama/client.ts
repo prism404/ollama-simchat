@@ -4,6 +4,7 @@ import {
 } from "../diagnostics/metrics.ts";
 import type { RunningModel } from "../diagnostics/types.ts";
 import { managedChat, singleModelEnabled } from "./model-manager.ts";
+import { isLocalModel, listLocalModels, localChat } from "./local-provider.ts";
 import {
   CHAT_CONTEXT_LENGTH,
   CHAT_RESPONSE_TOKENS,
@@ -14,7 +15,10 @@ import {
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
 
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "mistral-nemo:12b";
+const OLLAMA_MODEL =
+  process.env.SIMCHAT_MODEL ?? process.env.OLLAMA_MODEL ?? "mistral-nemo:12b";
+const routeChat = (model: string, init: RequestInit) =>
+  isLocalModel(model) ? localChat(model, init) : managedChat(model, init);
 
 const KEEP_ALIVE = process.env.OLLAMA_KEEP_ALIVE ?? "30m";
 
@@ -114,6 +118,15 @@ export async function checkOllama() {
     };
   }
 }
+export async function checkModelProviders() {
+  const [ollama, local] = await Promise.all([checkOllama(), listLocalModels()]);
+  return {
+    ollama,
+    local,
+    model: OLLAMA_MODEL,
+    connected: ollama.connected || local.connected,
+  };
+}
 
 export async function generateReply({
   message,
@@ -122,7 +135,7 @@ export async function generateReply({
   message: string;
   systemPrompt: string;
 }) {
-  const response = await managedChat(OLLAMA_MODEL, {
+  const response = await routeChat(OLLAMA_MODEL, {
     method: "POST",
 
     headers: {
@@ -179,7 +192,7 @@ export async function generateReplyStream({
   message: string;
   systemPrompt: string;
 }) {
-  const response = await managedChat(OLLAMA_MODEL, {
+  const response = await routeChat(OLLAMA_MODEL, {
     method: "POST",
 
     headers: {
@@ -232,7 +245,7 @@ export async function generateMessagesStream(
   model = OLLAMA_MODEL,
 ) {
   assertContextFits(messages);
-  const response = await managedChat(model, {
+  const response = await routeChat(model, {
     method: "POST",
 
     headers: {
@@ -276,7 +289,7 @@ export async function generateStructuredReply({
   model?: string;
   signal?: AbortSignal;
 }) {
-  const response = await managedChat(model, {
+  const response = await routeChat(model, {
     method: "POST",
 
     headers: {

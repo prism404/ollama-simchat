@@ -59,7 +59,7 @@ import {
 } from "node:http";
 
 import {
-  checkOllama,
+  checkModelProviders,
   generateMessagesStream,
   generateReply,
   generateReplyStream,
@@ -327,11 +327,11 @@ export function createAppServer(
       );
 
       if (request.method === "GET" && url.pathname === "/api/health") {
-        const ollama = await checkOllama();
+        const providers = await checkModelProviders();
 
         sendJson(response, 200, {
           application: "ok",
-          ollama,
+          ...providers,
         });
 
         return;
@@ -430,7 +430,7 @@ export function createAppServer(
               error:
                 e instanceof MemoryWorkflowError
                   ? e.message
-                  : "Analyse des contradictions impossible. Vérifie Ollama puis réessaie.",
+                  : "Analyse des contradictions impossible. Vérifie le moteur IA puis réessaie.",
             },
           );
         } finally {
@@ -498,7 +498,7 @@ export function createAppServer(
               error:
                 e instanceof MemoryWorkflowError
                   ? e.message
-                  : "Analyse individuelle impossible. Vérifie Ollama puis réessaie.",
+                  : "Analyse individuelle impossible. Vérifie le moteur IA puis réessaie.",
             },
           );
         } finally {
@@ -745,7 +745,7 @@ export function createAppServer(
               error:
                 error instanceof MemoryWorkflowError
                   ? error.message
-                  : "Impossible de générer ou consulter la synthèse. Vérifie Ollama puis réessaie.",
+                  : "Impossible de générer ou consulter la synthèse. Vérifie le moteur IA puis réessaie.",
             },
           );
         }
@@ -1222,19 +1222,41 @@ export function createAppServer(
             } else if (memoriesRoute[2] && request.method === "POST") {
               // Establish existence before the potentially slow model request.
               listConversationMemories(id);
+              const body = await readJsonBody(request).catch(() => {
+                throw new MemoryWorkflowError(400, "JSON invalide.");
+              });
+              if (
+                Object.keys(body).some((key) => key !== "model") ||
+                (body.model !== undefined &&
+                  (typeof body.model !== "string" ||
+                    !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
+              )
+                throw new MemoryWorkflowError(400, "Modèle invalide.");
+              const selectedModel =
+                typeof body.model === "string" ? body.model : undefined;
               let result: Awaited<ReturnType<typeof proposeMemories>>;
               let saved: ReturnType<typeof saveMemoryProposals>;
               let analysis: { analyzed: number; remaining: number } | undefined;
               try {
                 if (extractMemories === proposeMemories) {
-                  const batch = await analyzeNewMemories(id);
+                  const batch = await analyzeNewMemories(
+                    id,
+                    undefined,
+                    selectedModel,
+                  );
                   ({ result, saved } = batch);
                   analysis = {
                     analyzed: batch.analyzed,
                     remaining: batch.remaining,
                   };
                 } else {
-                  result = await extractMemories(id);
+                  result = await extractMemories(
+                    id,
+                    undefined,
+                    undefined,
+                    undefined,
+                    selectedModel,
+                  );
                   saved = saveMemoryProposals(result.context, result.proposals);
                 }
               } catch (error) {
@@ -1382,7 +1404,7 @@ export function createAppServer(
             );
           else if (!response.writableEnded)
             response.end(
-              "\n[L’ouverture n’a pas été enregistrée. Réessaie après avoir vérifié Ollama.]",
+              "\n[L’ouverture n’a pas été enregistrée. Réessaie après avoir vérifié le moteur IA.]",
             );
         } finally {
           if (lockedId !== undefined) openingInFlight.delete(lockedId);

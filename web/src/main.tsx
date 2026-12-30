@@ -73,6 +73,9 @@ type Memory = {
 };
 type Health = {
   ollama: { connected: boolean; models: string[]; model?: string };
+  local?: { connected: boolean; models: string[]; enabled: boolean };
+  model?: string;
+  connected?: boolean;
 };
 const statusLabel: Record<string, string> = {
   pending: "À valider",
@@ -499,7 +502,20 @@ function App() {
   const readyHistory = useRef<string | null>(null);
   readyHistory.current = historyReady;
   const [loading, setLoading] = useState(true);
-  const [model, setModel] = useState("");
+  const [model, setModel] = useState(() => {
+    try {
+      return localStorage.getItem("simchat.dialogueModel") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("simchat.dialogueModel", model);
+    } catch {
+      /* optional preference */
+    }
+  }, [model]);
   const [elapsed, setElapsed] = useState(0);
   const [draft, setDraft] = useState("");
   const messageInput = useRef<HTMLTextAreaElement>(null);
@@ -916,7 +932,7 @@ function App() {
         setError(
           contextRejected
             ? (e as Error).message
-            : `${(e as Error).message} Vérifie Ollama avant de réessayer. Le message peut déjà avoir été enregistré.`,
+            : `${(e as Error).message} Vérifie le moteur IA avant de réessayer. Le message peut déjà avoir été enregistré.`,
         );
       if (currentSelection.current === conversationId)
         setDraft((previous) => previous || text);
@@ -1002,7 +1018,7 @@ function App() {
       );
       if (!history.messages.length)
         throw new Error(
-          "L’ouverture n’a pas été enregistrée. Vérifie Ollama puis réessaie.",
+          "L’ouverture n’a pas été enregistrée. Vérifie le moteur IA puis réessaie.",
         );
     } catch (error) {
       setOpeningErrors((previous) => ({
@@ -1042,7 +1058,10 @@ function App() {
         createdCount: number;
         duplicateCount: number;
         analysis?: { analyzed: number; remaining: number };
-      }>(`/api/conversations/${selected}/memories/propose`, post({}));
+      }>(
+        `/api/conversations/${selected}/memories/propose`,
+        post(model ? { model } : {}),
+      );
       await refreshMemories();
       setFilter("pending");
       setNotice(
@@ -1236,18 +1255,20 @@ function App() {
         <div className="connection">
           <div>
             <span
-              className={`dot ${health?.ollama.connected ? "online" : ""}`}
+              className={`dot ${(health?.connected ?? health?.ollama.connected) ? "online" : ""}`}
             />
-            {health?.ollama.connected
-              ? "Ollama connecté"
-              : health
-                ? "Ollama déconnecté"
-                : "API à vérifier"}
+            {health?.connected
+              ? "Moteur IA connecté"
+              : health?.ollama.connected
+                ? "Ollama connecté"
+                : health
+                  ? "Moteurs IA déconnectés"
+                  : "API à vérifier"}
           </div>
           <p>
-            {health?.ollama.connected
-              ? `${health.ollama.models.length} modèle(s) disponible(s)`
-              : "Démarre l’API et Ollama pour discuter."}
+            {(health?.connected ?? health?.ollama.connected)
+              ? `${health.ollama.models.length + (health.local?.models.length ?? 0)} modèle(s) · ${[health.ollama.connected && "Ollama", health.local?.connected && "API locale"].filter(Boolean).join(" + ")}`
+              : "Démarre Ollama ou ton serveur IA local."}
           </p>
           <button className="text-button" onClick={() => void checkHealth()}>
             Vérifier la connexion ↻
@@ -1579,15 +1600,36 @@ function App() {
                 >
                   <option value="">
                     Par défaut
-                    {health?.ollama.model ? ` · ${health.ollama.model}` : ""}
+                    {(health?.model ?? health?.ollama.model)
+                      ? ` · ${health?.model ?? health?.ollama.model}`
+                      : ""}
                   </option>
-                  {health?.ollama.models
-                    .filter((name) => !/^bge-m3(?::|$)/.test(name))
-                    .map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
+                  {model &&
+                    !health?.ollama.models.includes(model) &&
+                    !health?.local?.models.includes(model) && (
+                      <option value={model}>{model} (indisponible)</option>
+                    )}
+                  <optgroup label="Ollama" disabled={!health?.ollama.connected}>
+                    {health?.ollama.models
+                      .filter((name) => !/^bge-m3(?::|$)/.test(name))
+                      .map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                  </optgroup>
+                  {health?.local?.enabled && (
+                    <optgroup
+                      label="API locale · LM Studio / llama.cpp"
+                      disabled={!health.local.connected}
+                    >
+                      {health.local.models.map((name) => (
+                        <option key={name} value={name}>
+                          {name.slice("local/".length)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </label>
               {!!secondaryActors.length && (
