@@ -528,6 +528,12 @@ function App() {
     [phoneContact, setPhoneContact] = useState<string | null>(null),
     [phoneBusy, setPhoneBusy] = useState(false),
     [phoneUnread, setPhoneUnread] = useState(0);
+  const [phoneInitiative, setPhoneInitiative] = useState<{
+    conversationId: number;
+    exchangeId: number;
+    contactKey: string;
+    contactName: string;
+  } | null>(null);
   function openPhone(contact: string | null = null) {
     setPhoneContact(contact);
     setPhoneOpen(true);
@@ -648,7 +654,8 @@ function App() {
       ? visibleOpening && tab === "chat"
         ? "Le personnage ouvre la scène… Tu peux continuer à naviguer."
         : "Une histoire s’ouvre en arrière-plan. Tu peux continuer à naviguer."
-      : "");
+      : "") ||
+    (phoneBusy ? "Le téléphone reçoit une réponse…" : "");
   useEffect(() => {
     if (!working) {
       setElapsed(0);
@@ -1743,7 +1750,7 @@ function App() {
               );
               setTab("chat");
             }}
-            onTimeskip={() => {
+            onTimeskip={(markerId) => {
               setHistoryRevisions((previous) => ({
                 ...previous,
                 [selected]: (previous[selected] ?? 0) + 1,
@@ -1751,6 +1758,36 @@ function App() {
               void api<{ conversations: Conversation[] }>("/api/conversations")
                 .then((data) => setConversations(data.conversations))
                 .catch(() => {});
+              if (markerId !== undefined) {
+                const id = selected;
+                setPhoneBusy(true);
+                void api<{
+                  exchangeId: number | null;
+                  contactKey: string;
+                  contactName: string;
+                }>(
+                  `/api/conversations/${id}/phone/initiative`,
+                  post({ markerId, ...(model ? { model } : {}) }),
+                )
+                  .then((event) => {
+                    if (event.exchangeId !== null) {
+                      setPhoneInitiative({
+                        conversationId: id,
+                        exchangeId: event.exchangeId,
+                        contactKey: event.contactKey,
+                        contactName: event.contactName,
+                      });
+                      setHistoryRevisions((previous) => ({
+                        ...previous,
+                        [id]: (previous[id] ?? 0) + 1,
+                      }));
+                    }
+                  })
+                  .catch(() => {
+                    /* The confirmed timeskip is independent of SMS generation. */
+                  })
+                  .finally(() => setPhoneBusy(false));
+              }
             }}
             onChanged={async () => {
               const data = await api<{ conversations: Conversation[] }>(
@@ -2296,8 +2333,17 @@ function App() {
           id={selected}
           open={phoneOpen && tab === "chat"}
           initialContact={phoneContact}
+          initiative={
+            phoneInitiative?.conversationId === selected
+              ? phoneInitiative
+              : null
+          }
+          onInitiativeHandled={() => setPhoneInitiative(null)}
           onClose={() => setPhoneOpen(false)}
-          onOpenContact={openPhone}
+          onOpenContact={(key) => {
+            setTab("chat");
+            openPhone(key);
+          }}
           model={model}
           blocked={locked || dialogueInFlight.current}
           readOnly={current?.status !== "active"}

@@ -17,6 +17,7 @@ const { saveSecondaryActor, buildSecondaryTurn } =
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
 const { createFlashback } = await import("../db/flashback-repository.ts");
 const { createAppServer } = await import("../server.ts");
+const { updateAutonomy } = await import("../db/autonomy-repository.ts");
 const { listConversationMessagePage } = await import("../db/web-repository.ts");
 const { loadMemoryExtractionContext } = await import("./memory-repository.ts");
 const ch = saveCharacter({ name: "Milo" });
@@ -40,7 +41,8 @@ const b = saveSecondaryActor(id, {
 let captured = "",
   calls = 0,
   complete = true,
-  delay = 0;
+  delay = 0,
+  answer = "Réponse privée";
 const server = createAppServer(undefined, async (messages) => {
   calls++;
   captured = JSON.stringify(messages);
@@ -50,7 +52,7 @@ const server = createAppServer(undefined, async (messages) => {
       c.enqueue(
         new TextEncoder().encode(
           JSON.stringify({
-            message: { content: "Réponse privée" },
+            message: { content: answer },
             done: complete,
           }) + "\n",
         ),
@@ -182,4 +184,98 @@ test("SMS : réponse incomplète et concurrence sans écriture partielle", async
   assert.equal((await first).status, 200);
   delay = 0;
   assert.equal(listConversationMessagePage(id).messages.length, before + 1);
+});
+test("Initiative SMS : horloge, autonomie, silence, confidentialité, délai et idempotence", async () => {
+  const story = startStory(ch.id, {
+    title: "Initiatives",
+    personaName: "Nora",
+    scene: "Café",
+    storyTime: "2026-10-12T10:00",
+  }).conversationId;
+  saveCharacterMessage(story, ch.id, "Bonjour");
+  let time = "2026-10-12T10:00";
+  const skip = (minutes: number) => {
+    const state = updateAutonomy(story, {
+      action: "timeskip",
+      expectedTime: time,
+      minutes,
+      note: "PENSÉE PRIVÉE",
+      acknowledgedIds: [],
+    });
+    time = state.storyTime;
+    return state.timeline!.at(-1)!.id;
+  };
+  const settings = (level: string) =>
+    updateAutonomy(story, { action: "settings", level, storyTime: time });
+  const attempt = async (markerId: number) => {
+    const r = await post(story, "initiative", { markerId });
+    assert.equal(r.status, 200, await r.clone().text());
+    return r.json();
+  };
+  const before = calls;
+  settings("quiet");
+  assert.equal((await attempt(skip(360))).exchangeId, null);
+  settings("balanced");
+  assert.equal((await attempt(skip(30))).exchangeId, null);
+  assert.equal(calls, before);
+  settings("proactive");
+  answer = "AUCUN_SMS";
+  const silent = skip(120);
+  assert.equal((await attempt(silent)).exchangeId, null);
+  assert.equal((await attempt(silent)).exchangeId, null);
+  assert.equal(calls, before + 1);
+  assert.equal((await attempt(skip(60))).exchangeId, null);
+  answer = "Tu es disponible ce soir ?";
+  const marker = skip(120);
+  const event = await attempt(marker);
+  assert.ok(event.exchangeId);
+  assert.equal(event.exchanges[0].outgoing, "");
+  assert.equal(event.exchanges[0].incoming, answer);
+  assert.equal(event.exchanges[0].narrativeTime, time);
+  assert.equal(event.contacts[0].unread, 1);
+  assert.doesNotMatch(captured, /PENSÉE PRIVÉE|SECRET SMS|SACHA_PRIVÉ/);
+  assert.equal((await attempt(marker)).exchangeId, null);
+  assert.equal((await attempt(skip(240))).exchangeId, null); // unread
+  assert.equal(calls, before + 2);
+  assert.equal(
+    (await post(id, "initiative", { markerId: marker })).status,
+    200,
+  );
+  assert.equal(calls, before + 2);
+  await post(story, "read", { contactKey: `main:${ch.id}` });
+  const failed = skip(240);
+  complete = false;
+  assert.equal(
+    (await post(story, "initiative", { markerId: failed })).status,
+    502,
+  );
+  complete = true;
+  assert.equal((await attempt(failed)).exchangeId, null);
+  assert.equal(
+    (await (await get(story, `main:${ch.id}`)).json()).exchanges.length,
+    1,
+  );
+  settings("balanced");
+  const { advanceStoryTime } = await import("../chat/autonomy.ts");
+  skip(240); // cooldown since the failed attempt
+  const agenda = updateAutonomy(story, {
+    action: "add",
+    title: "Répétition prévue",
+    description: "Rendez-vous à confirmer",
+    due: advanceStoryTime(time, 15),
+    type: "plan",
+  });
+  const due = agenda.threads.find((t) => t.title === "Répétition prévue")!;
+  const next = updateAutonomy(story, {
+    action: "timeskip",
+    expectedTime: time,
+    minutes: 30,
+    note: "",
+    acknowledgedIds: [due.id],
+  });
+  const dueEvent = await attempt(next.timeline!.at(-1)!.id);
+  assert.ok(dueEvent.exchangeId);
+  assert.match(captured, /Répétition prévue/);
+  assert.equal(next.threads.find((t) => t.id === due.id)?.status, "open");
+  answer = "Réponse privée";
 });

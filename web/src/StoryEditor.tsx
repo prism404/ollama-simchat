@@ -97,7 +97,7 @@ export function StoryEditor({
   conversationId: number;
   onBack: () => void;
   onChanged: () => Promise<void>;
-  onTimeskip?: () => void;
+  onTimeskip?: (markerId?: number) => void;
   onOpenConversation: (id: number) => Promise<void>;
   model?: string;
 }) {
@@ -350,9 +350,9 @@ export function StoryEditor({
               <AutonomyPanel
                 conversationId={conversationId}
                 disabled={busy || summaryBusy}
-                onTimeskip={() => {
+                onTimeskip={(markerId) => {
                   setCastRevision((r) => r + 1);
-                  onTimeskip?.();
+                  onTimeskip?.(markerId);
                 }}
               />
             </div>

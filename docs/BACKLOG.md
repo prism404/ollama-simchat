@@ -7,7 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
-- Soulframe : Smartphone V1 intégré après validation. Contacts du récit (principal et secondaires non archivés, même absents), échanges privés persistés, trace chronologique cliquable, notification sur réponse reçue téléphone fermé, compteur, lecture et brouillons locaux. Génération à la demande et rappel réservé au destinataire, migration v15. Les anciens SMS textuels restent dans le fil ; les SMS spontanés, import des anciens SMS et apprentissage durable spécifique restent à développer.
+- Soulframe : Smartphone V2, initiatives du personnage principal après un saut temporel confirmé. Autonomie, échéances, délai fictif, SMS non lus et réservation unique par saut limitent les appels IA. Migration v16. Les initiatives secondaires, l’import des anciens SMS et l’apprentissage durable privé restent à développer.
+- Soulframe : Smartphone V1 intégré après validation. Contacts du récit (principal et secondaires non archivés, même absents), échanges privés persistés, trace chronologique cliquable, notification sur réponse reçue téléphone fermé, compteur, lecture et brouillons locaux. Génération à la demande et rappel réservé au destinataire, migration v15.
 
 - Soulframe : conversation pleine largeur (bulles longues jusqu'à 94 %, saisie sans plafond) et icônes de formatage contrastées en Citrus/graphite dans les deux thèmes. Aucun changement de données ou de génération.
 
@@ -122,4 +123,4 @@ Priorité 1 : autonomie. V1 livrée : rythme par histoire, relance sans message 
 
 Priorité 2 : secondaires et apprentissage individuel durable livrés — observations filtrées, extraction incrémentale, maintenance inactive, sources, validation, historique, rappel lexical propre à chaque secondaire et détection approfondie des contradictions. À tester avec Ollama ; restent les scènes privées et les bilans périodiques individuels.
 
-Priorité 3 : téléphone virtuel V1 livré ; recette qualitative avec les modèles locaux, import des SMS historiques, initiatives SMS spontanées et apprentissage durable spécifique restent à étudier. Tester également le budget de contexte et les embeddings sur Windows.
+Priorité 3 : téléphone virtuel V2 livré ; recette qualitative avec les modèles locaux, import des SMS historiques, initiatives des secondaires et apprentissage durable spécifique restent à étudier. Tester également le budget de contexte et les embeddings sur Windows.

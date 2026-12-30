@@ -26,6 +26,8 @@ export function Phone({
   id,
   open,
   initialContact,
+  initiative,
+  onInitiativeHandled,
   onClose,
   onOpenContact,
   model,
@@ -39,6 +41,12 @@ export function Phone({
   id: number;
   open: boolean;
   initialContact: string | null;
+  initiative: {
+    exchangeId: number;
+    contactKey: string;
+    contactName: string;
+  } | null;
+  onInitiativeHandled: () => void;
   onClose: () => void;
   onOpenContact: (key: string) => void;
   model: string;
@@ -123,6 +131,26 @@ export function Phone({
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [inbox.exchanges, contact, sending]);
+  useEffect(() => {
+    if (!initiative) return;
+    const key = initiative.contactKey;
+    const controller = new AbortController();
+    const reading = isOpen.current && currentContact.current === key;
+    void api<Inbox>(reading ? `${base}/read` : base, {
+      ...(reading ? post({ contactKey: key }) : {}),
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        apply(data, reading ? key : null);
+        if (!reading) setNotice({ name: initiative.contactName, key });
+        onInitiativeHandled();
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) onInitiativeHandled();
+      });
+    return () => controller.abort();
+  }, [initiative?.exchangeId]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 5000);
@@ -269,10 +297,12 @@ export function Phone({
                 )}
                 {exchanges.map((e) => (
                   <div className="phone-pair" key={e.id}>
-                    <div className="phone-sms outgoing">
-                      {e.outgoing}
-                      <small>{e.narrativeTime?.slice(11, 16)}</small>
-                    </div>
+                    {e.outgoing && (
+                      <div className="phone-sms outgoing">
+                        {e.outgoing}
+                        <small>{e.narrativeTime?.slice(11, 16)}</small>
+                      </div>
+                    )}
                     <div className="phone-sms">
                       {e.incoming}
                       <small>{e.narrativeTime?.slice(11, 16)}</small>

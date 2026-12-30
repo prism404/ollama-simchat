@@ -17,6 +17,7 @@ const migrations = [
   "013-flashbacks.sql",
   "014-personality-timeline.sql",
   "015-phone.sql",
+  "016-phone-initiative.sql",
 ] as const;
 export const CURRENT_SCHEMA_VERSION = migrations.length + 1;
 

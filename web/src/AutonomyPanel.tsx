@@ -33,7 +33,7 @@ export function AutonomyPanel({
 }: {
   conversationId: number;
   disabled: boolean;
-  onTimeskip?: () => void;
+  onTimeskip?: (markerId?: number) => void;
 }) {
   const [data, setData] = useState<AutonomyContext | null>(null);
   const [level, setLevel] = useState<AutonomyLevel>("balanced"),
@@ -78,7 +78,7 @@ export function AutonomyPanel({
       setData(d);
       setStoryTime(d.storyTime);
       setNotice("Enregistré.");
-      return true;
+      return d;
     } catch (e) {
       setError((e as Error).message);
       return false;
@@ -449,18 +449,20 @@ export function AutonomyPanel({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (
-                await write({
-                  action: "timeskip",
-                  expectedTime: data.storyTime,
-                  minutes: skipMinutes,
-                  note: skipNote,
-                  acknowledgedIds: crossed.map((t) => t.id),
-                })
-              ) {
+              const result = await write({
+                action: "timeskip",
+                expectedTime: data.storyTime,
+                minutes: skipMinutes,
+                note: skipNote,
+                acknowledgedIds: crossed.map((t) => t.id),
+              });
+              if (result) {
                 setAck(false);
                 setSkipNote("");
-                onTimeskip?.();
+                const marker = result.timeline?.at(-1);
+                onTimeskip?.(
+                  marker?.kind === "timeskip" ? marker.id : undefined,
+                );
               }
             }}
           >
@@ -521,7 +523,8 @@ export function AutonomyPanel({
             </button>
             <p className="muted">
               Aucune action ni parole n’est inventée pendant le saut. Les
-              engagements restent ouverts.
+              engagements restent ouverts. Selon son autonomie, le personnage
+              peut t’écrire un SMS à l’arrivée.
             </p>
           </form>
         )}

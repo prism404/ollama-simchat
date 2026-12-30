@@ -95,6 +95,8 @@ import {
   getPhoneTarget,
   markPhoneRead,
   savePhoneExchange,
+  reservePhoneInitiative,
+  finishPhoneInitiative,
 } from "./db/phone-repository.ts";
 import {
   buildPermanentPrompt,
@@ -383,11 +385,12 @@ export function createAppServer(
         /^\/api\/conversations\/([^/]+)\/story$/,
       );
       const phoneRoute = url.pathname.match(
-        /^\/api\/conversations\/([^/]+)\/phone(?:\/(read|send))?$/,
+        /^\/api\/conversations\/([^/]+)\/phone(?:\/(read|send|initiative))?$/,
       );
       if (phoneRoute) {
         let lockedId: number | undefined;
         let tracker: GenerationTracker | undefined;
+        let reservedMarker: number | undefined;
         try {
           const id = parsePositiveId(phoneRoute[1]);
           const action = phoneRoute[2];
@@ -405,26 +408,38 @@ export function createAppServer(
           const body = (await readJsonBody(request).catch(() => {
             throw new MemoryWorkflowError(400, "JSON invalide.");
           })) as Record<string, unknown>;
-          const key = body.contactKey;
+          if (!body || typeof body !== "object" || Array.isArray(body))
+            throw new MemoryWorkflowError(400, "JSON invalide.");
+          const initiative = action === "initiative";
+          let key = body.contactKey;
           if (
-            typeof key !== "string" ||
-            !/^(main|secondary):[1-9]\d*$/.test(key)
+            !initiative &&
+            (typeof key !== "string" ||
+              !/^(main|secondary):[1-9]\d*$/.test(key))
           )
             throw new MemoryWorkflowError(400, "Contact invalide.");
           if (action === "read") {
             if (Object.keys(body).some((k) => k !== "contactKey"))
               throw new MemoryWorkflowError(400, "Champ inconnu.");
-            markPhoneRead(id, key);
-            sendJson(response, 200, getPhone(id, key));
+            markPhoneRead(id, key as string);
+            sendJson(response, 200, getPhone(id, key as string));
             return;
           }
           if (
             Object.keys(body).some(
-              (k) => !["contactKey", "message", "model"].includes(k),
+              (k) =>
+                !(
+                  initiative
+                    ? ["markerId", "model"]
+                    : ["contactKey", "message", "model"]
+                ).includes(k),
             ) ||
-            typeof body.message !== "string" ||
-            !body.message.trim() ||
-            body.message.trim().length > 2000 ||
+            (initiative
+              ? !Number.isSafeInteger(body.markerId) ||
+                Number(body.markerId) <= 0
+              : typeof body.message !== "string" ||
+                !body.message.trim() ||
+                body.message.trim().length > 2000) ||
             (body.model !== undefined &&
               (typeof body.model !== "string" ||
                 !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,149}$/.test(body.model)))
@@ -437,9 +452,27 @@ export function createAppServer(
             throw new MemoryWorkflowError(409, "Une génération est en cours.");
           dialogueInFlight.add(id);
           lockedId = id;
-          const target = getPhoneTarget(id, key),
-            ctx = loadConversationContext(id),
-            message = body.message.trim();
+          const ctx = loadConversationContext(id);
+          let commitments: string[] = [];
+          if (initiative) {
+            const candidate = reservePhoneInitiative(
+              id,
+              Number(body.markerId),
+              ctx.autonomy,
+            );
+            if (!candidate) {
+              sendJson(response, 200, { exchangeId: null });
+              return;
+            }
+            reservedMarker = Number(body.markerId);
+            key = candidate.contact.key;
+            commitments = candidate.commitments;
+          }
+          const contactKey = key as string;
+          const target = getPhoneTarget(id, contactKey),
+            message = initiative
+              ? "Décide si tu as une raison naturelle d’envoyer un SMS maintenant."
+              : (body.message as string).trim();
           if (!ctx.recentMessages.length)
             throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
           let profile: string;
@@ -459,11 +492,13 @@ export function createAppServer(
               db.close();
             }
           }
-          const system = `${profile}\n\nCANAL SMS PRIVÉ : réponds uniquement au SMS de ${ctx.persona.name} en français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
+          const system = `${profile}\n\nCANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
           const messages: ModelMessage[] = [
             { role: "system", content: system },
             ...target.history.flatMap((e) => [
-              { role: "user" as const, content: e.outgoing },
+              ...(e.outgoing
+                ? [{ role: "user" as const, content: e.outgoing }]
+                : []),
               { role: "assistant" as const, content: e.incoming },
             ]),
             { role: "user", content: message },
@@ -472,7 +507,7 @@ export function createAppServer(
             messages.length > 2 &&
             estimateMessagesTokens(messages) > CONTEXT_TARGET
           )
-            messages.splice(1, 2);
+            messages.splice(1, Math.min(2, messages.length - 2));
           assertContextFits(messages);
           tracker = beginGeneration(
             "chat",
@@ -520,17 +555,31 @@ export function createAppServer(
           }
           if (!done || !reply.trim())
             throw new Error("SMS incomplet. Réessaie.");
+          if (initiative && /^AUCUN_SMS[.!]?$/i.test(reply.trim())) {
+            finishPhoneInitiative(id, reservedMarker!, "skipped");
+            tracker.finish("completed");
+            sendJson(response, 200, { exchangeId: null });
+            return;
+          }
           const exchangeId = savePhoneExchange(
             id,
-            key,
-            message,
+            contactKey,
+            initiative ? "" : message,
             reply.trim(),
             ctx.autonomy.storyTime || null,
+            reservedMarker,
           );
           tracker.finish("completed");
-          sendJson(response, 200, { exchangeId, ...getPhone(id, key) });
+          sendJson(response, 200, {
+            exchangeId,
+            contactKey,
+            contactName: target.contact.name,
+            ...getPhone(id, contactKey),
+          });
         } catch (e) {
           tracker?.finish("failed");
+          if (reservedMarker !== undefined && lockedId !== undefined)
+            finishPhoneInitiative(lockedId, reservedMarker, "failed");
           if (!response.headersSent)
             sendJson(
               response,

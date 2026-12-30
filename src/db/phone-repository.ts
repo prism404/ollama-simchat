@@ -3,6 +3,7 @@ import { openDatabase } from "./connection.ts";
 import { MemoryWorkflowError } from "../memory/memory-types.ts";
 
 import type { PhoneContact, PhoneExchange } from "../chat/phone-types.ts";
+import { dueBetween, type AutonomyContext } from "../chat/autonomy.ts";
 
 export function readPhoneHistory(
   db: DatabaseSync,
@@ -19,7 +20,10 @@ export function readPhoneHistory(
 }
 export function phoneContext(db: DatabaseSync, id: number, key: string) {
   return readPhoneHistory(db, id, key, 6)
-    .map((e) => `Persona : ${e.outgoing}\nToi : ${e.incoming}`)
+    .map(
+      (e) =>
+        `${e.outgoing ? `Persona : ${e.outgoing}\n` : ""}Toi : ${e.incoming}`,
+    )
     .reverse()
     .reduce<string[]>((items, entry) => {
       if (items.join("\n").length + entry.length <= 2400) items.unshift(entry);
@@ -130,6 +134,7 @@ export function savePhoneExchange(
   outgoing: string,
   incoming: string,
   time: string | null,
+  markerId?: number,
 ) {
   const db = openDatabase();
   try {
@@ -148,11 +153,108 @@ export function savePhoneExchange(
         "INSERT INTO phone_exchanges(conversation_id,contact_key,trace_message_id,outgoing,incoming,narrative_time) VALUES(?,?,?,?,?,?)",
       )
       .run(id, key, trace.lastInsertRowid, outgoing, incoming, time);
+    if (
+      markerId !== undefined &&
+      db
+        .prepare(
+          "UPDATE phone_initiative_attempts SET status='sent' WHERE marker_id=? AND conversation_id=? AND status='attempted'",
+        )
+        .run(markerId, id).changes !== 1
+    )
+      throw new MemoryWorkflowError(409, "Initiative déjà traitée.");
     db.exec("COMMIT");
     return Number(result.lastInsertRowid);
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    db.close();
+  }
+}
+
+// Only an actual, latest, confirmed timeskip can trigger an initiative. Reserve
+// before contacting the model, including failures, to avoid automatic retries.
+export function reservePhoneInitiative(
+  id: number,
+  markerId: number,
+  state: AutonomyContext,
+) {
+  const db = openDatabase();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const contact = contacts(db, id, true)[0];
+    const marker = db
+      .prepare(
+        `SELECT t.from_time AS start,t.to_time AS end FROM story_time_markers t JOIN messages m ON m.id=t.source_message_id WHERE t.id=? AND t.conversation_id=? AND t.kind='timeskip' AND t.id=(SELECT MAX(id) FROM story_time_markers WHERE story_id=t.story_id) AND m.conversation_id=? AND m.sequence_number=(SELECT MAX(sequence_number) FROM messages WHERE conversation_id=?)`,
+      )
+      .get(markerId, id, id, id);
+    let result: { contact: PhoneContact; commitments: string[] } | null = null;
+    if (
+      marker &&
+      typeof marker.start === "string" &&
+      marker.end === state.storyTime &&
+      state.level !== "quiet" &&
+      state.turns > 0
+    ) {
+      const minutes =
+        (Date.parse(state.storyTime + ":00Z") -
+          Date.parse(marker.start + ":00Z")) /
+        60000;
+      const crossed = dueBetween(state.threads, marker.start, state.storyTime);
+      const gap = state.level === "proactive" ? 60 : 240;
+      const previous = db
+        .prepare(
+          "SELECT narrative_time AS time FROM phone_initiative_attempts WHERE conversation_id=? AND status IN ('attempted','sent','failed','skipped') ORDER BY narrative_time DESC LIMIT 1",
+        )
+        .get(id)?.time;
+      const cooldown = state.level === "proactive" ? 120 : 240;
+      const unread = db
+        .prepare(
+          "SELECT 1 FROM phone_exchanges WHERE conversation_id=? AND contact_key=? AND is_read=0 LIMIT 1",
+        )
+        .get(id, contact.key);
+      if (
+        (crossed.length || minutes >= gap) &&
+        !unread &&
+        (typeof previous !== "string" ||
+          Date.parse(state.storyTime + ":00Z") -
+            Date.parse(previous + ":00Z") >=
+            cooldown * 60000)
+      ) {
+        const inserted = db
+          .prepare(
+            "INSERT OR IGNORE INTO phone_initiative_attempts(marker_id,conversation_id,narrative_time,status) VALUES(?,?,?,'attempted')",
+          )
+          .run(markerId, id, state.storyTime);
+        if (inserted.changes)
+          result = {
+            contact,
+            commitments: crossed
+              .slice(0, 3)
+              .map((t) => `${t.title} (${t.due})`),
+          };
+      }
+    }
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  } finally {
+    db.close();
+  }
+}
+
+export function finishPhoneInitiative(
+  id: number,
+  markerId: number,
+  status: "failed" | "skipped",
+) {
+  const db = openDatabase();
+  try {
+    db.prepare(
+      "UPDATE phone_initiative_attempts SET status=? WHERE conversation_id=? AND marker_id=? AND status='attempted'",
+    ).run(status, id, markerId);
   } finally {
     db.close();
   }
