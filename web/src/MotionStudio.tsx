@@ -61,9 +61,9 @@ export function MotionHeading({
   );
 }
 
-// Never covers the composer or changes the page layout. GSAP is loaded only
-// when an actual cut is requested; the timeline is killed on rapid navigation.
-export function FragmentCut({
+// Editorial Cut: a short, flat sweep confined to the header. GSAP is loaded
+// only on demand; no canvas, persistent loop or interaction delay.
+export function EditorialCut({
   sceneKey,
   past,
   mode,
@@ -90,22 +90,34 @@ export function FragmentCut({
       .then(({ gsap }) => {
         if (cancelled || document.hidden) return;
         const strips = Array.from(host.children);
+        const width = host.clientWidth;
+        if (!width) return;
+        const duration = mode === "cut" ? 0.13 : 0.285;
+        const stagger = mode === "cut" ? 0.005 : 0.017;
         const timeline = gsap.timeline({
           onComplete: () => {
             gsap.set(strips, { clearProps: "transform,opacity" });
           },
         });
-        timeline.fromTo(
-          strips,
-          { xPercent: -145, opacity: 1 },
-          {
-            xPercent: 190,
-            opacity: 1,
-            duration: mode === "cut" ? 0.16 : 0.29,
-            stagger: mode === "cut" ? 0.009 : 0.025,
-            ease: "power3.inOut",
-          },
-        );
+        strips.forEach((strip, index) => {
+          const start = index * stagger;
+          timeline.fromTo(
+            strip,
+            { x: -width, opacity: 0 },
+            { x: width, duration, ease: "power2.inOut" },
+            start,
+          );
+          timeline.to(
+            strip,
+            { opacity: 0.94, duration: duration * 0.24 },
+            start,
+          );
+          timeline.to(
+            strip,
+            { opacity: 0, duration: duration * 0.76 },
+            start + duration * 0.24,
+          );
+        });
         stop = () => {
           timeline.kill();
           gsap.set(strips, { clearProps: "transform,opacity" });
@@ -179,8 +191,8 @@ export function MotionStudio({
         <legend>Intensité des animations</legend>
         {(
           [
-            ["hybrid", "Cinématique", "Fragments, titres et portraits"],
-            ["cut", "Minimal", "Transitions plus courtes"],
+            ["hybrid", "Cinématique", "Editorial Cut, titres et portraits"],
+            ["cut", "Minimal", "Balayage court, transitions discrètes"],
             ["off", "Désactivé", "Interface statique"],
           ] as const
         ).map(([id, title, detail]) => (
@@ -252,7 +264,7 @@ export function MotionStudio({
             M<span>01 / CAST</span>
           </div>
         )}
-        <FragmentCut
+        <EditorialCut
           sceneKey={
             kind === "scene" || kind === "chapter" ? String(sequence) : null
           }
@@ -281,7 +293,7 @@ export function MotionStudio({
           className="secondary"
           onClick={() => replay("scene")}
         >
-          Changement de récit
+          Editorial Cut · Changement de récit
         </button>
         <button
           type="button"
@@ -292,7 +304,8 @@ export function MotionStudio({
         </button>
       </div>
       <p className="muted">
-        Préférence enregistrée sur ce navigateur. Aucun appel IA ; aucune
+        Préférence enregistrée sur ce navigateur. Editorial Cut : 320 ms en
+        cinématique, 140 ms en minimal. Aucun appel IA, aucun rendu 3D ni
         animation de fond en continu.
       </p>
     </section>

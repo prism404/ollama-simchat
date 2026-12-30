@@ -67,29 +67,9 @@
   padding: 3px 6px;
   color: white;
 }
-.chapter-marker[data-chapter-motion="hybrid"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--chapter-accent);
-  opacity: 0;
-  pointer-events: none;
-  clip-path: polygon(0 0, 18% 0, 10% 100%, 0 100%);
-  animation: chapter-slice 420ms var(--motion-ease) both;
-}
 .chapter-marker[data-chapter-motion="hybrid"] .chapter-marker-clock,
 .chapter-marker[data-chapter-motion="cut"] .chapter-marker-clock {
   animation: chapter-clock-in var(--motion-normal) var(--motion-ease) both;
-}
-@keyframes chapter-slice {
-  from {
-    opacity: 0.8;
-    transform: translateX(-20%);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(120%);
-  }
 }
 @keyframes chapter-clock-in {
   from {
@@ -113,7 +93,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chapter-marker::after,
   .chapter-marker-clock {
     animation: none !important;
   }
@@ -131,19 +110,25 @@
 }
 .motion-fragments i {
   position: absolute;
-  inset: 0 -12% 0 -28%;
-  background: #303030;
-  clip-path: polygon(16% 0, 100% 0, 84% 100%, 0 100%);
+  inset: -30% auto -30% 0;
+  width: 32%;
+  background: var(--fragment-accent);
+  transform: skewX(-23deg);
   opacity: 0;
-  transform: translateX(-145%);
 }
 .motion-fragments i:nth-child(2) {
-  background: var(--fragment-accent);
-  inset: 0 18% 0 -28%;
+  left: 32%;
+  width: 22%;
+  background: #191919;
 }
 .motion-fragments i:nth-child(3) {
-  background: #191919;
-  inset: 0 42% 0 -28%;
+  left: 61%;
+  width: 39%;
+  background: #f4f4f4;
+}
+.motion-fragments.preview {
+  bottom: auto;
+  height: 76px;
 }
 .story-picker-dialog[open] {
   animation: motion-popup var(--motion-normal) var(--motion-ease) both;

@@ -74,6 +74,8 @@ Motion V1 : reprise du langage graphique et des trois intensités du prototype V
 
 Chapter Reveal : recette Motion V1 validée par la PO ; ajout du repère temporel animé issu du prototype V5, directement dans l'en-tête. Aperçu « Chapitre / époque » dans Motion Lab et rafraîchissement lors d'un saut temporel confirmé. Aucun nouvel écran ni dépendance.
 
+Motion V2 : concept A « Editorial Cut » approuvé par la PO, à partir de la maquette interactive `soulframe-motion-atelier-v2.html`. Le concept B « Fragment Depth » et Three.js sont explicitement reportés pour préserver les ressources locales. Intégration du concept A uniquement ; prochaine étape de conception : smartphone interactif, avec validation distincte des parcours et règles métier avant développement.
+
 Creator Studio : concept A, prototype V2 validé puis intégré au formulaire persona. La prochaine recette PO porte sur une fiche réelle (édition, image, traits, sauvegarde) ; ensuite, atelier mouvement et transitions globales. Synchronisation Figma toujours à effectuer.
 
 Intégration V5 : lots 1–4 livrés (fondations, galeries, conversation/immersion, histoire et continuité). Prochain lot : souvenirs et évolution ; reprendre les composants existants, leurs états de validation et leurs sources. Téléphone interactif et synchronisation Figma restent distincts.

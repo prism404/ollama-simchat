@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Soulframe : Motion V2 — Editorial Cut (concept A validé). Balayage diagonal 2D limité au header, 320 ms en cinématique, 140 ms en minimal, sans mouvement si désactivé. Aucune dépendance supplémentaire. Three.js / Fragment Depth explicitement reporté à une éventuelle phase ultérieure, non prioritaire.
+
 - Soulframe : Chapter Reveal, repère compact du type de récit et de son horloge fictive dans l'en-tête. Transition sur changement de récit ou saut temporel, aperçu dans Motion Lab et respect du mouvement réduit. Aucun changement de données ni d'appel IA.
 
 - Soulframe : Motion Lab et animation V1 (direction du prototype V5 approuvé). Navigation, titre, popup, portrait et changement de récit en fragments Citrus/lavande ; intensité locale Cinématique / Minimal / Désactivé, mouvement réduit prioritaire. Three.js reste à évaluer en aperçu facultatif, hors du chat.

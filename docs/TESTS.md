@@ -1,5 +1,10 @@
 # Journal des validations
 
+## Soulframe — Motion V2 / Editorial Cut
+
+- `npm run verify` : format, typecheck, 136 tests et build réussis (avertissements Vite de directives client de Motion déjà présents).
+- Chromium avec base temporaire : captures avant et après du Motion Lab, thèmes clair/sombre et responsive 1440/1280/390 px. Exécution du balayage GSAP et nettoyage des styles, trois intensités, persistance du réglage, mouvement réduit, navigation et conservation du brouillon lors de l'annulation du sélecteur et de la bascule immersive. Flashback, saut temporel et retour au principal avec date intacte. Aucune erreur JavaScript, aucun canvas dans l'effet, pointeur non intercepté. Aucun test de latence IA réelle.
+
 ## Soulframe — Chapter Reveal
 
 - `npm run verify` : format, typecheck, 136 tests et build réussis.

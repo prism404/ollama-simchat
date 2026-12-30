@@ -4,7 +4,7 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
-import { FragmentCut, MotionHeading, useMotionSettings } from "./MotionStudio";
+import { EditorialCut, MotionHeading, useMotionSettings } from "./MotionStudio";
 import { ChapterMarker } from "./ChapterMarker";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
@@ -1652,7 +1652,7 @@ function App() {
             )}
             <div ref={setHeaderActions} />
           </div>
-          <FragmentCut
+          <EditorialCut
             sceneKey={
               (tab === "chat" || tab === "story") && current
                 ? `${current.id}:${current.storyTime ?? ""}`
