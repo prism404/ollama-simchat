@@ -70,4 +70,6 @@ Scénario commun : lire et poursuivre une conversation longue, en présence d'un
 
 ## Parcours suivants
 
+Intégration V5 : lots 1–4 livrés (fondations, galeries, conversation/immersion, histoire et continuité). Prochain lot : souvenirs et évolution ; reprendre les composants existants, leurs états de validation et leurs sources. Téléphone interactif et synchronisation Figma restent distincts.
+
 Galerie personnages/personas → création et personnalité → histoire/chronologie/flashbacks → souvenirs et évolution → finition. Réutiliser les décisions et les composants approuvés. À chaque atelier, annoncer la phase, les décisions déjà prises, le livrable et la prochaine validation. Conserver les anciens concepts et les versions finales distincts dans Figma.

@@ -87,6 +87,14 @@ export function AutonomyPanel({
     }
   }
   const locked = disabled || busy || !data;
+  const dueCount =
+    data?.threads.filter(
+      (thread) => agendaTiming(thread.due, data.storyTime) === "due",
+    ).length ?? 0;
+  const upcomingCount =
+    data?.threads.filter(
+      (thread) => agendaTiming(thread.due, data.storyTime) === "upcoming",
+    ).length ?? 0;
   const nextTime = advanceStoryTime(data?.storyTime ?? "", skipMinutes);
   const crossed = data
     ? dueBetween(data.threads, data.storyTime, nextTime)
@@ -105,76 +113,102 @@ export function AutonomyPanel({
   }
   return (
     <section className="memory-card autonomy-panel">
-      <h3>Autonomie du personnage</h3>
-      <p className="muted">
-        Donne-lui sa propre vie, sans contrôler ses réactions. Ses initiatives
-        respectent la scène et la personnalité.
-      </p>
+      <header className="narrative-clock">
+        <div>
+          <span className="narrative-kicker">Horloge narrative</span>
+          <h3>
+            {data
+              ? data.storyTime.replace("T", " · ") || "Date non définie"
+              : "Chargement…"}
+          </h3>
+          <p>Le temps fictif de ce récit, indépendant du temps réel.</p>
+        </div>
+        {data && (
+          <div className="narrative-clock-stats">
+            <span>
+              <strong>{dueCount}</strong> À reprendre
+            </span>
+            <span>
+              <strong>{upcomingCount}</strong> Dans les 24 h
+            </span>
+            <span>
+              <strong>{data.threads.length}</strong> Projets ouverts
+            </span>
+          </div>
+        )}
+      </header>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const dateChanged = data?.storyTime !== storyTime;
-          void write({ action: "settings", level, storyTime }).then((ok) => {
-            if (ok && dateChanged) onTimeskip?.();
-          });
-        }}
+      <details
+        className="autonomy-threads autonomy-settings"
+        open={data ? !data.storyTime : undefined}
       >
-        <fieldset disabled={locked}>
-          <legend>Rythme des initiatives</legend>
-          <div className="autonomy-levels">
-            {levels.map((item) => (
-              <label
-                key={item.value}
-                className={
-                  level === item.value
-                    ? "autonomy-level selected"
-                    : "autonomy-level"
-                }
-              >
-                <input
-                  type="radio"
-                  name="autonomy-level"
-                  value={item.value}
-                  checked={level === item.value}
-                  onChange={() => setLevel(item.value)}
-                />
-                <span>
-                  <strong>{item.label}</strong>
-                  <small>{item.description}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-          <label className="character-field">
-            Date et heure de l’histoire (facultatif)
-            <input
-              type="datetime-local"
-              value={storyTime}
-              disabled={!!data?.storyTime}
-              onChange={(e) => setStoryTime(e.target.value)}
-            />
-            <small className="muted">
-              {data?.storyTime
-                ? "Date de référence enregistrée. Utilise Avancer dans le temps pour changer de scène."
-                : "Date facultative : elle s’appliquera aux nouveaux échanges, sans dater rétroactivement les anciens."}
-            </small>
-          </label>
-          <button
-            className="secondary"
-            disabled={
-              locked || (data?.level === level && data.storyTime === storyTime)
-            }
-          >
-            Enregistrer le rythme
-          </button>
-        </fieldset>
-      </form>
-      <details className="autonomy-threads" open>
+        <summary>Rythme et réglages de l’histoire</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const dateChanged = data?.storyTime !== storyTime;
+            void write({ action: "settings", level, storyTime }).then((ok) => {
+              if (ok && dateChanged) onTimeskip?.();
+            });
+          }}
+        >
+          <fieldset disabled={locked}>
+            <legend>Rythme des initiatives</legend>
+            <div className="autonomy-levels">
+              {levels.map((item) => (
+                <label
+                  key={item.value}
+                  className={
+                    level === item.value
+                      ? "autonomy-level selected"
+                      : "autonomy-level"
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="autonomy-level"
+                    value={item.value}
+                    checked={level === item.value}
+                    onChange={() => setLevel(item.value)}
+                  />
+                  <span>
+                    <strong>{item.label}</strong>
+                    <small>{item.description}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <label className="character-field">
+              Date et heure de l’histoire (facultatif)
+              <input
+                type="datetime-local"
+                value={storyTime}
+                disabled={!!data?.storyTime}
+                onChange={(e) => setStoryTime(e.target.value)}
+              />
+              <small className="muted">
+                {data?.storyTime
+                  ? "Date de référence enregistrée. Utilise Avancer dans le temps pour changer de scène."
+                  : "Date facultative : elle s’appliquera aux nouveaux échanges, sans dater rétroactivement les anciens."}
+              </small>
+            </label>
+            <button
+              className="secondary"
+              disabled={
+                locked ||
+                (data?.level === level && data.storyTime === storyTime)
+              }
+            >
+              Enregistrer le rythme
+            </button>
+          </fieldset>
+        </form>
+      </details>
+      <details className="autonomy-threads narrative-markers">
         <summary>Chronologie narrative ({data?.timeline?.length ?? 0})</summary>
         {!data?.timeline?.length && (
           <p className="muted">
@@ -183,7 +217,7 @@ export function AutonomyPanel({
           </p>
         )}
         {data?.timeline?.map((marker) => (
-          <div className="autonomy-thread" key={marker.id}>
+          <div className="autonomy-thread narrative-marker" key={marker.id}>
             <div>
               <strong>
                 {marker.kind === "anchor"
@@ -199,27 +233,36 @@ export function AutonomyPanel({
           </div>
         ))}
       </details>
-      <details className="autonomy-threads" open>
+      <details className="autonomy-threads narrative-agenda" open>
         <summary>Agenda narratif ({data?.threads.length ?? 0})</summary>
         <p className="muted">
           Les projets restent ouverts jusqu’à ce que tu les clôtures ; une date
           atteinte ne signifie pas qu’un événement a eu lieu.
         </p>
+        {data && !data.threads.length && (
+          <p className="narrative-empty">
+            Aucun engagement ouvert. Ajoute un rendez-vous, un projet ou une
+            promesse pour ne pas le perdre de vue.
+          </p>
+        )}
         {data?.threads.map((t) => (
-          <div className="autonomy-thread" key={t.id}>
+          <div
+            className="autonomy-thread narrative-event"
+            key={t.id}
+            data-timing={agendaTiming(t.due, data.storyTime)}
+          >
             <div>
+              <span className="narrative-event-status">
+                {agendaTiming(t.due, data.storyTime) === "due"
+                  ? "À reprendre"
+                  : agendaTiming(t.due, data.storyTime) === "upcoming"
+                    ? "Dans les 24 h"
+                    : t.due
+                      ? "Planifié"
+                      : "Sans échéance"}
+              </span>
               <strong>{t.title}</strong>
-              {t.due && (
-                <small>
-                  {" "}
-                  · {t.due.replace("T", " ")}
-                  {agendaTiming(t.due, data.storyTime) === "due"
-                    ? " · À reprendre"
-                    : agendaTiming(t.due, data.storyTime) === "upcoming"
-                      ? " · Dans les 24 h"
-                      : ""}
-                </small>
-              )}
+              {t.due && <small> · {t.due.replace("T", " ")}</small>}
               <p>{t.description}</p>
               {(t.participants || t.location) && (
                 <small>
@@ -303,6 +346,7 @@ export function AutonomyPanel({
           </details>
         )}
         <form
+          className="narrative-agenda-form"
           onSubmit={async (e) => {
             e.preventDefault();
             if (
@@ -395,7 +439,7 @@ export function AutonomyPanel({
           </fieldset>
         </form>
       </details>
-      <details className="autonomy-threads">
+      <details className="autonomy-threads narrative-timeskip">
         <summary>Avancer dans le temps</summary>
         {!data?.storyTime ? (
           <p className="muted">

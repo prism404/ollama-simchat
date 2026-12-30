@@ -51,6 +51,8 @@ Lot 2 : `CastingHero` partage la composition éditoriale entre les deux galeries
 
 Lot 3 : bandeau Contexte et temps (date fictive, type de récit, lieu et présence enregistrés), sélecteur groupé par type de récit, portrait à droite en mode immersif et réduit sur mobile, pensées privées et SMS distingués dans le même message. Le composer et le fil restent montés lors de la bascule ; le portrait utilise une transition CSS courte désactivée en mouvement réduit. Le contenu SMS reste dans le fil tant que le téléphone interactif n'est pas implémenté.
 
+Lot 4 : navigation Histoire compacte en six rubriques ; horloge graphite et Citrus, compteurs dérivés des engagements ouverts, états textuels et accents distincts (ambre pour une échéance atteinte, Citrus pour les 24 h suivantes). Les réglages et repères historiques se replient pour privilégier l'agenda. Les flashbacks emploient un accent lavande (#E6DDFA) et une indication textuelle de l'épisode actif ; les dates fictives sont affichées sans conversion de fuseau. Aucun événement n'est déclaré réalisé à la seule échéance.
+
 | Composant | Règle UX |
 | --- | --- |
 | Button / IconButton | Action primaire unique par zone ; secondaires discrètes ; tooltip, aria-label, focus visible |

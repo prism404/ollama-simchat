@@ -260,11 +260,7 @@ export function StoryEditor({
             type="button"
             key={item.id}
             aria-pressed={section === item.id}
-            className={
-              section === item.id
-                ? "story-section-link active"
-                : "story-section-link"
-            }
+            className={`story-section-link ${section === item.id ? "active" : ""} ${item.id === "flashbacks" ? "story-past-link" : ""}`}
             onClick={() => chooseSection(item.id)}
           >
             <svg

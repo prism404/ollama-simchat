@@ -1,5 +1,11 @@
 # Journal des validations
 
+## Soulframe — histoire et continuité, 30 décembre 2026
+
+- `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.
+- Chromium sur base temporaire : quatre engagements (échu, proche, futur et non daté), compteurs, saut temporel avec confirmation obligatoire, maintien des engagements ouverts, flashbacks triés et édition préremplie. Captures bureau, portable et mobile ; absence de débordement horizontal et d'erreurs JavaScript, menu rétracté sur mobile.
+- Parcours DOM simulé : six rubriques, brouillons, autonomie, synthèses, édition du flashback et navigation pendant génération vérifiés. Aucune migration, dépendance ou modification de prompt. Ollama réel et Windows non testés.
+
 ## Soulframe — conversation et immersion, 30 décembre 2026
 
 - `npm run verify` : 136 tests réussis, formatage, typecheck et build web validés.

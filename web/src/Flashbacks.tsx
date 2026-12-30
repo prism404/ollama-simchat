@@ -132,11 +132,25 @@ export function Flashbacks({
   );
   return (
     <section className="flashbacks-panel">
-      <h3>↶ Flashbacks · La chronologie du passé</h3>
-      <p>
-        Rejoue une époque antérieure sans révéler aux personnages ce qui arrive
-        ensuite.
-      </p>
+      <header className="narrative-clock flashback-clock">
+        <div>
+          <span className="narrative-kicker">Épisodes du passé</span>
+          <h3>
+            {data?.isFlashback ? "Tu explores le passé." : "Les flashbacks."}
+          </h3>
+          <p>
+            Rejoue une époque antérieure sans révéler aux personnages ce qui
+            arrive ensuite.
+          </p>
+        </div>
+        {data && (
+          <div className="narrative-clock-stats">
+            <span>
+              <strong>{data.chapters.length}</strong> Épisodes
+            </span>
+          </div>
+        )}
+      </header>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -144,10 +158,13 @@ export function Flashbacks({
       )}
       {data && (
         <>
-          <p className="muted">
-            Début de l’histoire principale :{" "}
-            {data.parentStart.replace("T", " · ") || "non défini"}
-          </p>
+          <div className="flashback-present">
+            <span className="narrative-kicker">Histoire principale</span>
+            <strong>{data.parentTitle}</strong>
+            <small>
+              Début · {data.parentStart.replace("T", " · ") || "non défini"}
+            </small>
+          </div>
           {data.isFlashback && (
             <button
               className="secondary"
@@ -164,27 +181,49 @@ export function Flashbacks({
             </p>
           )}
           <div className="flashback-chapters">
-            {data.chapters.map((c) => (
-              <button
-                key={c.conversationId}
-                className="secondary"
-                disabled={
-                  disabled || busy || c.conversationId === conversationId
-                }
-                onClick={() => void run(() => onOpen(c.conversationId))}
-              >
-                <strong>{c.title}</strong>
-                <small>
-                  {c.startsAt.replace("T", " · ")} · {c.messageCount} messages
-                </small>
-              </button>
-            ))}
+            {[...data.chapters]
+              .sort(
+                (a, b) =>
+                  a.startsAt.localeCompare(b.startsAt) ||
+                  a.conversationId - b.conversationId,
+              )
+              .map((c) => (
+                <button
+                  key={c.conversationId}
+                  className="secondary flashback-chapter-card"
+                  aria-current={
+                    c.conversationId === conversationId ? "true" : undefined
+                  }
+                  disabled={
+                    disabled || busy || c.conversationId === conversationId
+                  }
+                  onClick={() => void run(() => onOpen(c.conversationId))}
+                >
+                  <span className="flashback-chapter-date">
+                    {c.startsAt.replace("T", " · ")}
+                  </span>
+                  <strong>{c.title}</strong>
+                  <small>
+                    {c.messageCount} message{c.messageCount !== 1 ? "s" : ""}
+                    {c.conversationId === conversationId
+                      ? " · Épisode actif"
+                      : ""}
+                  </small>
+                </button>
+              ))}
           </div>
+          {!data.chapters.length && (
+            <p className="narrative-empty">
+              Aucun épisode du passé pour le moment.
+            </p>
+          )}
           {(!data.isFlashback || data.canEdit) && (
             <>
               {data.canCreate || data.canEdit ? (
                 <button
-                  className="secondary"
+                  className={
+                    expanded ? "secondary" : "primary flashback-create"
+                  }
                   disabled={disabled || busy}
                   onClick={() => {
                     if (!expanded && data.configuration) {
@@ -205,8 +244,8 @@ export function Flashbacks({
                 </button>
               ) : (
                 <p>
-                  Définis d’abord l’horloge narrative ci-dessous, puis actualise
-                  cette page.
+                  Définis d’abord l’horloge narrative dans Agenda et temps, puis
+                  actualise cette page.
                 </p>
               )}
               {(data.canCreate || data.canEdit) && expanded && (

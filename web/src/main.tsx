@@ -474,7 +474,7 @@ function App() {
     "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
   useEffect(() => {
-    if (tab !== "chat") return;
+    if (tab !== "chat" && tab !== "story") return;
     const narrow = window.matchMedia("(max-width: 600px)");
     const collapse = () => {
       if (narrow.matches) setSidebarHidden(true);
