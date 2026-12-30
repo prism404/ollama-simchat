@@ -476,8 +476,7 @@
 }
 .character-card:hover,
 .character-card:focus-within {
-  transform: translateY(-2px);
-  box-shadow: 5px 7px 0 #ccc;
+  box-shadow: 0 3px 0 #0002;
 }
 .character-card-portrait {
   border-radius: 4px 15px 0 0;
@@ -666,12 +665,77 @@
   box-shadow: 0 3px 0 #0002;
 }
 .editorial-grid .featured-card {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .editorial-grid .character-card-open {
   border-radius: 0;
   color: white;
+}
+.editorial-grid :is(.character-card-open, .persona-portrait-pick) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.editorial-grid :is(.character-card-open, .persona-portrait-pick)::after {
+  content: "↗";
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: var(--citrus);
+  color: var(--accent-ink);
+  font-size: 19px;
+  font-weight: 850;
+  clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(7px);
+  transition:
+    opacity 160ms ease,
+    transform 240ms var(--motion-ease);
+}
+.editorial-grid
+  :is(.character-card-open, .persona-portrait-pick):is(
+    :hover:not(:disabled),
+    :focus-visible,
+    [aria-pressed="true"]
+  )::after {
+  opacity: 1;
+  transform: none;
+}
+.editorial-grid :is(.character-card-portrait, .persona-cast-art) img {
+  scale: 1;
+  transition: scale 300ms var(--motion-ease);
+}
+.editorial-grid
+  :is(.character-card-open, .persona-portrait-pick):is(
+    :hover:not(:disabled),
+    :focus-visible
+  )
+  img {
+  scale: 1.07;
+}
+.editorial-grid .editorial-card {
+  border-bottom: 3px solid transparent;
+  transition: border-color 180ms ease;
+}
+.editorial-grid .editorial-card:is(:hover, :focus-within, .featured-card) {
+  border-bottom-color: var(--citrus);
+}
+.editorial-grid
+  :is(.character-card-open, .persona-portrait-pick):hover:not(:disabled) {
+  background: transparent;
+}
+:root[data-motion="off"]
+  .editorial-grid
+  :is(.character-card-open, .persona-portrait-pick)
+  img {
+  scale: 1;
 }
 .editorial-grid .character-card-portrait {
   border-radius: 0;
@@ -823,6 +887,11 @@
   padding: 6px 4px;
   font-size: 12px;
   font-weight: 750;
+  min-height: 38px;
+}
+.persona-card-actions button:hover:not(:disabled) {
+  background: #454545;
+  color: white;
 }
 .persona-card-actions .persona-default-action {
   color: var(--citrus);
@@ -830,6 +899,17 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .sidebar {
+    position: relative;
+  }
+  .editorial-grid :is(.character-card-open, .persona-portrait-pick)::after {
+    top: 7px;
+    right: 7px;
+    width: 30px;
+    height: 30px;
+  }
 }
 .editorial-card button:focus-visible {
   outline: 2px solid var(--focus);

@@ -93,6 +93,8 @@ Smartphone V1 validé : fenêtre native modale accessible par icône de header e
 
 Correctif de recette Motion V2 : Editorial Cut s'active également lors des changements d'écran, dure 530 ms en cinématique et 160 ms en minimal, avec aplats plus lisibles. Le bandeau seul est animé ; toujours aucun blocage de la navigation et mouvement réduit prioritaire.
 
+Motion V3 — direction éditoriale : remplace le balayage du header en usage courant par une révélation du titre masquée, un repère de navigation glissant de 5 px, une arrivée échelonnée des cartes et une révélation des blocs de contenu. Les portraits et textes des galeries ont des mouvements distincts. Durées nominales 340–390 ms (130 ms en minimal), décalage des cartes plafonné à 105 ms. Aucun aplat blanc traversant l'écran. Les zones de clic restent fixes au survol : le mouvement du portrait est interne au cadre, la flèche reste ancrée au coin supérieur droit et la bordure basse est réservée. Les effets respectent la préférence de mouvement ; le fil de conversation ne rejoue pas ses animations à chaque token. Les démonstrations de fragments restent disponibles dans Motion Lab.
+
 - Capturer un état identique avant/après sur navigateur réel, à 1440 × 900, 1280 × 720 et 390 × 844 lorsque pertinent ; vérifier focus, débordements, contrastes et réduction du mouvement.
 - Vérifier navigation et génération lente simulée ; page vide, chargement, erreurs, conservation des brouillons et des données.
 - Exécuter `npm run verify` ; distinguer un test DOM simulé d'une validation pixel.

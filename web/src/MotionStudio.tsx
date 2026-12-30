@@ -61,24 +61,138 @@ export function MotionHeading({
   mode: MotionMode;
 }) {
   return (
-    <LazyMotion features={domAnimation} strict>
-      <m.span
-        key={value}
-        className="motion-heading"
-        initial={mode === "off" ? false : { opacity: 0.65, x: -7 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{
-          duration: mode === "off" ? 0 : mode === "cut" ? 0.12 : 0.18,
-        }}
-      >
-        {value}
-      </m.span>
-    </LazyMotion>
+    <span className="motion-heading-mask">
+      <LazyMotion features={domAnimation} strict>
+        <m.span
+          key={value}
+          className="motion-heading"
+          initial={
+            mode === "off"
+              ? false
+              : {
+                  opacity: 0.7,
+                  y: mode === "cut" ? 5 : 20,
+                  skewY: mode === "cut" ? 0 : -5,
+                }
+          }
+          animate={{ opacity: 1, y: 0, skewY: 0 }}
+          transition={{
+            duration: mode === "off" ? 0 : mode === "cut" ? 0.12 : 0.34,
+            ease: [0.16, 1, 0.3, 1],
+          }}
+        >
+          {value}
+        </m.span>
+      </LazyMotion>
+    </span>
   );
 }
 
-// Editorial Cut: a short, flat sweep confined to the header. GSAP is loaded
-// only on demand; no canvas, persistent loop or interaction delay.
+// One decorative indicator travels between stable hit targets.
+export function useSidebarIndicator(
+  route: string,
+  mode: MotionMode,
+  hidden: boolean,
+) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const indicator = ref.current;
+    const sidebar = indicator?.parentElement;
+    if (!indicator || !sidebar || hidden) return;
+    function sync(animate: boolean) {
+      if (!indicator || !sidebar) return;
+      const active = sidebar.querySelector<HTMLElement>(".nav-item.active");
+      if (!active || !active.offsetWidth) {
+        indicator.style.opacity = "0";
+        sidebar.removeAttribute("data-motion-indicator");
+        return;
+      }
+      const rect = active.getBoundingClientRect();
+      const rail = sidebar.getBoundingClientRect();
+      const old = indicator.getBoundingClientRect();
+      const wasVisible = sidebar.hasAttribute("data-motion-indicator");
+      const left = rect.left - rail.left + sidebar.scrollLeft;
+      const top = rect.top - rail.top + sidebar.scrollTop;
+      if (
+        !animate &&
+        wasVisible &&
+        indicator.style.left === `${left}px` &&
+        indicator.style.top === `${top}px` &&
+        indicator.style.height === `${rect.height}px`
+      )
+        return;
+      indicator.getAnimations().forEach((a) => a.cancel());
+      Object.assign(indicator.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: "5px",
+        height: `${rect.height}px`,
+        opacity: "1",
+      });
+      sidebar.dataset.motionIndicator = "true";
+      if (animate && wasVisible && mode !== "off" && !document.hidden) {
+        indicator.animate(
+          [
+            {
+              transform: `translate(${old.left - rect.left}px, ${old.top - rect.top}px) scaleY(${old.height / rect.height})`,
+              opacity: 0.55,
+            },
+            { transform: "none", opacity: 1 },
+          ],
+          {
+            duration: mode === "cut" ? 130 : 310,
+            easing: "cubic-bezier(.16,1,.3,1)",
+          },
+        );
+      }
+    }
+    sync(true);
+    const observer = new ResizeObserver(() => sync(false));
+    observer.observe(sidebar);
+    sidebar
+      .querySelectorAll(
+        ".primary-navigation, .character-navigation, .character-tools",
+      )
+      .forEach((el) => observer.observe(el));
+    const resize = () => sync(false);
+    window.addEventListener("resize", resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      indicator.getAnimations().forEach((a) => a.cancel());
+    };
+  }, [route, mode, hidden]);
+  return ref;
+}
+
+// Page changes are decorative only: no remount, no animation on each token.
+export function useWorkspaceMotion(route: string, mode: MotionMode) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (mode === "off" || document.hidden) return;
+    const block = ref.current?.querySelector<HTMLElement>(
+      ":scope > .story-editor, :scope > .memory-panel, :scope > .diagnostics",
+    );
+    if (!block) return;
+    const animation = block.animate(
+      [
+        {
+          opacity: 0.82,
+          transform: `translateY(${mode === "cut" ? 4 : 12}px)`,
+        },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: mode === "cut" ? 120 : 300,
+        easing: "cubic-bezier(.16,1,.3,1)",
+      },
+    );
+    return () => animation.cancel();
+  }, [route, mode]);
+  return ref;
+}
+
+// A narrow graphic accent for narrative previews, never a white sweep.
 export function EditorialCut({
   sceneKey,
   past,
@@ -123,10 +237,14 @@ export function EditorialCut({
             { x: width, skewX: -23, duration, ease: "power2.inOut" },
             start,
           );
-          timeline.to(strip, { opacity: 1, duration: duration * 0.18 }, start);
           timeline.to(
             strip,
-            { opacity: 1, duration: duration * 0.52 },
+            { opacity: 0.7, duration: duration * 0.18 },
+            start,
+          );
+          timeline.to(
+            strip,
+            { opacity: 0.7, duration: duration * 0.52 },
             start + duration * 0.18,
           );
           timeline.to(
@@ -216,8 +334,12 @@ export function MotionStudio({
         <legend>Intensité des animations</legend>
         {(
           [
-            ["hybrid", "Cinématique", "Editorial Cut, titres et portraits"],
-            ["cut", "Minimal", "Balayage court, transitions discrètes"],
+            [
+              "hybrid",
+              "Cinématique",
+              "Navigation, titres et portraits coordonnés",
+            ],
+            ["cut", "Minimal", "Transitions courtes et discrètes"],
             ["off", "Désactivé", "Interface statique"],
           ] as const
         ).map(([id, title, detail]) => (
@@ -263,7 +385,7 @@ export function MotionStudio({
       </div>
       <div className="motion-demo" data-preview-kind={kind}>
         <div className="motion-demo-stripes" aria-hidden="true" />
-        <div className="motion-demo-copy">
+        <div key={sequence} className="motion-demo-copy motion-demo-reveal">
           {kind === "chapter" ? (
             <ChapterMarker
               storyId={String(sequence)}
@@ -312,7 +434,9 @@ export function MotionStudio({
           </div>
         )}
         <EditorialCut
-          sceneKey={kind !== "portrait" ? String(sequence) : null}
+          sceneKey={
+            kind === "scene" || kind === "chapter" ? String(sequence) : null
+          }
           past={kind !== "route" && past}
           mode={effective}
           preview
@@ -349,9 +473,9 @@ export function MotionStudio({
         </button>
       </div>
       <p className="muted">
-        Préférence enregistrée sur ce navigateur. Editorial Cut : 530 ms en
-        cinématique, 160 ms en minimal, lors des changements d’écran ou de
-        récit. Aucun appel IA, aucun rendu 3D ni animation de fond en continu.
+        Préférence enregistrée sur ce navigateur. Navigation et galeries :
+        révélations coordonnées, sans flash. Aucun appel IA, aucun rendu 3D ni
+        animation de fond en continu.
       </p>
     </section>
   );

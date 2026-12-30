@@ -2,10 +2,20 @@
 :root {
   --motion-fast: 120ms;
   --motion-normal: 180ms;
+  --motion-editorial: 340ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 :root[data-motion="cut"] {
   --motion-normal: 120ms;
+  --motion-editorial: 130ms;
+}
+.motion-heading-mask {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0 0.12em 0.08em 0;
+  margin-bottom: -0.08em;
 }
 .motion-heading {
   display: inline-block;
@@ -97,7 +107,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 4;
+  z-index: 0;
   --fragment-accent: var(--citrus);
 }
 .motion-fragments.past {
@@ -106,20 +116,20 @@
 .motion-fragments i {
   position: absolute;
   inset: -30% auto -30% 0;
-  width: 32%;
-  background: var(--fragment-accent);
+  width: 8%;
+  background: color-mix(in srgb, var(--fragment-accent) 45%, #303030);
   transform: skewX(-23deg);
   opacity: 0;
 }
 .motion-fragments i:nth-child(2) {
-  left: 32%;
-  width: 22%;
-  background: #191919;
+  left: 14%;
+  width: 6%;
+  background: #3a3a3a;
 }
 .motion-fragments i:nth-child(3) {
-  left: 61%;
-  width: 39%;
-  background: #f4f4f4;
+  left: 26%;
+  width: 4%;
+  background: #454545;
 }
 .motion-fragments.preview {
   bottom: auto;
@@ -131,8 +141,52 @@
 .story-picker-dialog[open]::backdrop {
   animation: motion-backdrop var(--motion-normal) ease-out both;
 }
+.sidebar-motion-indicator {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: #91a52d;
+  clip-path: polygon(55% 0, 100% 0, 45% 100%, 0 100%);
+}
 .sidebar .nav-item.active {
-  animation: motion-selection var(--motion-normal) var(--motion-ease) both;
+  animation: motion-selection var(--motion-editorial) var(--motion-ease) both;
+}
+.motion-demo-reveal {
+  animation: editorial-block var(--motion-editorial) var(--motion-ease);
+}
+@keyframes editorial-block {
+  from {
+    opacity: 0.72;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes editorial-card-in {
+  from {
+    opacity: 0.55;
+    translate: 0 18px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.editorial-grid > .editorial-card {
+  animation: editorial-card-in var(--motion-editorial) var(--motion-ease)
+    backwards;
+}
+:root[data-motion="hybrid"] .editorial-grid > .editorial-card:nth-child(2) {
+  animation-delay: 35ms;
+}
+:root[data-motion="hybrid"] .editorial-grid > .editorial-card:nth-child(3) {
+  animation-delay: 70ms;
+}
+:root[data-motion="hybrid"] .editorial-grid > .editorial-card:nth-child(n + 4) {
+  animation-delay: 105ms;
 }
 .stage-portrait {
   /* Overrides the old reveal duration, not its geometry. */

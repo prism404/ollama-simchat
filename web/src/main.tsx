@@ -4,7 +4,12 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { Personas } from "./Personas";
 import { Characters } from "./Characters";
 import { Diagnostics } from "./Diagnostics";
-import { EditorialCut, MotionHeading, useMotionSettings } from "./MotionStudio";
+import {
+  MotionHeading,
+  useMotionSettings,
+  useSidebarIndicator,
+  useWorkspaceMotion,
+} from "./MotionStudio";
 import { ChapterMarker } from "./ChapterMarker";
 import { EmbeddingPanel } from "./EmbeddingPanel";
 import { ContradictionPanel } from "./ContradictionPanel";
@@ -511,6 +516,16 @@ function App() {
   const [tab, setTab] = useState<
     "chat" | "memories" | "characters" | "personas" | "story" | "diagnostics"
   >("characters");
+  const motionRoute = `${tab}:${selectedCharacter ?? ""}:${selected ?? ""}`;
+  const sidebarIndicator = useSidebarIndicator(
+    motionRoute,
+    motionSettings.effective,
+    sidebarHidden,
+  );
+  const workspaceMotion = useWorkspaceMotion(
+    motionRoute,
+    motionSettings.effective,
+  );
   useEffect(() => {
     if (tab !== "chat" && tab !== "story" && tab !== "diagnostics") return;
     const narrow = window.matchMedia("(max-width: 600px)");
@@ -1288,6 +1303,11 @@ function App() {
         </div>
       )}
       <aside id="main-sidebar" className="sidebar" hidden={sidebarHidden}>
+        <div
+          ref={sidebarIndicator}
+          className="sidebar-motion-indicator"
+          aria-hidden="true"
+        />
         <div className="sidebar-brand">
           <a
             className="brand wordmark"
@@ -1566,6 +1586,7 @@ function App() {
         </div>
       </dialog>
       <main
+        ref={workspaceMotion}
         className={
           tab === "chat" && selected !== null
             ? "chat-view"
@@ -1718,15 +1739,6 @@ function App() {
             )}
             <div ref={setHeaderActions} />
           </div>
-          <EditorialCut
-            sceneKey={
-              (tab === "chat" || tab === "story") && current
-                ? `${tab}:${current.id}:${current.storyTime ?? ""}`
-                : `${tab}`
-            }
-            past={!!current?.parentConversationId}
-            mode={motionSettings.effective}
-          />
         </header>
         <div className="feedback" aria-live="polite">
           {error && (

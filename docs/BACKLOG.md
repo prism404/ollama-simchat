@@ -123,6 +123,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Prochaine étape suggérée
 
+Motion V3 : navigation et galeries animées, survols stabilisés et blocs de suivi révélés. Après recette PO, poursuivre les transitions narratives (changement de récit, arrivée d'un message, ouverture du téléphone), sans perturber la lecture ni ajouter de rendu 3D.
+
 Priorité 1 : autonomie. V1 livrée : rythme par histoire, relance sans message persona, projets ouverts et horloge fictive manuelle. À tester avec Ollama réel ; à compléter ensuite par l'extraction/évolution automatique des engagements et le déclenchement d'événements sans intervention.
 
 Priorité 2 : secondaires et apprentissage individuel durable livrés — observations filtrées, extraction incrémentale, maintenance inactive, sources, validation, historique, rappel lexical propre à chaque secondaire et détection approfondie des contradictions. À tester avec Ollama ; restent les scènes privées et les bilans périodiques individuels.

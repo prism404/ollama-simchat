@@ -80,6 +80,8 @@ Smartphone V1 — prototype approuvé par la PO, intégré : interface latérale
 
 Creator Studio : concept A, prototype V2 validé puis intégré au formulaire persona. La prochaine recette PO porte sur une fiche réelle (édition, image, traits, sauvegarde) ; ensuite, atelier mouvement et transitions globales. Synchronisation Figma toujours à effectuer.
 
+Motion V3 : direction éditoriale approuvée avec demande de mouvements plus perceptibles et de survols mieux alignés. Première intégration : navigation, titres, galeries et blocs des pages de suivi, sans flash blanc ni déplacement des zones de clic. Recette PO du mouvement dans l'application à effectuer avant de poursuivre les transitions narratives de la conversation.
+
 Intégration V5 : lots 1–4 livrés (fondations, galeries, conversation/immersion, histoire et continuité). Prochain lot : souvenirs et évolution ; reprendre les composants existants, leurs états de validation et leurs sources. Téléphone interactif et synchronisation Figma restent distincts.
 
 Galerie personnages/personas → création et personnalité → histoire/chronologie/flashbacks → souvenirs et évolution → finition. Réutiliser les décisions et les composants approuvés. À chaque atelier, annoncer la phase, les décisions déjà prises, le livrable et la prochaine validation. Conserver les anciens concepts et les versions finales distincts dans Figma.

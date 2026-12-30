@@ -435,3 +435,9 @@ L’ouverture n’est lancée qu’après lecture réussie de l’historique vid
 
 - 92 tests réussis : rythme et échéances fictives, isolation des histoires, conservation des projets anciens, import d'une promesse validée et déduplication, une seule génération par réponse, continuation sans message persona, refus des écritures simultanées, flux incomplet ou tronqué sans message d'initiative enregistré et nouvelle tentative possible.
 - TypeScript, compilation web et parcours DOM simulé réussis : changement de rythme, persistance, bouton de continuation et affichage d'un seul nouveau message personnage. Les essais qualitatifs avec Ollama réel restent nécessaires ; les choix d'orientation n'imposent pas de résultat à la génération. Pas de migration : tables et métadonnées existantes.
+
+## Motion V3 — navigation et galeries
+
+- `npm run verify` : 140 tests réussis, typecheck et build web.
+- Chromium avec données fictives : galeries, formulaire persona, thèmes clair et sombre, responsive, stabilité du cadre de carte au survol, absence de capture du pointeur par les décorations, sélection et préférences de mouvement. Motion Lab vérifié ; le balayage du header est absent de la navigation réelle.
+- La perception des mouvements sur Windows et la recette visuelle finale restent à confirmer par la PO.
