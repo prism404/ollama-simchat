@@ -207,7 +207,18 @@ test("flashbacks : passé isolé, date protégée, souvenirs transférés seulem
     scene: "Café",
   }).conversationId;
   assert.throws(() => createFlashback(undated, form), /précéder/);
-  const { conversationId: past } = createFlashback(parent, form);
+  const relationship = "Ils se connaissent de vue, sans avoir échangé. "
+    .repeat(12)
+    .trim();
+  assert.ok(relationship.length > 200);
+  assert.throws(
+    () => createFlashback(parent, { ...form, relationship: "a".repeat(2001) }),
+    /Champ relationship invalide/,
+  );
+  const { conversationId: past } = createFlashback(parent, {
+    ...form,
+    relationship,
+  });
   const { conversationId: sibling } = createFlashback(parent, {
     ...form,
     title: "Autre souvenir",
@@ -229,9 +240,11 @@ test("flashbacks : passé isolé, date protégée, souvenirs transférés seulem
     parent,
   );
   const pastCtx = loadConversationContext(past);
+  assert.equal(pastCtx.relationship.label, relationship);
   assert.equal(pastCtx.autonomy.storyTime, form.startsAt);
   assert.equal(pastCtx.recentMessages.length, 0);
   const prompt = JSON.stringify(buildModelMessages(pastCtx, "Salut"));
+  assert.ok(prompt.includes(relationship));
   assert.ok(
     prompt.includes("Étudiant") &&
       prompt.includes("Timide") &&

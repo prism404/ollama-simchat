@@ -217,7 +217,7 @@ export function Flashbacks({
                       }
                     />
                   </label>
-                  {field("relationship", "Relation à cette époque")}
+                  {field("relationship", "Relation à cette époque", true)}
                   {field("location", "Lieu")}
                   {field("scene", "Scène de départ", true, true)}
                   {field(

@@ -176,7 +176,7 @@ export function createFlashback(id: number, value: unknown) {
   };
   const title = read("title", 200, true),
     startsAt = read("startsAt", 16, true),
-    relationship = read("relationship", 200),
+    relationship = read("relationship"),
     initialContext = read("initialContext"),
     location = read("location", 200),
     scene = read("scene", 2000, true),
