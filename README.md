@@ -233,6 +233,11 @@ début de l’histoire principale. Renseigne uniquement les faits et la personna
 de cette époque. Chaque flashback a ses propres messages, relation, scène,
 agenda, résumés et personnages secondaires. Les fiches actuelles et les
 souvenirs des scènes futures ne sont pas injectés dans son prompt.
+Depuis un flashback existant, **Histoire et continuité → Flashbacks → Modifier le flashback**
+permet de corriger son titre, son contexte initial et ses profils d'époque.
+Le point de départ est versionné ; les messages, souvenirs et la scène courante
+déjà jouée sont conservés. La date de départ reste modifiable uniquement avant
+les premiers échanges, souvenirs ou événements.
 Le retour au présent ne modifie pas son horloge. Les souvenirs datés et validés
 du flashback peuvent être proposés au présent individuellement, avec leurs
 sources d’origine, puis validés dans l’onglet Souvenirs du présent.

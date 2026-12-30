@@ -7,6 +7,7 @@ import { getStory, saveStory } from "./db/story-repository.ts";
 import {
   getFlashbacks,
   createFlashback,
+  updateFlashback,
   transferFlashbackMemory,
   transferFlashbackMemories,
 } from "./db/flashback-repository.ts";
@@ -752,7 +753,7 @@ export function createAppServer(
         return;
       }
       const flashbackRoute = url.pathname.match(
-        /^\/api\/conversations\/([^/]+)\/flashbacks(\/transfer)?$/,
+        /^\/api\/conversations\/([^/]+)\/flashbacks(\/transfer|\/edit)?$/,
       );
       if (flashbackRoute) {
         try {
@@ -773,7 +774,9 @@ export function createAppServer(
                 409,
                 "Attends la fin de la génération.",
               );
-            if (flashbackRoute[2]) {
+            if (flashbackRoute[2] === "/edit") {
+              sendJson(response, 200, updateFlashback(id, body));
+            } else if (flashbackRoute[2] === "/transfer") {
               if (
                 !body ||
                 typeof body !== "object" ||

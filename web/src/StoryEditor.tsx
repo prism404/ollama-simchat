@@ -312,7 +312,15 @@ export function StoryEditor({
               <Flashbacks
                 key={castRevision}
                 conversationId={conversationId}
-                disabled={busy || summaryBusy}
+                disabled={busy || summaryBusy || dirty}
+                onChanged={async () => {
+                  const next = await request<Data>(path);
+                  setData(next);
+                  if (!setupDirty) setSetup(next.initial?.form ?? emptySetup);
+                  if (!currentDirty)
+                    setCurrent(next.current?.form ?? emptyCurrent);
+                  await onChanged();
+                }}
                 onOpen={async (id) => {
                   if (
                     !dirty ||

@@ -70,6 +70,27 @@ function requireWritable(s: ReturnType<typeof scope>) {
   if (!s.writable)
     throw new MemoryWorkflowError(409, "Cette histoire est en lecture seule.");
 }
+function dateLocked(db: DatabaseSync, storyId: number) {
+  return !!db
+    .prepare(
+      `SELECT 1 WHERE EXISTS(SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.story_id=?) OR EXISTS(SELECT 1 FROM story_threads WHERE story_id=?) OR EXISTS(SELECT 1 FROM memory_items WHERE story_id=?) OR EXISTS(SELECT 1 FROM story_time_markers WHERE story_id=? AND kind='timeskip')`,
+    )
+    .get(storyId, storyId, storyId, storyId);
+}
+function latestSetup(db: DatabaseSync, s: ReturnType<typeof scope>) {
+  const row = db
+    .prepare(
+      "SELECT version_number,snapshot_json FROM story_setup_versions WHERE story_id=? AND relationship_id=? ORDER BY version_number DESC LIMIT 1",
+    )
+    .get(s.storyId, s.relationshipId);
+  return {
+    version: Number(row?.version_number ?? 0),
+    form: JSON.parse(String(row?.snapshot_json ?? "{}")) as Record<
+      string,
+      string
+    >,
+  };
+}
 function candidates(db: DatabaseSync, flashback: number, parent: number) {
   return db
     .prepare(
@@ -98,6 +119,7 @@ export function getFlashbacks(id: number) {
           JSON.parse(String(fb.personality_timeline_json ?? "null")),
         )
       : null;
+    const configuration = fb ? latestSetup(db, s) : null;
     const chapters = db
       .prepare(
         `SELECT f.conversation_id AS conversationId,f.starts_at AS startsAt,s.title,
@@ -128,20 +150,36 @@ export function getFlashbacks(id: number) {
       parentStart: start,
       isFlashback: !!fb,
       canCreate: !fb && s.writable && !!start,
-      hasPersonalityTimeline:
-        !fb && !!currentPersonalityTimeline(db, s.characterId),
+      hasPersonalityTimeline: !!(
+        savedTimeline ?? currentPersonalityTimeline(db, s.characterId)
+      ),
+      canEdit: !!fb && s.writable,
+      dateLocked: !!fb && dateLocked(db, s.storyId),
+      configuration:
+        fb && configuration
+          ? {
+              version: configuration.version,
+              form: {
+                ...configuration.form,
+                title: s.title,
+                startsAt: String(fb.starts_at),
+                characterProfile: String(fb.character_profile),
+                personality: String(fb.personality),
+                personaProfile: String(fb.persona_profile),
+              },
+              usePersonalityTimeline: !!savedTimeline,
+            }
+          : null,
       currentPersonalityPeriod: savedTimeline
         ? (activePersonalityPeriod(savedTimeline.personalityPeriods, s.time)
             ?.label ?? "Socle fondamental seul")
         : null,
-      personalityPeriods: !fb
-        ? (
-            currentPersonalityTimeline(db, s.characterId)?.personalityPeriods ??
-            []
-          )
-            .filter((p) => p.startsAt < start)
-            .map(({ startsAt, label }) => ({ startsAt, label }))
-        : [],
+      personalityPeriods: (
+        (savedTimeline ?? currentPersonalityTimeline(db, s.characterId))
+          ?.personalityPeriods ?? []
+      )
+        .filter((p) => p.startsAt < start)
+        .map(({ startsAt, label }) => ({ startsAt, label })),
       chapters,
       memories: fb ? candidates(db, id, root.id) : [],
       inherited,
@@ -150,7 +188,7 @@ export function getFlashbacks(id: number) {
     db.close();
   }
 }
-export function createFlashback(id: number, value: unknown) {
+function parseFlashback(value: unknown, editing = false) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new MemoryWorkflowError(400, "Flashback invalide.");
   const body = value as Record<string, unknown>;
@@ -165,6 +203,7 @@ export function createFlashback(id: number, value: unknown) {
     "personality",
     "personaProfile",
     "usePersonalityTimeline",
+    ...(editing ? ["expectedVersion"] : []),
   ];
   if (Object.keys(body).some((k) => !fields.includes(k)))
     throw new MemoryWorkflowError(400, "Champ de flashback inconnu.");
@@ -176,10 +215,10 @@ export function createFlashback(id: number, value: unknown) {
   };
   const title = read("title", 200, true),
     startsAt = read("startsAt", 16, true),
-    relationship = read("relationship"),
-    initialContext = read("initialContext"),
-    location = read("location", 200),
-    scene = read("scene", 2000, true),
+    relationship = read("relationship", editing ? 8000 : 2000),
+    initialContext = read("initialContext", editing ? 8000 : 2000),
+    location = read("location", editing ? 8000 : 200),
+    scene = read("scene", editing ? 8000 : 2000, true),
     characterProfile = read("characterProfile"),
     personality = read("personality"),
     personaProfile = read("personaProfile");
@@ -190,6 +229,57 @@ export function createFlashback(id: number, value: unknown) {
     typeof body.usePersonalityTimeline !== "boolean"
   )
     throw new MemoryWorkflowError(400, "Choix de personnalité invalide.");
+  return {
+    title,
+    startsAt,
+    relationship,
+    initialContext,
+    location,
+    scene,
+    characterProfile,
+    personality,
+    personaProfile,
+    usePersonalityTimeline: body.usePersonalityTimeline === true,
+    expectedVersion: body.expectedVersion,
+  };
+}
+function validateNuances(
+  timeline: ReturnType<typeof currentPersonalityTimeline>,
+  personality: string,
+  cutoff: string,
+) {
+  if (timeline) {
+    for (const evolving of [
+      "",
+      ...timeline.personalityPeriods
+        .filter((p) => p.startsAt < cutoff)
+        .map((p) => p.personality),
+    ]) {
+      const issues = personalityIssues(
+        timeline.fundamentalPersonality,
+        [evolving, personality].filter(Boolean).join("\n"),
+      );
+      if (issues.length)
+        throw new MemoryWorkflowError(
+          400,
+          `Nuances de flashback incompatibles : ${issues.join(" ; ")}.`,
+        );
+    }
+  }
+}
+export function createFlashback(id: number, value: unknown) {
+  const {
+    title,
+    startsAt,
+    relationship,
+    initialContext,
+    location,
+    scene,
+    characterProfile,
+    personality,
+    personaProfile,
+    usePersonalityTimeline,
+  } = parseFlashback(value);
   const db = openDatabase();
   try {
     db.exec("BEGIN IMMEDIATE");
@@ -206,33 +296,15 @@ export function createFlashback(id: number, value: unknown) {
         400,
         "Le flashback doit précéder la date initiale de l’histoire principale.",
       );
-    const timeline =
-      body.usePersonalityTimeline === true
-        ? currentPersonalityTimeline(db, parent.characterId)
-        : null;
-    if (body.usePersonalityTimeline === true && !timeline)
+    const timeline = usePersonalityTimeline
+      ? currentPersonalityTimeline(db, parent.characterId)
+      : null;
+    if (usePersonalityTimeline && !timeline)
       throw new MemoryWorkflowError(
         400,
         "Enregistre d’abord une personnalité avec des traits fondamentaux ou des périodes.",
       );
-    if (timeline) {
-      for (const evolving of [
-        "",
-        ...timeline.personalityPeriods
-          .filter((p) => p.startsAt < cutoff)
-          .map((p) => p.personality),
-      ]) {
-        const issues = personalityIssues(
-          timeline.fundamentalPersonality,
-          [evolving, personality].filter(Boolean).join("\n"),
-        );
-        if (issues.length)
-          throw new MemoryWorkflowError(
-            400,
-            `Nuances de flashback incompatibles : ${issues.join(" ; ")}.`,
-          );
-      }
-    }
+    validateNuances(timeline, personality, cutoff);
     const storyId = Number(
       db.prepare("INSERT INTO stories(title,tone_json) VALUES(?,?)").run(
         title,
@@ -309,6 +381,146 @@ export function createFlashback(id: number, value: unknown) {
     );
     db.exec("COMMIT");
     return { conversationId };
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  } finally {
+    db.close();
+  }
+}
+export function updateFlashback(id: number, value: unknown) {
+  const {
+    title,
+    startsAt,
+    relationship,
+    initialContext,
+    location,
+    scene,
+    characterProfile,
+    personality,
+    personaProfile,
+    usePersonalityTimeline,
+    expectedVersion,
+  } = parseFlashback(value, true);
+  if (!Number.isSafeInteger(expectedVersion) || Number(expectedVersion) < 1)
+    throw new MemoryWorkflowError(400, "Version invalide.");
+  const db = openDatabase();
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const s = scope(db, id);
+    requireWritable(s);
+    const fb = link(db, s.storyId);
+    if (!fb)
+      throw new MemoryWorkflowError(
+        409,
+        "Cette histoire n’est pas un flashback.",
+      );
+    const previous = latestSetup(db, s);
+    if (previous.version !== expectedVersion)
+      throw new MemoryWorkflowError(
+        409,
+        "Ce flashback a changé. Actualise avant d’enregistrer.",
+      );
+    const cutoff = parentStart(db, Number(fb.parent_story_id));
+    if (!cutoff || startsAt >= cutoff)
+      throw new MemoryWorkflowError(
+        400,
+        "Le flashback doit précéder la date initiale de l’histoire principale.",
+      );
+    const changeDate = startsAt !== fb.starts_at;
+    const locked = dateLocked(db, s.storyId);
+    if (changeDate && locked)
+      throw new MemoryWorkflowError(
+        409,
+        "La date de départ est protégée après les premiers échanges, souvenirs ou événements.",
+      );
+    const frozen = readPersonalityTimeline(
+      JSON.parse(String(fb.personality_timeline_json ?? "null")),
+    );
+    const timeline = usePersonalityTimeline
+      ? (frozen ?? currentPersonalityTimeline(db, s.characterId))
+      : null;
+    if (usePersonalityTimeline && !timeline)
+      throw new MemoryWorkflowError(
+        400,
+        "Enregistre d’abord une personnalité avec des traits fondamentaux ou des périodes.",
+      );
+    validateNuances(timeline, personality, cutoff);
+    const snapshot = timeline
+      ? JSON.stringify({
+          ...timeline,
+          personalityPeriods: timeline.personalityPeriods.filter(
+            (p) => p.startsAt < cutoff,
+          ),
+        })
+      : null;
+    db.prepare(
+      "UPDATE story_flashbacks SET starts_at=?,character_profile=?,personality=?,persona_profile=?,personality_timeline_json=? WHERE story_id=?",
+    ).run(
+      startsAt,
+      characterProfile,
+      personality,
+      personaProfile,
+      snapshot,
+      s.storyId,
+    );
+    db.prepare(
+      "UPDATE stories SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+    ).run(title, s.storyId);
+    db.prepare("UPDATE conversations SET title=? WHERE id=?").run(title, id);
+    db.prepare(
+      "UPDATE relationships SET current_label=?,initial_context=? WHERE id=?",
+    ).run(relationship, initialContext, s.relationshipId);
+    db.prepare(
+      "INSERT INTO story_setup_versions(story_id,relationship_id,version_number,snapshot_json,reason) VALUES(?,?,?,?,?)",
+    ).run(
+      s.storyId,
+      s.relationshipId,
+      previous.version + 1,
+      JSON.stringify({ title, relationship, initialContext, location, scene }),
+      "Modification du flashback",
+    );
+    // Before play, keep the initial scene and clock in sync. After play, the current scene and dated evidence are untouched.
+    if (!locked) {
+      const current = db
+        .prepare(
+          "SELECT * FROM scene_state_versions WHERE story_id=? ORDER BY version_number DESC LIMIT 1",
+        )
+        .get(s.storyId);
+      if (
+        current &&
+        (Number(current.version_number) === 1 ||
+          (current.location === previous.form.location &&
+            current.current_action === previous.form.scene)) &&
+        (location !== current.location || scene !== current.current_action)
+      ) {
+        db.prepare(
+          "INSERT INTO scene_state_versions(story_id,version_number,previous_version_id,source_conversation_id,location,story_datetime,present_character_ids_json,current_action,atmosphere,open_question,state_json,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,'user')",
+        ).run(
+          s.storyId,
+          Number(current.version_number) + 1,
+          current.id!,
+          id,
+          location,
+          current.story_datetime ?? null,
+          current.present_character_ids_json!,
+          scene,
+          current.atmosphere!,
+          current.open_question!,
+          current.state_json!,
+        );
+      }
+    }
+    if (changeDate) {
+      db.prepare(
+        "UPDATE story_time_markers SET to_time=? WHERE story_id=? AND kind='anchor'",
+      ).run(startsAt, s.storyId);
+      db.prepare(
+        "UPDATE stories SET tone_json=json_set(tone_json,'$.simchatAutonomy.storyTime',?) WHERE id=?",
+      ).run(startsAt, s.storyId);
+    }
+    db.exec("COMMIT");
+    return { conversationId: id };
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;

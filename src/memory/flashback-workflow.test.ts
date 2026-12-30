@@ -17,10 +17,12 @@ const { loadConversationContext, savePersonaMessage } =
   await import("../db/chat-repository.ts");
 const {
   createFlashback,
+  updateFlashback,
   getFlashbacks,
   transferFlashbackMemory,
   transferFlashbackMemories,
 } = await import("../db/flashback-repository.ts");
+const { getStory, saveStory } = await import("../db/story-repository.ts");
 const { updateAutonomy } = await import("../db/autonomy-repository.ts");
 const { saveMemoryProposals, loadMemoryExtractionContext, reviewMemory } =
   await import("./memory-repository.ts");
@@ -356,6 +358,15 @@ test("routes flashbacks : création et retour parent, validations HTTP", async (
       await fetch(root + conversationId + "/flashbacks")
     ).json();
     assert.equal(data.parentConversationId, parent);
+    assert.equal(data.canEdit, true);
+    const edit = {
+      ...data.configuration.form,
+      title: "Flashback corrigé",
+      expectedVersion: data.configuration.version,
+    };
+    assert.equal((await post(conversationId, edit, "/edit")).status, 200);
+    assert.equal((await post(conversationId, edit, "/edit")).status, 409);
+    assert.equal((await post(parent, edit, "/edit")).status, 409);
     assert.equal(
       (await post(conversationId, { memoryId: 999999 }, "/transfer")).status,
       409,
@@ -371,6 +382,100 @@ test("routes flashbacks : création et retour parent, validations HTTP", async (
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }
+});
+
+test("modification du flashback : point de départ versionné, horloge protégée, messages et souvenirs intacts", () => {
+  const past = createFlashback(parent, {
+    ...form,
+    title: "À modifier",
+    location: "Campus",
+  }).conversationId;
+  const data = getFlashbacks(past);
+  assert.equal(data.dateLocked, false);
+  const edit = {
+    ...data.configuration!.form,
+    title: "Première rencontre",
+    startsAt: "2025-01-01T10:00",
+    relationship: "Ils se connaissent de vue. ".repeat(20),
+    location: "Cour",
+    scene: "Concert étudiant",
+    characterProfile: "Guitariste",
+    personality: "Curieux",
+    personaProfile: "Cheveux cuivrés",
+    usePersonalityTimeline: false,
+    expectedVersion: data.configuration!.version,
+  };
+  updateFlashback(past, edit);
+  const updated = loadConversationContext(past);
+  const prompt = JSON.stringify(buildModelMessages(updated, "Salut"));
+  assert.equal(updated.autonomy.storyTime, edit.startsAt);
+  assert.equal(updated.scene?.location, "Cour");
+  assert.equal(updated.relationship.label, edit.relationship.trim());
+  assert.match(prompt, /Guitariste/);
+  assert.match(prompt, /Cheveux cuivrés/);
+  assert.doesNotMatch(prompt, /FUTURE_/);
+  assert.equal(getStory(past).initialVersions.length, 2);
+  assert.equal(getStory(past).initialVersions[1].form.title, "À modifier");
+  const message = savePersonaMessage(
+    past,
+    updated.persona.id,
+    "Je joue de la basse.",
+  );
+  const [memory] = saveMemoryProposals(loadMemoryExtractionContext(past), {
+    memories: [
+      {
+        memoryType: "fact",
+        scope: "relationship",
+        title: "Basse",
+        content: "Rina joue de la basse.",
+        keywords: ["basse"],
+        eventDatetime: null,
+        importance: 4,
+        emotionalWeight: 0,
+        confidence: 1,
+        sourceMessageIds: [message.id],
+      },
+    ],
+  }).created;
+  reviewMemory(memory.id, { decision: "accept" });
+  const before = getStory(past);
+  saveStory(past, {
+    section: "current",
+    expectedVersion: before.current!.version,
+    location: "Salle de musique",
+    scene: "Ils répètent",
+    atmosphere: "Calme",
+    summary: "Répétition",
+  });
+  const current = getStory(past).current;
+  const next = {
+    ...edit,
+    expectedVersion: getFlashbacks(past).configuration!.version,
+    scene: "Départ corrigé",
+    title: "Titre corrigé",
+  };
+  assert.equal(getFlashbacks(past).dateLocked, true);
+  assert.throws(
+    () => updateFlashback(past, { ...next, startsAt: "2024-01-01T10:00" }),
+    /protégée/,
+  );
+  updateFlashback(past, next);
+  assert.deepEqual(getStory(past).current, current);
+  assert.equal(getStory(past).initial!.form.scene, "Départ corrigé");
+  assert.equal(
+    loadConversationContext(past).recentMessages[0].content,
+    "Je joue de la basse.",
+  );
+  assert.equal(
+    db.prepare("SELECT narrative_time FROM messages WHERE id=?").get(message.id)
+      ?.narrative_time,
+    edit.startsAt,
+  );
+  assert.ok(ids(past, "Basse").includes(memory.id));
+  assert.equal(
+    loadConversationContext(parent).autonomy.storyTime,
+    "2026-03-01T10:00",
+  );
 });
 
 test("continuité chronologique : rappel lexical et sémantique sans fuite, copie ni appel supplémentaire", async () => {

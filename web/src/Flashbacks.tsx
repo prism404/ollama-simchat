@@ -8,6 +8,13 @@ type Data = {
   parentStart: string;
   isFlashback: boolean;
   canCreate: boolean;
+  canEdit: boolean;
+  dateLocked: boolean;
+  configuration: {
+    version: number;
+    form: typeof empty;
+    usePersonalityTimeline: boolean;
+  } | null;
   hasPersonalityTimeline?: boolean;
   currentPersonalityPeriod?: string | null;
   personalityPeriods?: { startsAt: string; label: string }[];
@@ -47,10 +54,12 @@ export function Flashbacks({
   conversationId,
   disabled,
   onOpen,
+  onChanged,
 }: {
   conversationId: number;
   disabled: boolean;
   onOpen: (id: number) => Promise<void>;
+  onChanged: () => Promise<void>;
 }) {
   const [data, setData] = useState<Data | null>(null),
     [form, setForm] = useState(empty),
@@ -63,6 +72,8 @@ export function Flashbacks({
   const path = `/api/conversations/${conversationId}/flashbacks`;
   useEffect(() => {
     let active = true;
+    setExpanded(false);
+    setForm(empty);
     request<Data>(path)
       .then((d) => {
         if (active) setData(d);
@@ -94,12 +105,19 @@ export function Flashbacks({
   ) => (
     <label>
       {label}
-      {long ? (
+      {long || (data?.isFlashback && key === "location") ? (
         <textarea
           rows={3}
           value={form[key]}
           required={required}
-          maxLength={2000}
+          maxLength={
+            data?.isFlashback &&
+            ["relationship", "initialContext", "location", "scene"].includes(
+              key,
+            )
+              ? 8000
+              : 2000
+          }
           onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         />
       ) : (
@@ -162,15 +180,28 @@ export function Flashbacks({
               </button>
             ))}
           </div>
-          {!data.isFlashback && (
+          {(!data.isFlashback || data.canEdit) && (
             <>
-              {data.canCreate ? (
+              {data.canCreate || data.canEdit ? (
                 <button
                   className="secondary"
                   disabled={disabled || busy}
-                  onClick={() => setExpanded((v) => !v)}
+                  onClick={() => {
+                    if (!expanded && data.configuration) {
+                      setForm({ ...empty, ...data.configuration.form });
+                      setUseTimeline(data.configuration.usePersonalityTimeline);
+                    } else if (!expanded) {
+                      setForm(empty);
+                      setUseTimeline(true);
+                    }
+                    setExpanded((v) => !v);
+                  }}
                 >
-                  {expanded ? "Fermer" : "+ Créer un flashback"}
+                  {expanded
+                    ? "Annuler"
+                    : data.isFlashback
+                      ? "Modifier le flashback"
+                      : "+ Créer un flashback"}
                 </button>
               ) : (
                 <p>
@@ -178,16 +209,19 @@ export function Flashbacks({
                   cette page.
                 </p>
               )}
-              {data.canCreate && expanded && (
+              {(data.canCreate || data.canEdit) && expanded && (
                 <form
                   className="flashback-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void run(async () => {
                       const result = await request<{ conversationId: number }>(
-                        path,
+                        data.isFlashback ? path + "/edit" : path,
                         {
                           ...form,
+                          ...(data.configuration
+                            ? { expectedVersion: data.configuration.version }
+                            : {}),
                           usePersonalityTimeline:
                             !!data.hasPersonalityTimeline && useTimeline,
                         },
@@ -195,14 +229,19 @@ export function Flashbacks({
                       setData(await request<Data>(path));
                       setExpanded(false);
                       setForm(empty);
-                      await onOpen(result.conversationId);
+                      if (data.isFlashback) {
+                        await onChanged();
+                        setNotice(
+                          "Flashback modifié. Les messages et souvenirs sont conservés.",
+                        );
+                      } else await onOpen(result.conversationId);
                     });
                   }}
                 >
                   <p>
-                    Décris les personnages tels qu’ils étaient à cette date. Les
-                    fiches actuelles et les souvenirs du présent ne seront pas
-                    utilisés.
+                    {data.isFlashback
+                      ? "Modifie le point de départ et les profils de cette époque. Les échanges, souvenirs et le suivi actuel déjà joués sont conservés."
+                      : "Décris les personnages tels qu’ils étaient à cette date. Les fiches actuelles et les souvenirs du présent ne seront pas utilisés."}
                   </p>
                   {field("title", "Titre du flashback", false, true)}
                   <label>
@@ -211,12 +250,19 @@ export function Flashbacks({
                       type="datetime-local"
                       value={form.startsAt}
                       required
+                      disabled={data.dateLocked}
                       max={data.parentStart}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, startsAt: e.target.value }))
                       }
                     />
                   </label>
+                  {data.dateLocked && (
+                    <p className="muted">
+                      Date protégée : des messages, souvenirs ou événements sont
+                      déjà associés à cette chronologie.
+                    </p>
+                  )}
                   {field("relationship", "Relation à cette époque", true)}
                   {field("location", "Lieu")}
                   {field("scene", "Scène de départ", true, true)}
@@ -277,7 +323,9 @@ export function Flashbacks({
                       form.startsAt >= data.parentStart
                     }
                   >
-                    Créer et jouer
+                    {data.isFlashback
+                      ? "Enregistrer les modifications"
+                      : "Créer et jouer"}
                   </button>
                 </form>
               )}
