@@ -574,9 +574,21 @@ blockquote p {
     padding: 35px 5px;
   }
 }
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after,
+:root[data-motion="off"] *::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  * {
+  :root:not([data-motion]) *,
+  :root:not([data-motion]) *::before,
+  :root:not([data-motion]) *::after,
+  :root:not([data-motion]) *::backdrop {
     animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

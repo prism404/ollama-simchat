@@ -1,5 +1,10 @@
 # Journal des validations
 
+## Soulframe — mouvement réduit et dérogation locale
+
+- `npm run verify` : format, typecheck, 140 tests et build réussis.
+- Chromium avec base temporaire : mouvement réduit simulé, statique par défaut, activation volontaire, balayage GSAP réel sur la navigation, animation CSS du portrait, mode Désactivé prioritaire, persistance après rechargement et retour au mouvement réduit après retrait de la dérogation. Navigation, flashback, saut temporel, brouillon conservé, thèmes clair/sombre et responsive 1440/1280/390 px sans erreur JavaScript. Réglages Windows réels à vérifier sur la machine de la PO.
+
 ## Soulframe — correctif de recette : latence et mouvement
 
 - Rapport Windows : Nemotron 4B sur CPU, estimation 11 908 tokens dont 8 190 permanents, fenêtre 16 384, délai de 180 secondes sans texte. Cause exacte côté moteur à confirmer ; les chiffres montrent un contexte volumineux.

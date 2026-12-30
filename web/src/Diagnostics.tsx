@@ -208,9 +208,27 @@ export function Diagnostics({
     try {
       const current = await fetchReport(controllerRef.current?.signal);
       setReport(current);
-      const blob = new Blob([JSON.stringify(current, null, 2)], {
-        type: "application/json",
-      });
+      const { mode, effective, reduced, overrideReduced } = motionSettings;
+      const blob = new Blob(
+        [
+          JSON.stringify(
+            {
+              ...current,
+              motion: {
+                mode,
+                effective,
+                systemReducedMotion: reduced,
+                overrideReduced,
+              },
+            },
+            null,
+            2,
+          ),
+        ],
+        {
+          type: "application/json",
+        },
+      );
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -252,7 +270,9 @@ export function Diagnostics({
         mode={motionSettings.mode}
         effective={motionSettings.effective}
         reduced={motionSettings.reduced}
+        overrideReduced={motionSettings.overrideReduced}
         onChange={motionSettings.setMode}
+        onOverrideChange={motionSettings.setOverrideReduced}
       />
       <p className="muted">
         Historique local des 200 dernières générations. Aucun message, souvenir,

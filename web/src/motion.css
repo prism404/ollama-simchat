@@ -92,11 +92,6 @@
     max-width: 100%;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .chapter-marker-clock {
-    animation: none !important;
-  }
-}
 .motion-fragments {
   position: absolute;
   inset: 0;
@@ -209,6 +204,35 @@
 }
 .motion-choice small {
   grid-column: 2;
+  color: var(--muted);
+}
+.motion-studio-status[data-active="false"] {
+  color: var(--ink);
+  background: var(--soft);
+}
+.motion-preference {
+  margin: 10px 0 14px;
+}
+.motion-preference p {
+  margin: 0 0 8px;
+}
+.motion-override {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  background: var(--paper);
+}
+.motion-override input {
+  margin: 3px 0 0;
+  accent-color: var(--focus);
+  flex-shrink: 0;
+}
+.motion-override small {
+  display: block;
+  margin-top: 3px;
   color: var(--muted);
 }
 .motion-demo {
@@ -353,40 +377,11 @@
     min-height: 160px;
   }
 }
-:root[data-motion="off"]
-  :is(
-    .story-picker-dialog,
-    .sidebar .nav-item,
-    .stage-portrait,
-    .creator-studio .persona-step,
-    .motion-demo-portrait,
-    .app-toast,
-    .pulse
-  ),
-:root[data-motion="off"] .story-picker-dialog::backdrop {
-  animation: none !important;
-}
-:root[data-motion="off"]
-  :is(.character-card, .fragment-create, .fragment-create::after, .nav-item) {
-  transition: none !important;
-}
 :root[data-motion="off"] .motion-fragments {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .motion-fragments {
+  :root:not([data-motion]) .motion-fragments {
     display: none;
-  }
-  :is(
-    .story-picker-dialog,
-    .sidebar .nav-item,
-    .stage-portrait,
-    .creator-studio .persona-step,
-    .motion-demo-portrait,
-    .app-toast,
-    .pulse
-  ),
-  .story-picker-dialog::backdrop {
-    animation: none !important;
   }
 }

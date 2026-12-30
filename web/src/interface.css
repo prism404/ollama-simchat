@@ -373,11 +373,6 @@ button.toast-dismiss:hover {
     transform: translateY(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .app-toast {
-    animation: none;
-  }
-}
 
 /* The chat uses its own scrolling region, keeping the composer in view. */
 .chat-view {

@@ -277,8 +277,3 @@
     top: 70px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .phone-dialog[open] .phone-device {
-    animation: none;
-  }
-}

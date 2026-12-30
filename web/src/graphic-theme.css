@@ -1534,29 +1534,21 @@
     flex-basis: 34px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .stage-portrait {
-    animation: stage-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.stage-portrait {
+  animation: stage-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes stage-reveal {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
   }
-  @keyframes stage-reveal {
-    from {
-      opacity: 0;
-      transform: translateX(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .fragment-create::after {
-    transition: none;
-  }
-  .character-card {
-    transition: none;
-    transform: none !important;
-  }
+:root[data-motion="off"] .character-card {
+  transform: none !important;
 }
 
 /* Dark reading surfaces; editorial graphite and citrus retain their own ink. */

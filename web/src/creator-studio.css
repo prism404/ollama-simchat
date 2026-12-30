@@ -255,11 +255,6 @@
     transform: translateX(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .creator-studio .persona-step:not([hidden]) {
-    animation: none;
-  }
-}
 @media (max-width: 1300px) {
   .creator-studio {
     grid-template-columns: minmax(0, 1fr) minmax(170px, 25%);

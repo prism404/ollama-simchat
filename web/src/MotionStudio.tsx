@@ -4,6 +4,7 @@ import { ChapterMarker } from "./ChapterMarker";
 
 export type MotionMode = "hybrid" | "cut" | "off";
 const storageKey = "simchat.motion";
+const overrideKey = "simchat.motion.override";
 export function useMotionSettings() {
   const [mode, setMode] = useState<MotionMode>(() => {
     try {
@@ -17,6 +18,13 @@ export function useMotionSettings() {
   const [reduced, setReduced] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
+  const [overrideReduced, setOverrideReduced] = useState(() => {
+    try {
+      return localStorage.getItem(overrideKey) === "true";
+    } catch {
+      return false;
+    }
+  });
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setReduced(query.matches);
@@ -24,16 +32,24 @@ export function useMotionSettings() {
     change();
     return () => query.removeEventListener("change", change);
   }, []);
-  const effective = reduced ? "off" : mode;
+  const effective = reduced && !overrideReduced ? "off" : mode;
   useLayoutEffect(() => {
     document.documentElement.dataset.motion = effective;
     try {
       localStorage.setItem(storageKey, mode);
+      localStorage.setItem(overrideKey, String(overrideReduced));
     } catch {
       // Session only.
     }
-  }, [mode, effective]);
-  return { mode, setMode, effective, reduced };
+  }, [mode, effective, overrideReduced]);
+  return {
+    mode,
+    setMode,
+    effective,
+    reduced,
+    overrideReduced,
+    setOverrideReduced,
+  };
 }
 
 // Only the title changes; its parent and all interactive content stay mounted.
@@ -157,12 +173,16 @@ export function MotionStudio({
   mode,
   effective,
   reduced,
+  overrideReduced,
   onChange,
+  onOverrideChange,
 }: {
   mode: MotionMode;
   effective: MotionMode;
   reduced: boolean;
+  overrideReduced: boolean;
   onChange: (mode: MotionMode) => void;
+  onOverrideChange: (enabled: boolean) => void;
 }) {
   const [sequence, setSequence] = useState(0);
   const [kind, setKind] = useState<"scene" | "portrait" | "route" | "chapter">(
@@ -184,7 +204,11 @@ export function MotionStudio({
             Essaie les effets avant de retourner dans ton histoire.
           </p>
         </div>
-        <span className="motion-studio-status">
+        <span
+          className="motion-studio-status"
+          role="status"
+          data-active={effective !== "off"}
+        >
           {effective === "off" ? "STATIQUE" : "EN DIRECT"}
         </span>
       </div>
@@ -210,11 +234,33 @@ export function MotionStudio({
           </label>
         ))}
       </fieldset>
-      {reduced && (
-        <p className="muted" role="status">
-          Le réglage de mouvement réduit de ton système est prioritaire.
+      <div className="motion-preference">
+        <p className="muted" aria-live="polite">
+          {mode === "off"
+            ? "Animations désactivées dans Soulframe. Choisis Cinématique ou Minimal pour les réactiver."
+            : reduced && !overrideReduced
+              ? "Le réglage de mouvement réduit de ton système bloque les animations."
+              : reduced
+                ? "Mouvement réduit détecté, animations activées uniquement dans Soulframe."
+                : "Ton navigateur autorise les animations."}
         </p>
-      )}
+        {(reduced || overrideReduced) && (
+          <label className="motion-override">
+            <input
+              type="checkbox"
+              checked={overrideReduced}
+              onChange={(event) => onOverrideChange(event.target.checked)}
+            />
+            <span>
+              <strong>Activer les animations uniquement dans Soulframe</strong>
+              <small>
+                Ignore le mouvement réduit du système pour cette application.
+                Réversible à tout moment ; le mode Désactivé reste prioritaire.
+              </small>
+            </span>
+          </label>
+        )}
+      </div>
       <div className="motion-demo" data-preview-kind={kind}>
         <div className="motion-demo-stripes" aria-hidden="true" />
         <div className="motion-demo-copy">
@@ -266,10 +312,8 @@ export function MotionStudio({
           </div>
         )}
         <EditorialCut
-          sceneKey={
-            kind === "scene" || kind === "chapter" ? String(sequence) : null
-          }
-          past={past}
+          sceneKey={kind !== "portrait" ? String(sequence) : null}
+          past={kind !== "route" && past}
           mode={effective}
           preview
         />
