@@ -16,6 +16,8 @@ export type ContextBudgetStats = {
   omittedMemories: number;
   omittedRecentMessages?: number;
   contextLength?: number;
+  compactProfile?: boolean;
+  compactContinuity?: boolean;
 };
 export type RetrievalStats = {
   mode:

@@ -7,6 +7,8 @@ proposé = idée non encore engagée. Les priorités proposées restent à arbit
 
 ## Livré
 
+- Correctif recette : contexte allégé déterministe pour fiches et continuité très longues (originaux conservés, limites et traits prioritaires), reprise sans renvoi si le message est déjà enregistré, Editorial Cut déclenché également par la navigation avec durée plus perceptible. À mesurer avec Nemotron sur Windows ; aucun changement de schéma.
+
 - Soulframe : Smartphone V2, initiatives du personnage principal après un saut temporel confirmé. Autonomie, échéances, délai fictif, SMS non lus et réservation unique par saut limitent les appels IA. Migration v16. Les initiatives secondaires, l’import des anciens SMS et l’apprentissage durable privé restent à développer.
 - Soulframe : Smartphone V1 intégré après validation. Contacts du récit (principal et secondaires non archivés, même absents), échanges privés persistés, trace chronologique cliquable, notification sur réponse reçue téléphone fermé, compteur, lecture et brouillons locaux. Génération à la demande et rappel réservé au destinataire, migration v15.
 

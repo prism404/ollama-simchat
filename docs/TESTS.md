@@ -1,5 +1,11 @@
 # Journal des validations
 
+## Soulframe — correctif de recette : latence et mouvement
+
+- Rapport Windows : Nemotron 4B sur CPU, estimation 11 908 tokens dont 8 190 permanents, fenêtre 16 384, délai de 180 secondes sans texte. Cause exacte côté moteur à confirmer ; les chiffres montrent un contexte volumineux.
+- Tests : fiches fictives longues, réduction déterministe, préfixe stable, limites, faits, derniers échanges et données originales préservés ; contexte étendu toujours disponible pour les cas nécessaires. `npm run verify` : 140 tests, format, types et build réussis. Ollama réel non testé dans Codex.
+- Chromium : navigation avec balayage GSAP visible, intensités et mouvement réduit, thème clair/sombre, responsive 1440/1280/390 px et conservation du brouillon. Panne simulée après enregistrement du message : message unique, saisie vide et bouton de reprise disponible.
+
 ## Soulframe — smartphone V1 intégré
 
 - Migration v15 additive avec sauvegarde existante ; tests de migration antérieure mis à jour. Tests HTTP sur base temporaire et moteur simulé : contacts absents, lecture, trace sans contenu, rappel individuel principal et secondaire, exclusion des autres destinataires des prompts et de l'extraction commune, flashback isolé, panne et verrou concurrent.

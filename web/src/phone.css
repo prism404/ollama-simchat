@@ -54,7 +54,7 @@
   transform: rotate(-2deg);
 }
 .phone-dialog[open] .phone-device {
-  animation: phone-enter 0.28s cubic-bezier(0.15, 0.8, 0.2, 1) both;
+  animation: phone-enter 0.42s cubic-bezier(0.15, 0.8, 0.2, 1) both;
 }
 .phone-device::before {
   content: "";

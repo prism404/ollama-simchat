@@ -92,8 +92,8 @@ export function EditorialCut({
         const strips = Array.from(host.children);
         const width = host.clientWidth;
         if (!width) return;
-        const duration = mode === "cut" ? 0.13 : 0.285;
-        const stagger = mode === "cut" ? 0.005 : 0.017;
+        const duration = mode === "cut" ? 0.15 : 0.46;
+        const stagger = mode === "cut" ? 0.005 : 0.035;
         const timeline = gsap.timeline({
           onComplete: () => {
             gsap.set(strips, { clearProps: "transform,opacity" });
@@ -103,19 +103,20 @@ export function EditorialCut({
           const start = index * stagger;
           timeline.fromTo(
             strip,
-            { x: -width, opacity: 0 },
-            { x: width, duration, ease: "power2.inOut" },
+            { x: -width, skewX: -23, opacity: 0 },
+            { x: width, skewX: -23, duration, ease: "power2.inOut" },
             start,
+          );
+          timeline.to(strip, { opacity: 1, duration: duration * 0.18 }, start);
+          timeline.to(
+            strip,
+            { opacity: 1, duration: duration * 0.52 },
+            start + duration * 0.18,
           );
           timeline.to(
             strip,
-            { opacity: 0.94, duration: duration * 0.24 },
-            start,
-          );
-          timeline.to(
-            strip,
-            { opacity: 0, duration: duration * 0.76 },
-            start + duration * 0.24,
+            { opacity: 0, duration: duration * 0.3 },
+            start + duration * 0.7,
           );
         });
         stop = () => {
@@ -304,9 +305,9 @@ export function MotionStudio({
         </button>
       </div>
       <p className="muted">
-        Préférence enregistrée sur ce navigateur. Editorial Cut : 320 ms en
-        cinématique, 140 ms en minimal. Aucun appel IA, aucun rendu 3D ni
-        animation de fond en continu.
+        Préférence enregistrée sur ce navigateur. Editorial Cut : 530 ms en
+        cinématique, 160 ms en minimal, lors des changements d’écran ou de
+        récit. Aucun appel IA, aucun rendu 3D ni animation de fond en continu.
       </p>
     </section>
   );

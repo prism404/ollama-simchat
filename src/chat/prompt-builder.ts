@@ -79,6 +79,112 @@ const EVOLVING_CONTEXT_HEADING = "CONTEXTE ÉVOLUTIF — CETTE HISTOIRE";
 const MAX_STABLE_EXAMPLE_TOKENS = 400;
 const MAX_PREFIX_WITH_EXAMPLE_TOKENS = 3800;
 
+// Deterministic excerpts, only for unusually large system prompts. Keep entire
+// persisted fields untouched and never shorten the newest turn, limits or facts.
+function excerpt(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  const end = value.slice(0, limit).search(/\s\S*$/u);
+  const head = value.slice(0, end > limit * 0.8 ? end : limit).trimEnd();
+  return `${head} […]`;
+}
+function continuityExcerpt(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  const first = excerpt(value, Math.floor(limit / 2));
+  const tail = value.slice(-Math.floor(limit / 2));
+  const start = tail.search(/\s/u);
+  return `${first}\n${tail.slice(start >= 0 && start < 80 ? start + 1 : 0)}`;
+}
+function compactData(value: unknown, limit: number): unknown {
+  if (typeof value === "string") return excerpt(value, limit);
+  if (Array.isArray(value))
+    return value.map((item) => compactData(item, limit));
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        compactData(item, limit),
+      ]),
+    );
+  return value;
+}
+
+function compactPermanentContext(
+  context: ConversationContext,
+): ConversationContext {
+  const core = context.character.core;
+  return {
+    ...context,
+    story: {
+      ...context.story,
+      description: excerpt(context.story.description, 650),
+    },
+    persona: {
+      ...context.persona,
+      description: context.isFlashback
+        ? context.persona.description
+        : excerpt(context.persona.description, 900),
+      profile: context.persona.profile
+        .split(/\n\n(?=[^\n]+ :\n)/)
+        .map((part) =>
+          /^(Limites et besoins|Ce qui peut être connu des autres|Ce qui reste privé ou à découvrir) :/.test(
+            part,
+          )
+            ? part
+            : excerpt(part, 380),
+        )
+        .join("\n\n"),
+    },
+    character: {
+      ...context.character,
+      core: {
+        ...core,
+        identity: compactData(core.identity, 900),
+        appearance: compactData(core.appearance, 450),
+        biography: context.isFlashback
+          ? core.biography
+          : compactData(core.biography, 850),
+        motivations: compactData(core.motivations, 300),
+        fears: compactData(core.fears, 300),
+        flaws: compactData(core.flaws, 300),
+      },
+    },
+  };
+}
+
+function compactEvolvingContext(
+  context: ConversationContext,
+): ConversationContext {
+  return {
+    ...context,
+    relationship: {
+      ...context.relationship,
+      initialContext: continuityExcerpt(
+        context.relationship.initialContext,
+        1000,
+      ),
+    },
+    story: {
+      ...context.story,
+      opening: {
+        ...context.story.opening,
+        scene: excerpt(context.story.opening.scene, 450),
+      },
+    },
+    scene: {
+      ...context.scene,
+      summary: continuityExcerpt(context.scene.summary, 1000),
+      currentAction: excerpt(context.scene.currentAction, 700),
+      atmosphere: excerpt(context.scene.atmosphere, 250),
+    },
+    rollingSummary: context.rollingSummary
+      ? {
+          ...context.rollingSummary,
+          content: continuityExcerpt(context.rollingSummary.content, 1500),
+        }
+      : null,
+  };
+}
+
 // Keep this prefix independent of the current turn, retrieval and story state.
 // Use a single system message for compatibility with local chat templates.
 export function buildPermanentPrompt(context: ConversationContext): string {
@@ -96,6 +202,7 @@ ${FORMAT_INSTRUCTIONS}
 RÈGLES DE VÉRITÉ
 
 - Les champs de fiche entre crochets sont à compléter et ne constituent pas des faits. Ne les invente pas.
+- Le marqueur […] signale un extrait abrégé pour le contexte : n'invente pas les détails manquants.
 
 - Pour les faits déjà établis et les souvenirs, utilise uniquement les informations présentes dans ce contexte ou dans les messages. Les nouvelles actions et propositions au présent restent possibles.
 - N'invente pas de souvenir commun, de métier, de lieu, de proche ou d'événement passé.
@@ -368,6 +475,12 @@ export function buildBudgetedMessages(
   memories: readonly RelevantMemory[] = [],
   build = buildModelMessages,
 ) {
+  const compactProfile =
+    estimateTextTokens(
+      buildPermanentPrompt({ ...context, dialogueExamples: [] }),
+    ) > 4500;
+  const originalContext = context;
+  if (compactProfile) context = compactPermanentContext(context);
   // Select a style example using only permanent data, not the current turn.
   // Otherwise crossing the soft budget changes the cached system prefix.
   let examples = Math.min(1, context.dialogueExamples.length);
@@ -401,12 +514,28 @@ export function buildBudgetedMessages(
       memories.slice(0, memoryCount),
     );
   let messages = assemble();
+  const compactContinuity =
+    messages[0]?.role === "system" &&
+    (estimateTextTokens(messages[0].content) > 6500 ||
+      (compactProfile && estimateTextTokens(messages[0].content) > 5000));
+  if (compactContinuity) {
+    context = compactEvolvingContext(context);
+    messages = assemble();
+  }
   while (contextLengthFor(messages) > MAX_CHAT_CONTEXT_LENGTH && examples > 0) {
     examples--;
     messages = assemble();
   }
   while (estimateMessagesTokens(messages) > target && memoryCount > 2) {
     memoryCount--;
+    messages = assemble();
+  }
+  while (
+    (compactProfile || compactContinuity) &&
+    contextLengthFor(messages) > 8192 &&
+    context.recentMessages.length - omittedRecentMessages > 2
+  ) {
+    omittedRecentMessages++;
     messages = assemble();
   }
   while (
@@ -442,7 +571,9 @@ export function buildBudgetedMessages(
             ),
           }
         : {}),
-      omittedExamples: context.dialogueExamples.length - examples,
+      omittedExamples: originalContext.dialogueExamples.length - examples,
+      compactProfile,
+      compactContinuity,
       omittedMemories: memories.length - memoryCount,
       omittedRecentMessages,
       contextLength,

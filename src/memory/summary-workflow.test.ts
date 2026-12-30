@@ -472,6 +472,71 @@ test("contexte extrême : seuls les échanges les plus anciens sont écartés du
   assert.equal(long.recentMessages.length, 12);
 });
 
+test("fiche détaillée volumineuse : extraits stables, limites et dernier tour complets", () => {
+  const { id } = fixture(12);
+  const ctx = loadConversationContext(id);
+  const profile = [
+    "Identité et quotidien :\n" + "Description quotidienne. ".repeat(220),
+    "Apparence physique :\n" + "Description visuelle. ".repeat(130),
+    "Passé établi :\n" + "Repère passé. ".repeat(250),
+    "Limites et besoins :\nLimite persona intacte",
+    "Ce qui reste privé ou à découvrir :\nSecret persona intact",
+  ].join("\n\n");
+  const detailed = {
+    ...ctx,
+    persona: {
+      ...ctx.persona,
+      profile,
+      description: "Présentation détaillée. ".repeat(180),
+    },
+    character: {
+      ...ctx.character,
+      core: {
+        ...ctx.character.core,
+        identity: { description: "Biographie détaillée. ".repeat(210) },
+        immutableFacts: ["Fait immuable intact"],
+        personality: { fundamental: ["Réservé", "Observateur"] },
+      },
+    },
+    scene: {
+      ...ctx.scene,
+      summary:
+        "Début canonique. " +
+        "Ancien repère. ".repeat(350) +
+        "Fin canonique importante.",
+    },
+  };
+  const original = JSON.stringify(detailed);
+  const raw = buildModelMessages(detailed, "Dernier message exact");
+  const budget = buildBudgetedMessages(detailed, "Dernier message exact");
+  const again = buildBudgetedMessages(
+    { ...detailed, scene: { ...detailed.scene, location: "Nouveau lieu" } },
+    "Salut",
+  );
+  assert.ok(budget.stats.compactProfile);
+  assert.ok(budget.stats.compactContinuity);
+  assert.ok(
+    budget.stats.estimatedPromptTokens < estimateMessagesTokens(raw) * 0.65,
+  );
+  assert.equal(budget.stats.contextLength, 8192);
+  assert.equal(
+    budget.stats.permanentPromptTokens,
+    again.stats.permanentPromptTokens,
+  );
+  for (const value of [
+    "Limite persona intacte",
+    "Secret persona intact",
+    "Fait immuable intact",
+    "Limite permanente",
+    "Observateur",
+    "Début canonique",
+    "Fin canonique importante",
+  ])
+    assert.ok(budget.messages[0].content.includes(value), value);
+  assert.equal(budget.messages.at(-1)?.content, "Dernier message exact");
+  assert.equal(JSON.stringify(detailed), original);
+});
+
 test("préfixe permanent identique malgré les changements de scène, mémoire, évolution et initiative", () => {
   const { id } = fixture(2);
   const context = {

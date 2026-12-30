@@ -1822,7 +1822,12 @@ export function createAppServer(
               error instanceof MemoryWorkflowError ? error.status : 502,
               {
                 error:
-                  error instanceof Error ? error.message : "Erreur inconnue.",
+                  error instanceof Error &&
+                  (error.name === "TimeoutError" || error.name === "AbortError")
+                    ? "Le moteur IA n’a pas répondu dans le délai de 3 minutes. Vérifie les diagnostics et réessaie."
+                    : error instanceof Error
+                      ? error.message
+                      : "Erreur inconnue.",
               },
             );
           } else if (!response.writableEnded) {

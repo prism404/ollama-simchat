@@ -138,6 +138,13 @@ function Latest({ item }: { item: GenerationDiagnostic }) {
                 non transmis (conservés en base).{" "}
               </>
             )}
+            {(item.contextBudget.compactProfile ||
+              item.contextBudget.compactContinuity) && (
+              <>
+                Mode contexte allégé : extraits des fiches et/ou du suivi trop
+                longs, originaux conservés.{" "}
+              </>
+            )}
           </>
         )}
         Répartition du modèle après l’opération :{" "}

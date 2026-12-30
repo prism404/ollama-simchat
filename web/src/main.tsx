@@ -1066,7 +1066,7 @@ function App() {
         reader.releaseLock();
       }
       const history = await api<MessagePage>(
-        `/api/conversations/${selected}/messages`,
+        `/api/conversations/${conversationId}/messages`,
       );
       if (
         currentSelection.current === conversationId &&
@@ -1080,10 +1080,22 @@ function App() {
         receivedText.includes("[La génération a été interrompue.]")
       ) {
         if (currentSelection.current === conversationId) {
+          const saved =
+            !actor &&
+            !initiative &&
+            history.messages.some(
+              (m) =>
+                m.senderType === "persona" &&
+                m.content === text &&
+                (m.sequenceNumber ?? 0) >
+                  (messages.at(-1)?.sequenceNumber ?? 0),
+            );
           setError(
-            "La réponse n’a pas été enregistrée. Une répétition ou une interruption a pu être détectée. Vérifie le dernier échange avant de réessayer.",
+            saved
+              ? "Ton message est enregistré, mais la réponse a échoué. Utilise le bouton « Laisser le personnage poursuivre » pour relancer sans renvoyer ton message."
+              : "La réponse n’a pas été enregistrée. Une répétition ou une interruption a pu être détectée. Vérifie le dernier échange avant de réessayer.",
           );
-          if (actor) setDraft((previous) => previous || text);
+          if (!saved && !initiative) setDraft((previous) => previous || text);
         }
       }
     } catch (e) {
@@ -1097,7 +1109,7 @@ function App() {
         setDraft((previous) => previous || text);
       try {
         const history = await api<MessagePage>(
-          `/api/conversations/${selected}/messages`,
+          `/api/conversations/${conversationId}/messages`,
         );
         if (
           currentSelection.current === conversationId &&
@@ -1105,6 +1117,22 @@ function App() {
         ) {
           mergeRecent(history);
           historyRefreshed = true;
+          if (
+            !actor &&
+            !initiative &&
+            history.messages.some(
+              (m) =>
+                m.senderType === "persona" &&
+                m.content === text &&
+                (m.sequenceNumber ?? 0) >
+                  (messages.at(-1)?.sequenceNumber ?? 0),
+            )
+          ) {
+            setDraft((previous) => (previous.trim() === text ? "" : previous));
+            setError(
+              "Ton message est enregistré, mais la réponse a échoué. Utilise le bouton « Laisser le personnage poursuivre » pour relancer sans renvoyer ton message.",
+            );
+          }
         }
       } catch {
         if (currentSelection.current === conversationId)
@@ -1693,8 +1721,8 @@ function App() {
           <EditorialCut
             sceneKey={
               (tab === "chat" || tab === "story") && current
-                ? `${current.id}:${current.storyTime ?? ""}`
-                : null
+                ? `${tab}:${current.id}:${current.storyTime ?? ""}`
+                : `${tab}`
             }
             past={!!current?.parentConversationId}
             mode={motionSettings.effective}
