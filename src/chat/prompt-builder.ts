@@ -231,6 +231,8 @@ ${EVOLVING_CONTEXT_HEADING}
 
 Les repères qui suivent évoluent au fil de cette histoire. Ils actualisent la situation, les connaissances et la relation sans réécrire la fiche permanente. Les échanges récents précisent ce qui se passe maintenant.
 
+${context.temporalPersonality ? `PERSONNALITÉ À CETTE ÉPOQUE\n${formatData(context.temporalPersonality.evolving)}${context.temporalPersonality.sceneNuances ? `\nNuances propres à cette scène : ${context.temporalPersonality.sceneNuances}` : ""}\nCes traits complètent le socle fondamental. N’anticipe aucune maturation future.` : ""}
+
 RELATION — CONTEXTE INITIAL
 
 Nature de la relation au départ :

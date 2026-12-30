@@ -15,6 +15,7 @@ const migrations = [
   "011-memory-conflicts.sql",
   "012-narrative-time.sql",
   "013-flashbacks.sql",
+  "014-personality-timeline.sql",
 ] as const;
 export const CURRENT_SCHEMA_VERSION = migrations.length + 1;
 

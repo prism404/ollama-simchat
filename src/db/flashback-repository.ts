@@ -8,6 +8,22 @@ import {
   HISTORICAL_MEMORY_SQL,
   historicalMemoryParams,
 } from "../memory/embeddings.ts";
+import {
+  activePersonalityPeriod,
+  personalityIssues,
+  readPersonalityTimeline,
+} from "../character/personality-timeline.ts";
+
+function currentPersonalityTimeline(db: DatabaseSync, characterId: number) {
+  const row = db
+    .prepare(
+      "SELECT personality_json FROM current_character_core WHERE character_id=?",
+    )
+    .get(characterId);
+  return row
+    ? readPersonalityTimeline(JSON.parse(String(row.personality_json)))
+    : null;
+}
 
 function scope(db: DatabaseSync, id: number) {
   const row = db
@@ -77,6 +93,11 @@ export function getFlashbacks(id: number) {
       fb = link(db, s.storyId),
       root = fb ? scope(db, Number(fb.parent_conversation_id)) : s;
     const start = parentStart(db, root.storyId);
+    const savedTimeline = fb
+      ? readPersonalityTimeline(
+          JSON.parse(String(fb.personality_timeline_json ?? "null")),
+        )
+      : null;
     const chapters = db
       .prepare(
         `SELECT f.conversation_id AS conversationId,f.starts_at AS startsAt,s.title,
@@ -107,6 +128,20 @@ export function getFlashbacks(id: number) {
       parentStart: start,
       isFlashback: !!fb,
       canCreate: !fb && s.writable && !!start,
+      hasPersonalityTimeline:
+        !fb && !!currentPersonalityTimeline(db, s.characterId),
+      currentPersonalityPeriod: savedTimeline
+        ? (activePersonalityPeriod(savedTimeline.personalityPeriods, s.time)
+            ?.label ?? "Socle fondamental seul")
+        : null,
+      personalityPeriods: !fb
+        ? (
+            currentPersonalityTimeline(db, s.characterId)?.personalityPeriods ??
+            []
+          )
+            .filter((p) => p.startsAt < start)
+            .map(({ startsAt, label }) => ({ startsAt, label }))
+        : [],
       chapters,
       memories: fb ? candidates(db, id, root.id) : [],
       inherited,
@@ -129,6 +164,7 @@ export function createFlashback(id: number, value: unknown) {
     "characterProfile",
     "personality",
     "personaProfile",
+    "usePersonalityTimeline",
   ];
   if (Object.keys(body).some((k) => !fields.includes(k)))
     throw new MemoryWorkflowError(400, "Champ de flashback inconnu.");
@@ -149,6 +185,11 @@ export function createFlashback(id: number, value: unknown) {
     personaProfile = read("personaProfile");
   if (!startsAt || !validStoryTime(startsAt))
     throw new MemoryWorkflowError(400, "Date de flashback invalide.");
+  if (
+    body.usePersonalityTimeline !== undefined &&
+    typeof body.usePersonalityTimeline !== "boolean"
+  )
+    throw new MemoryWorkflowError(400, "Choix de personnalité invalide.");
   const db = openDatabase();
   try {
     db.exec("BEGIN IMMEDIATE");
@@ -165,6 +206,33 @@ export function createFlashback(id: number, value: unknown) {
         400,
         "Le flashback doit précéder la date initiale de l’histoire principale.",
       );
+    const timeline =
+      body.usePersonalityTimeline === true
+        ? currentPersonalityTimeline(db, parent.characterId)
+        : null;
+    if (body.usePersonalityTimeline === true && !timeline)
+      throw new MemoryWorkflowError(
+        400,
+        "Enregistre d’abord une personnalité avec des traits fondamentaux ou des périodes.",
+      );
+    if (timeline) {
+      for (const evolving of [
+        "",
+        ...timeline.personalityPeriods
+          .filter((p) => p.startsAt < cutoff)
+          .map((p) => p.personality),
+      ]) {
+        const issues = personalityIssues(
+          timeline.fundamentalPersonality,
+          [evolving, personality].filter(Boolean).join("\n"),
+        );
+        if (issues.length)
+          throw new MemoryWorkflowError(
+            400,
+            `Nuances de flashback incompatibles : ${issues.join(" ; ")}.`,
+          );
+      }
+    }
     const storyId = Number(
       db.prepare("INSERT INTO stories(title,tone_json) VALUES(?,?)").run(
         title,
@@ -218,7 +286,7 @@ export function createFlashback(id: number, value: unknown) {
       "INSERT INTO story_time_markers(story_id,conversation_id,kind,to_time) VALUES(?,?,'anchor',?)",
     ).run(storyId, conversationId, startsAt);
     db.prepare(
-      "INSERT INTO story_flashbacks(story_id,parent_story_id,parent_conversation_id,conversation_id,starts_at,character_name,persona_name,character_profile,personality,persona_profile) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO story_flashbacks(story_id,parent_story_id,parent_conversation_id,conversation_id,starts_at,character_name,persona_name,character_profile,personality,persona_profile,personality_timeline_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       storyId,
       parent.storyId,
@@ -230,6 +298,14 @@ export function createFlashback(id: number, value: unknown) {
       characterProfile,
       personality,
       personaProfile,
+      timeline
+        ? JSON.stringify({
+            ...timeline,
+            personalityPeriods: timeline.personalityPeriods.filter(
+              (p) => p.startsAt < cutoff,
+            ),
+          })
+        : null,
     );
     db.exec("COMMIT");
     return { conversationId };

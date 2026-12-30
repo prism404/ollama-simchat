@@ -246,6 +246,27 @@ et recherchés par FTS, fallback et embeddings sous le même budget de contexte.
 Les invalidations et corrections des sources s'appliquent immédiatement ;
 aucune copie et aucun appel supplémentaire à Ollama ne sont nécessaires.
 
+### Personnalité temporelle (v14)
+
+Dans la fiche du personnage, rubrique **Sa personnalité**, distingue la nature
+fondamentale (explicitement valable à toutes les époques), le profil évolutif
+sans date et jusqu'à 30 périodes datées. Chaque période contient l'ensemble des
+traits évolutifs de cette époque. À horloge définie, la dernière période dont
+la date est atteinte remplace la précédente ; avant la première période, seul
+le socle s'applique. Sans horloge ou sans période datée dans le présent, le
+profil sans date reste disponible. Les anciennes fiches ne sont pas classées
+automatiquement. Les oppositions entre le socle et chaque période sont refusées
+à l'enregistrement. Les anciennes versions de fiche sont conservées.
+
+À la création d'un flashback, le choix « Utiliser le socle et les périodes »
+enregistre un instantané des périodes antérieures au présent et sélectionne
+celle correspondant à l'horloge du flashback. Le profil sans date n'est jamais
+importé ; une époque non couverte ne reçoit que le socle. Le saut temporel suit
+l'instantané et la fiche actuelle ne peut pas le modifier. Les flashbacks
+existants et ceux créés en mode manuel gardent leur personnalité propre.
+Le prompt ne reçoit que le socle et les traits actifs (dans le bloc évolutif),
+pas les versions futures ou passées. Aucun appel IA supplémentaire.
+
 Les contradictions sont également recherchées entre une scène et les souvenirs
 validés des scènes antérieures accessibles à sa date. Le rapport distingue
 date d'acquisition et date d'événement ; un changement de situation peut être

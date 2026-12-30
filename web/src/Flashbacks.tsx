@@ -7,6 +7,9 @@ type Data = {
   parentStart: string;
   isFlashback: boolean;
   canCreate: boolean;
+  hasPersonalityTimeline?: boolean;
+  currentPersonalityPeriod?: string | null;
+  personalityPeriods?: { startsAt: string; label: string }[];
   chapters: {
     conversationId: number;
     title: string;
@@ -51,6 +54,7 @@ export function Flashbacks({
   const [data, setData] = useState<Data | null>(null),
     [form, setForm] = useState(empty),
     [expanded, setExpanded] = useState(false),
+    [useTimeline, setUseTimeline] = useState(true),
     [selectedMemories, setSelectedMemories] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -139,6 +143,12 @@ export function Flashbacks({
               ← Revenir au présent · {data.parentTitle}
             </button>
           )}
+          {data.isFlashback && data.currentPersonalityPeriod && (
+            <p className="notice">
+              Personnalité active : {data.currentPersonalityPeriod} · instantané
+              du flashback
+            </p>
+          )}
           <div className="flashback-chapters">
             {data.chapters.map((c) => (
               <button
@@ -180,7 +190,11 @@ export function Flashbacks({
                     void run(async () => {
                       const result = await request<{ conversationId: number }>(
                         path,
-                        form,
+                        {
+                          ...form,
+                          usePersonalityTimeline:
+                            !!data.hasPersonalityTimeline && useTimeline,
+                        },
                       );
                       setData(await request<Data>(path));
                       setExpanded(false);
@@ -220,9 +234,37 @@ export function Flashbacks({
                     "Personnage · âge, situation, passé connu",
                     true,
                   )}
+                  {data.hasPersonalityTimeline && (
+                    <label className="timeline-choice">
+                      <input
+                        type="checkbox"
+                        checked={useTimeline}
+                        onChange={(e) => setUseTimeline(e.target.checked)}
+                      />{" "}
+                      Utiliser le socle et les périodes de personnalité
+                      enregistrés. La sélection suit la date fictive, sans
+                      importer le profil du présent.
+                    </label>
+                  )}
+                  {data.hasPersonalityTimeline &&
+                    useTimeline &&
+                    form.startsAt && (
+                      <p className="muted">
+                        À cette date :{" "}
+                        {data.personalityPeriods
+                          ?.filter((p) => p.startsAt <= form.startsAt)
+                          .sort((a, b) =>
+                            b.startsAt.localeCompare(a.startsAt),
+                          )[0]?.label ??
+                          "socle fondamental seul (aucune période datée)"}
+                        .
+                      </p>
+                    )}
                   {field(
                     "personality",
-                    "Personnalité et comportement à cette époque",
+                    data.hasPersonalityTimeline && useTimeline
+                      ? "Nuances de cette scène (facultatif)"
+                      : "Personnalité et comportement à cette époque",
                     true,
                   )}
                   {field(

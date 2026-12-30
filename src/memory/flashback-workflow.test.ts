@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
+import { composeTraits } from "../character/personality.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "simchat-flashbacks-"));
 process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
 execFileSync(process.execPath, ["src/db/init.ts"], { env: process.env });
 const { openDatabase } = await import("../db/connection.ts");
-const { saveCharacter, startStory } =
+const { saveCharacter, startStory, getCharacter } =
   await import("../db/character-repository.ts");
 const { loadConversationContext, savePersonaMessage } =
   await import("../db/chat-repository.ts");
@@ -27,6 +28,7 @@ const { loadRelevantMemories } = await import("./memory-retrieval.ts");
 const { embeddingStatus, indexMemories, semanticIds } =
   await import("./embeddings.ts");
 const { buildModelMessages } = await import("../chat/prompt-builder.ts");
+const { buildPermanentPrompt } = await import("../chat/prompt-builder.ts");
 const { listConversations } = await import("../db/web-repository.ts");
 const { createAppServer } = await import("../server.ts");
 const { analyzeConflicts, getConflicts, reviewConflict } =
@@ -61,6 +63,139 @@ const form = {
 };
 const ids = (id: number, query: string) =>
   loadRelevantMemories(loadConversationContext(id), query).map((m) => m.id);
+test("personnalité temporelle : périodes isolées, bascule au saut temporel, instantané du flashback conservé", () => {
+  const fundamentalPersonality = composeTraits(["observant"], "");
+  const early = composeTraits(["impulsive"], "TÉMOIN_PASSÉ");
+  const later = composeTraits(["calm"], "TÉMOIN_MATURITÉ");
+  const future = composeTraits(["attentive"], "TÉMOIN_FUTUR");
+  const form = {
+    name: "Personnalité datée",
+    fundamentalPersonality,
+    personality: "TÉMOIN_SANS_DATE",
+    personalityPeriods: [
+      { startsAt: "2025-01-01T10:00", label: "Études", personality: early },
+      {
+        startsAt: "2025-01-02T10:00",
+        label: "Progression",
+        personality: later,
+      },
+      { startsAt: "2026-03-01T10:00", label: "Présent", personality: future },
+    ],
+  };
+  const c = saveCharacter(form);
+  assert.deepEqual(
+    getCharacter(c.id).form.personalityPeriods,
+    form.personalityPeriods,
+  );
+  const main = startStory(c.id, {
+    title: "Présent",
+    personaName: "Rina",
+    storyTime: "2026-03-01T10:00",
+  }).conversationId;
+  const past = createFlashback(main, {
+    title: "Études",
+    startsAt: "2025-01-01T10:00",
+    scene: "Campus",
+    usePersonalityTimeline: true,
+  }).conversationId;
+  const before = loadConversationContext(past);
+  const prompt = (id: number) =>
+    buildModelMessages(loadConversationContext(id), "Salut")[0].content;
+  assert.match(prompt(past), /TÉMOIN_PASSÉ/);
+  assert.match(prompt(past), /Remarque les détails visibles/);
+  assert.doesNotMatch(
+    prompt(past),
+    /TÉMOIN_MATURITÉ|TÉMOIN_FUTUR|TÉMOIN_SANS_DATE/,
+  );
+  assert.match(prompt(main), /TÉMOIN_FUTUR/);
+  assert.doesNotMatch(prompt(main), /TÉMOIN_MATURITÉ|TÉMOIN_PASSÉ/);
+  const beforeFirst = createFlashback(main, {
+    title: "Avant",
+    startsAt: "2024-01-01T10:00",
+    scene: "Campus",
+    usePersonalityTimeline: true,
+  }).conversationId;
+  assert.match(prompt(beforeFirst), /Remarque les détails visibles/);
+  assert.doesNotMatch(prompt(beforeFirst), /TÉMOIN_/);
+  const manual = createFlashback(main, {
+    title: "Manuel",
+    startsAt: "2025-01-01T10:00",
+    scene: "Campus",
+    personality: "Profil propre au souvenir",
+  }).conversationId;
+  assert.match(prompt(manual), /Profil propre au souvenir/);
+  assert.doesNotMatch(prompt(manual), /Remarque les détails visibles|TÉMOIN_/);
+  savePersonaMessage(past, before.persona.id, "Nous sommes au campus.");
+  updateAutonomy(past, {
+    action: "timeskip",
+    expectedTime: "2025-01-01T10:00",
+    minutes: 1440,
+    note: "",
+    acknowledgedIds: [],
+  });
+  const after = loadConversationContext(past);
+  assert.equal(buildPermanentPrompt(before), buildPermanentPrompt(after));
+  assert.match(prompt(past), /TÉMOIN_MATURITÉ/);
+  assert.doesNotMatch(prompt(past), /TÉMOIN_PASSÉ|TÉMOIN_FUTUR/);
+  saveCharacter(
+    {
+      ...form,
+      fundamentalPersonality: "SOCLE_MODIFIÉ",
+      personalityPeriods: [],
+    },
+    c.id,
+  );
+  assert.match(prompt(past), /TÉMOIN_MATURITÉ/);
+  assert.doesNotMatch(prompt(past), /SOCLE_MODIFIÉ/);
+  assert.deepEqual(
+    getCharacter(c.id, 1).form.personalityPeriods,
+    form.personalityPeriods,
+  );
+  assert.throws(
+    () =>
+      saveCharacter({
+        ...form,
+        fundamentalPersonality: composeTraits(["calm"], ""),
+      }),
+    /Posé.*Impulsif/,
+  );
+  assert.throws(
+    () =>
+      saveCharacter({
+        ...form,
+        personalityPeriods: [
+          form.personalityPeriods[0],
+          form.personalityPeriods[0],
+        ],
+      }),
+    /date donnée/,
+  );
+  assert.throws(
+    () =>
+      saveCharacter({
+        ...form,
+        personalityPeriods: [
+          { ...form.personalityPeriods[0], startsAt: "2025-02-30T10:00" },
+        ],
+      }),
+    /Date fictive/,
+  );
+  const legacy = startStory(character.id, {
+    title: "Ancienne fiche",
+    personaName: "Rina",
+    storyTime: "2026-03-01T10:00",
+  }).conversationId;
+  assert.throws(
+    () =>
+      createFlashback(legacy, {
+        title: "Erreur",
+        startsAt: "2025-01-01T10:00",
+        scene: "Campus",
+        usePersonalityTimeline: true,
+      }),
+    /Enregistre d’abord/,
+  );
+});
 test("flashbacks : passé isolé, date protégée, souvenirs transférés seulement après validation", async () => {
   assert.throws(
     () => createFlashback(parent, { ...form, startsAt: "2026-03-01T10:00" }),

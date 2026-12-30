@@ -5,14 +5,26 @@ import { Avatar, type AvatarCrop } from "./Avatar";
 import { CharacterEvolution } from "./CharacterEvolution";
 import { CharacterPersonality } from "./CharacterPersonality";
 import {
+  MAX_PERSONALITY_PERIODS,
+  personalityIssues,
+  validPersonalityPeriod,
+  type PersonalityPeriod,
+} from "../../src/character/personality-timeline.ts";
+import {
   PERSONALITY_TEXT_LIMIT,
   splitPersonality,
   traitConflicts,
+  TRAIT_GROUPS,
+  canToggleTrait,
+  formatTraits,
+  toggleTrait,
 } from "./character-personality";
 import { CharacterGallery, type GalleryHandle } from "./CharacterGallery";
 import { useEffect, useState, useRef } from "react";
 
 type Form = {
+  fundamentalPersonality?: string;
+  personalityPeriods?: PersonalityPeriod[];
   gender: string;
   appearance: string;
   examples: { situation: string; user: string; reply: string }[];
@@ -136,7 +148,13 @@ export function Characters({
   useEffect(() => {
     if (initialCharacterId !== null) void open(initialCharacterId);
   }, [initialCharacterId]);
-  function update(key: Exclude<keyof Form, "examples">, value: string) {
+  function update(
+    key: Exclude<
+      keyof Form,
+      "examples" | "personalityPeriods" | "fundamentalPersonality"
+    >,
+    value: string,
+  ) {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
   function navigateStep(next: number) {
@@ -152,8 +170,38 @@ export function Characters({
       ? JSON.stringify(form) !== JSON.stringify(detail.form)
       : JSON.stringify(form) !== JSON.stringify(blank));
   const conflicts = traitConflicts(splitPersonality(form.personality).selected);
+  const fundamental = form.fundamentalPersonality ?? "";
+  const periods = form.personalityPeriods ?? [];
+  const temporalIssues = [
+    ...personalityIssues(fundamental, form.personality),
+    ...periods.flatMap((p) =>
+      personalityIssues(fundamental, p.personality).map(
+        (issue) => `${p.label || "Période"} : ${issue}`,
+      ),
+    ),
+    ...(periods.some((p) => !validPersonalityPeriod(p))
+      ? ["Complète le nom et la date de chaque période."]
+      : []),
+    ...(new Set(periods.map((p) => p.startsAt)).size !== periods.length
+      ? ["Chaque période doit avoir une date différente."]
+      : []),
+  ];
+  function updateTimeline(
+    nextFundamental: string,
+    nextPeriods: PersonalityPeriod[],
+    personality = form.personality,
+  ) {
+    setForm((previous) => ({
+      ...previous,
+      fundamentalPersonality: nextFundamental,
+      personalityPeriods: nextPeriods,
+      personality,
+    }));
+  }
   const personalityInvalid =
-    conflicts.length > 0 || form.personality.length > PERSONALITY_TEXT_LIMIT;
+    conflicts.length > 0 ||
+    form.personality.length > PERSONALITY_TEXT_LIMIT ||
+    temporalIssues.length > 0;
   const sections = detail ? characterSections : characterSections.slice(0, -1);
   async function open(id: number) {
     setBusy(true);
@@ -325,7 +373,10 @@ export function Characters({
     </div>
   );
   const field = (
-    key: Exclude<keyof Form, "examples">,
+    key: Exclude<
+      keyof Form,
+      "examples" | "personalityPeriods" | "fundamentalPersonality"
+    >,
     label: string,
     placeholder = "",
     rows = 3,
@@ -720,11 +771,202 @@ export function Characters({
                   disabled={busy || mediaBusy}
                 >
                   <legend>Sa personnalité</legend>
+                  <p className="muted">
+                    Le socle fondamental vaut à toutes les époques. Les traits
+                    évolutifs dépendent de la date fictive. Les anciens traits
+                    restent dans le profil sans date tant que tu ne les classes
+                    pas.
+                  </p>
+                  <details className="trait-presets">
+                    <summary>
+                      01 · Nature fondamentale{" "}
+                      <small>
+                        {splitPersonality(fundamental).selected.length} trait(s)
+                      </small>
+                    </summary>
+                    <p className="muted">
+                      Choisis uniquement les traits réellement présents dès le
+                      passé. Les nuances privées ou acquises plus tard ne
+                      doivent pas être placées ici.
+                    </p>
+                    <CharacterPersonality
+                      value={fundamental}
+                      onChange={(value) => updateTimeline(value, periods)}
+                      disabled={busy || mediaBusy}
+                    />
+                    {splitPersonality(form.personality).selected.length > 0 && (
+                      <div
+                        className="character-chips"
+                        aria-label="Déplacer des traits vers le socle"
+                      >
+                        {splitPersonality(form.personality).selected.map(
+                          (id) => {
+                            const option = TRAIT_GROUPS.flatMap((g) => [
+                              ...g.options,
+                            ]).find((o) => o.id === id)!;
+                            return (
+                              <button
+                                type="button"
+                                className="secondary"
+                                key={id}
+                                disabled={
+                                  !canToggleTrait(
+                                    splitPersonality(fundamental).selected,
+                                    id,
+                                  )
+                                }
+                                onClick={() =>
+                                  updateTimeline(
+                                    formatTraits(
+                                      [
+                                        ...splitPersonality(fundamental)
+                                          .selected,
+                                        id,
+                                      ],
+                                      splitPersonality(fundamental).custom,
+                                    ),
+                                    periods,
+                                    toggleTrait(form.personality, id),
+                                  )
+                                }
+                              >
+                                ↑ {option.label}
+                              </button>
+                            );
+                          },
+                        )}
+                      </div>
+                    )}
+                  </details>
+                  <h3>02 · Profil évolutif sans date</h3>
+                  <p className="muted">
+                    Utilisé dans les histoires sans horloge, ou sans période
+                    datée. Jamais importé automatiquement dans un flashback.
+                  </p>
                   <CharacterPersonality
                     value={form.personality}
                     onChange={(text) => update("personality", text)}
                     disabled={busy || mediaBusy}
                   />
+                  <div className="personality-periods">
+                    <h3>03 · Périodes de vie</h3>
+                    <p className="muted">
+                      Une période commence à sa date fictive et reste active
+                      jusqu’à la suivante. Renseigne tous les traits évolutifs
+                      valables à cette époque, sans répéter le socle.
+                    </p>
+                    {periods.map((period, index) => (
+                      <details className="trait-presets" key={index}>
+                        <summary>
+                          {period.label || "Nouvelle période"}{" "}
+                          <small>
+                            {period.startsAt.replace("T", " · ") ||
+                              "Date à définir"}
+                          </small>
+                        </summary>
+                        <div className="field-row">
+                          <label className="character-field">
+                            Nom de la période
+                            <input
+                              maxLength={100}
+                              value={period.label}
+                              onChange={(e) =>
+                                updateTimeline(
+                                  fundamental,
+                                  periods.map((p, i) =>
+                                    i === index
+                                      ? { ...p, label: e.target.value }
+                                      : p,
+                                  ),
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="character-field">
+                            À partir du
+                            <input
+                              type="datetime-local"
+                              value={period.startsAt}
+                              onChange={(e) =>
+                                updateTimeline(
+                                  fundamental,
+                                  periods.map((p, i) =>
+                                    i === index
+                                      ? { ...p, startsAt: e.target.value }
+                                      : p,
+                                  ),
+                                )
+                              }
+                            />
+                          </label>
+                        </div>
+                        <CharacterPersonality
+                          value={period.personality}
+                          onChange={(personality) =>
+                            updateTimeline(
+                              fundamental,
+                              periods.map((p, i) =>
+                                i === index ? { ...p, personality } : p,
+                              ),
+                            )
+                          }
+                          disabled={busy || mediaBusy}
+                        />
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() =>
+                            updateTimeline(
+                              fundamental,
+                              periods.filter((_, i) => i !== index),
+                            )
+                          }
+                        >
+                          Retirer cette période
+                        </button>
+                      </details>
+                    ))}
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={periods.length >= MAX_PERSONALITY_PERIODS}
+                        onClick={() =>
+                          updateTimeline(fundamental, [
+                            ...periods,
+                            { startsAt: "", label: "", personality: "" },
+                          ])
+                        }
+                      >
+                        + Ajouter une période
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={
+                          !form.personality ||
+                          periods.length >= MAX_PERSONALITY_PERIODS
+                        }
+                        onClick={() =>
+                          updateTimeline(fundamental, [
+                            ...periods,
+                            {
+                              startsAt: "",
+                              label: "",
+                              personality: form.personality,
+                            },
+                          ])
+                        }
+                      >
+                        + Copier le profil sans date
+                      </button>
+                    </div>
+                    {temporalIssues.length > 0 && (
+                      <p className="error" role="alert">
+                        {temporalIssues.join(" · ")}
+                      </p>
+                    )}
+                  </div>
                   <div className="field-row">
                     {field(
                       "tone",
@@ -1037,6 +1279,8 @@ Ce qui peut le faire évoluer : …`,
                               description: "Présentation",
                               appearance: "Apparence physique",
                               personality: "Personnalité",
+                              fundamentalPersonality: "Nature fondamentale",
+                              personalityPeriods: "Périodes de personnalité",
                               values: "Valeurs",
                               motivations: "Motivations",
                               tone: "Ton",
@@ -1051,9 +1295,10 @@ Ce qui peut le faire évoluer : …`,
                       <dd className="preserve">
                         {Array.isArray(value)
                           ? value
-                              .map(
-                                (item, index) =>
-                                  `Exemple ${index + 1}\nSituation : ${item.situation}\nPersona : ${item.user}\nPersonnage : ${item.reply}`,
+                              .map((item, index) =>
+                                "startsAt" in item
+                                  ? `${item.label} · ${item.startsAt}\n${item.personality}`
+                                  : `Exemple ${index + 1}\nSituation : ${item.situation}\nPersona : ${item.user}\nPersonnage : ${item.reply}`,
                               )
                               .join("\n\n")
                           : value || "Non renseigné"}
@@ -1065,7 +1310,13 @@ Ce qui peut le faire évoluer : …`,
                 type="button"
                 disabled={busy || mediaBusy || mediaDirty}
                 onClick={() => {
-                  setForm(preview.form);
+                  setForm({
+                    ...preview.form,
+                    ...(detail.form.fundamentalPersonality !== undefined &&
+                    preview.form.fundamentalPersonality === undefined
+                      ? { fundamentalPersonality: "", personalityPeriods: [] }
+                      : {}),
+                  });
                   navigateStep(0);
                   setNotice(
                     `Version ${preview.version} chargée dans le formulaire. Enregistre la fiche pour confirmer la restauration.`,

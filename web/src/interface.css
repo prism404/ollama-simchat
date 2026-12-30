@@ -676,6 +676,30 @@ main {
   cursor: pointer;
   font-weight: 650;
 }
+.personality-periods {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+.personality-periods > h3,
+.personality-periods > p {
+  margin: 0;
+}
+.personality-periods .trait-presets[open],
+.persona-step > .trait-presets[open] {
+  display: grid;
+  gap: 12px;
+}
+.timeline-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.timeline-choice input[type="checkbox"] {
+  width: auto;
+  margin: 3px 0 0;
+  flex-shrink: 0;
+}
 .trait-presets summary small {
   margin-left: 8px;
   font-size: 11px;

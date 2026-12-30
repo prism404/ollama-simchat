@@ -7,6 +7,10 @@ import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
 import { mainCastContext } from "./secondary-cast.ts";
 import {
+  readPersonalityTimeline,
+  resolvePersonality,
+} from "../character/personality-timeline.ts";
+import {
   latestApprovedSummary,
   summaryMetadata,
 } from "../memory/summary-state.ts";
@@ -281,16 +285,45 @@ export function loadConversationContext(
     const flashback = db
       .prepare("SELECT * FROM story_flashbacks WHERE story_id=?")
       .get(conversation.story_id);
+    const time = readAutonomy(
+      db,
+      conversationId,
+      conversation.story_id,
+      conversation.character_id,
+      toneObject(conversation.tone_json),
+    );
+    const storedPersonality = parseJson(conversation.personality_json);
+    const timeline = flashback
+      ? readPersonalityTimeline(
+          parseJson(String(flashback.personality_timeline_json ?? "null")),
+        )
+      : readPersonalityTimeline(storedPersonality);
+    const undated =
+      !flashback &&
+      storedPersonality &&
+      typeof storedPersonality === "object" &&
+      "traits" in storedPersonality &&
+      Array.isArray(storedPersonality.traits)
+        ? storedPersonality.traits
+            .filter((v): v is string => typeof v === "string")
+            .join("\n")
+        : "";
+    const resolved = timeline
+      ? resolvePersonality(timeline, time.storyTime, undated, !!flashback)
+      : null;
     return {
       isFlashback: !!flashback,
+      temporalPersonality: resolved
+        ? {
+            evolving: resolved.evolving,
+            period: resolved.period,
+            ...(flashback && flashback.personality
+              ? { sceneNuances: String(flashback.personality) }
+              : {}),
+          }
+        : null,
       secondaryCast: mainCastContext(db, conversationId),
-      autonomy: readAutonomy(
-        db,
-        conversationId,
-        conversation.story_id,
-        conversation.character_id,
-        toneObject(conversation.tone_json),
-      ),
+      autonomy: time,
       rollingSummary: rolling
         ? {
             content: rolling.content,
@@ -356,7 +389,9 @@ export function loadConversationContext(
               identity: {},
               appearance: {},
               biography: { description: String(flashback.character_profile) },
-              personality: { description: String(flashback.personality) },
+              personality: resolved
+                ? { fundamental: resolved.fundamental }
+                : { description: String(flashback.personality) },
               values: [],
               motivations: [],
               fears: [],
@@ -370,7 +405,9 @@ export function loadConversationContext(
               identity: parseJson(conversation.identity_json),
               appearance: parseJson(conversation.appearance_json),
               biography: parseJson(conversation.biography_json),
-              personality: parseJson(conversation.personality_json),
+              personality: resolved
+                ? { fundamental: resolved.fundamental }
+                : storedPersonality,
               values: parseJson(conversation.values_json),
               motivations: parseJson(conversation.motivations_json),
               fears: parseJson(conversation.fears_json),

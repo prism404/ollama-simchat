@@ -11,8 +11,17 @@ import {
   splitPersonality,
   traitConflicts,
 } from "../character/personality.ts";
+import {
+  MAX_PERSONALITY_PERIODS,
+  personalityIssues,
+  readPersonalityTimeline,
+  validPersonalityPeriod,
+  type PersonalityTimeline,
+} from "../character/personality-timeline.ts";
 
 export type CharacterForm = {
+  fundamentalPersonality?: string;
+  personalityPeriods?: PersonalityTimeline["personalityPeriods"];
   examples?: { situation: string; user: string; reply: string }[];
   gender?: string;
   appearance?: string;
@@ -75,7 +84,13 @@ function parseForm(value: unknown): CharacterForm {
     Object.keys(body).some(
       (key) =>
         !(fields as readonly string[]).includes(key) &&
-        !["gender", "appearance", "examples"].includes(key),
+        ![
+          "gender",
+          "appearance",
+          "examples",
+          "fundamentalPersonality",
+          "personalityPeriods",
+        ].includes(key),
     )
   )
     throw new MemoryWorkflowError(400, "Champ de personnage inconnu.");
@@ -102,6 +117,60 @@ function parseForm(value: unknown): CharacterForm {
       400,
       `Traits incompatibles : ${conflicts.join(" ; ")}. Retire un trait de chaque paire.`,
     );
+  if (
+    body.fundamentalPersonality !== undefined ||
+    body.personalityPeriods !== undefined
+  ) {
+    form.fundamentalPersonality = text(
+      body,
+      "fundamentalPersonality",
+      false,
+      PERSONALITY_TEXT_LIMIT,
+    );
+    if (
+      !Array.isArray(body.personalityPeriods) ||
+      body.personalityPeriods.length > MAX_PERSONALITY_PERIODS
+    )
+      throw new MemoryWorkflowError(
+        400,
+        "Périodes de personnalité invalides (30 maximum).",
+      );
+    form.personalityPeriods = body.personalityPeriods
+      .map((raw) => {
+        const period = object(raw);
+        if (
+          Object.keys(period).some(
+            (k) => !["startsAt", "label", "personality"].includes(k),
+          )
+        )
+          throw new MemoryWorkflowError(400, "Champ de période inconnu.");
+        const parsed = {
+          startsAt: text(period, "startsAt", true, 16),
+          label: text(period, "label", true, 100),
+          personality: text(
+            period,
+            "personality",
+            false,
+            PERSONALITY_TEXT_LIMIT,
+          ),
+        };
+        if (!validPersonalityPeriod(parsed))
+          throw new MemoryWorkflowError(
+            400,
+            "Date fictive de personnalité invalide.",
+          );
+        return parsed;
+      })
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    if (
+      new Set(form.personalityPeriods.map((p) => p.startsAt)).size !==
+      form.personalityPeriods.length
+    )
+      throw new MemoryWorkflowError(
+        400,
+        "Une seule période peut commencer à une date donnée.",
+      );
+  }
   const examples = [form.exampleSituation, form.exampleUser, form.exampleReply];
   if (examples.some(Boolean) && !examples.every(Boolean))
     throw new MemoryWorkflowError(
@@ -257,6 +326,7 @@ export function getCharacter(id: number, version?: number) {
       .all(id, core.id!, core.version_number!);
     const example = storedExamples[0];
     const form: CharacterForm = {
+      ...readPersonalityTimeline(personality),
       gender:
         read(identity.gender) ||
         (/^il$/i.test(read(identity.pronouns))
@@ -313,6 +383,30 @@ export function saveCharacter(value: unknown, id?: number) {
   try {
     db.exec("BEGIN IMMEDIATE");
     const previous = id === undefined ? undefined : requireCore(db, id);
+    const timeline =
+      form.fundamentalPersonality !== undefined &&
+      form.personalityPeriods !== undefined
+        ? {
+            fundamentalPersonality: form.fundamentalPersonality,
+            personalityPeriods: form.personalityPeriods,
+          }
+        : readPersonalityTimeline(json(previous?.personality_json));
+    if (timeline) {
+      for (const [label, evolving] of [
+        ["Sans date", form.personality],
+        ...timeline.personalityPeriods.map((p) => [p.label, p.personality]),
+      ]) {
+        const issues = personalityIssues(
+          timeline.fundamentalPersonality,
+          evolving,
+        );
+        if (issues.length)
+          throw new MemoryWorkflowError(
+            400,
+            `Personnalité « ${label} » : ${issues.join(" ; ")}.`,
+          );
+      }
+    }
     const characterId =
       id ??
       Number(
@@ -351,6 +445,7 @@ export function saveCharacter(value: unknown, id?: number) {
       biography_json: previous?.biography_json ?? "{}",
       personality_json: JSON.stringify({
         ...json(previous?.personality_json),
+        ...timeline,
         traits: lines(form.personality),
       }),
       values_json: JSON.stringify(lines(form.values)),
