@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { visiblePersonaText } from "../chat/message-format.ts";
+import { isOutOfRoleReply } from "../chat/roleplay-quality.ts";
 import { projectStoredHistory } from "../chat/spatial-context.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../db/connection.ts";
@@ -207,8 +208,11 @@ function modelMessages(
         personnage: names.character,
         persona: names.persona,
         synthesePrecedente: base?.content ?? "",
-        nouveauxMessages: sources.map(
-          ({ sequence, sender, content, secondaryAuthor }) => ({
+        nouveauxMessages: sources
+          .filter(
+            (s) => s.sender !== "character" || !isOutOfRoleReply(s.content),
+          )
+          .map(({ sequence, sender, content, secondaryAuthor }) => ({
             sequence,
             sender,
             ...(secondaryAuthor ? { secondaryAuthor } : {}),
@@ -217,8 +221,7 @@ function modelMessages(
                 ? (visible.get(sequence) ??
                   visiblePersonaText(content, names.character))
                 : content,
-          }),
-        ),
+          })),
       }),
     },
   ];

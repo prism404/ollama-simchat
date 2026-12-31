@@ -5,6 +5,7 @@ import type { PhoneExchange } from "./phone-types.ts";
 import type { ModelMessage } from "./prompt-builder.ts";
 import { projectHistory } from "./spatial-context.ts";
 import { sharedSceneText } from "./message-format.ts";
+import { isOutOfRoleReply } from "./roleplay-quality.ts";
 import {
   assertContextFits,
   contextLengthFor,
@@ -60,6 +61,9 @@ export function mainPhoneContinuity(ctx: ConversationContext) {
   );
   const observed = ctx.recentMessages
     .filter((m) => m.sender_type === "persona" || m.sender_type === "character")
+    .filter(
+      (m) => m.sender_type !== "character" || !isOutOfRoleReply(m.content),
+    )
     .map((m) => ({
       sender: m.sender_type,
       text: sharedSceneText(history.visible.get(m.sequence_number) ?? ""),

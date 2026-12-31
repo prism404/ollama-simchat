@@ -439,7 +439,7 @@ test("réponse répétée non enregistrée, reprise du dernier message sans le d
   const root = await app(async (m) => {
     calls++;
     assert.ok(
-      m.some((x) => x.role === "user" && x.content === "On va manger ?"),
+      m.some((x) => x.role === "user" && x.content.includes("On va manger ?")),
     );
     if (calls === 2) assert.match(m.at(-1)!.content, /resté sans réponse/);
     const text =
@@ -469,6 +469,50 @@ test("réponse répétée non enregistrée, reprise du dernier message sans le d
     rows(id).map((r) => r.sender_type),
     ["character", "persona", "character"],
   );
+});
+test("sortie de rôle : historique ignoré, réponse rejetée, reprise sans doublon", async () => {
+  const { conversationId: id } = story();
+  const previous = "[Pas d'information disponible ou non communique]";
+  const invalid =
+    "Je ne peux pas générer un dialogue ni une interaction sans plus de contexte, de personnages, ou d'instructions précises.";
+  saveCharacterMessage(id, character.id, previous);
+  let calls = 0;
+  const root = await app(async (m) => {
+    calls++;
+    assert.equal(m.filter((x) => x.role === "system").length, 1);
+    assert.doesNotMatch(
+      JSON.stringify(m),
+      /Pas d'information disponible|Je ne peux pas générer/,
+    );
+    assert.match(m.at(-1)!.content, /arriver au café/);
+    if (calls === 2) assert.match(m.at(-1)!.content, /resté sans réponse/);
+    return new ReadableStream({
+      start(c) {
+        c.enqueue(
+          new TextEncoder().encode(
+            JSON.stringify({
+              message: {
+                content:
+                  calls === 1
+                    ? invalid
+                    : "*Heeju s'approche du comptoir.* Salut !",
+              },
+              done: true,
+            }) + "\n",
+          ),
+        );
+        c.close();
+      },
+    });
+  });
+  const first = await post(root, id, "messages", {
+    message: "*Je vois Heeju arriver au café.*",
+  });
+  assert.match(await first.text(), /interrompue/);
+  assert.equal(rows(id).length, 2);
+  const next = await post(root, id, "initiative");
+  assert.match(await next.text(), /Salut/);
+  assert.equal(rows(id).length, 3);
 });
 test("initiative : refus, flux incomplet et nouvelle tentative sans écriture partielle", async () => {
   const a = story();

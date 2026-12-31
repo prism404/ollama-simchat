@@ -335,6 +335,8 @@ test("retour de SMS vers la scène : arrivée observée, confidentialité, clôt
   const action =
     "*On s'est finalement rejoint au ramen shop, comme je ne voulais pas que les collègues nous voient ensemble. Je vois alors Milo arriver au ramen shop*";
   const prompt = buildModelMessages(loadConversationContext(story), action);
+  assert.equal(prompt.filter((m) => m.role === "system").length, 1);
+  assert.doesNotMatch(JSON.stringify(prompt), /Échange SMS privé/);
   assert.match(prompt[0].content, /a rejoint le personnage/);
   assert.match(prompt.at(-1)?.content ?? "", /arriver au ramen shop/);
   assert.doesNotMatch(prompt.at(-1)?.content ?? "", /collègues/);

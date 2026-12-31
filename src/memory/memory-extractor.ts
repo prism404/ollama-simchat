@@ -4,6 +4,7 @@ import {
 } from "../ollama/client.ts";
 import { beginGeneration } from "../diagnostics/service.ts";
 import { visiblePersonaText } from "../chat/message-format.ts";
+import { isOutOfRoleReply } from "../chat/roleplay-quality.ts";
 import { estimateMessagesTokens } from "../chat/context-budget.ts";
 import {
   loadMemoryExtractionContext,
@@ -205,6 +206,7 @@ function formatMessages(
   context: ReturnType<typeof loadMemoryExtractionContext>,
 ) {
   return context.messages
+    .filter((m) => m.senderType !== "character" || !isOutOfRoleReply(m.content))
     .map(
       (message) =>
         `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}${message.secondaryAuthor ? `; personnage secondaire=${message.secondaryAuthor}` : ""}]\n${message.senderType === "persona" ? (context.visibleSources.get(message.sequenceNumber) ?? visiblePersonaText(message.content, context.character.name)) : message.content}`,
@@ -383,6 +385,9 @@ ${formatMessages(context)}
     }
     const allowedMessageIds = new Set(
       context.messages
+        .filter(
+          (m) => m.senderType !== "character" || !isOutOfRoleReply(m.content),
+        )
         .filter(
           (message) =>
             message.senderType !== "persona" ||

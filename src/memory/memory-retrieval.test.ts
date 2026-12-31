@@ -647,14 +647,14 @@ test("la section préserve la date et tous les messages récents sans métadonn�
     loadRelevantMemories(enriched, "rendez-vous"),
   );
   assert.match(messages[0].content, /2026-10-20/);
+  assert.match(
+    messages[0].content,
+    /Information narrative établie : Scène établie/,
+  );
+  assert.equal(messages.filter((m) => m.role === "system").length, 1);
   assert.deepEqual(
     messages.slice(1).map((message) => message.content),
-    [
-      "Message humain",
-      "Réponse passée",
-      "Information narrative établie : Scène établie",
-      "Question suivante",
-    ],
+    ["Message humain", "Réponse passée", "Question suivante"],
   );
 });
 

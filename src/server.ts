@@ -106,6 +106,7 @@ import {
 import { guardPrematureArrival } from "./chat/phone-continuity.ts";
 import { relevantSecondaryMemories } from "./memory/secondary-learning.ts";
 import { repeatsRecentReply } from "./chat/repetition.ts";
+import { isOutOfRoleReply } from "./chat/roleplay-quality.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
 import { analyzeNewMemories, createMaintenance } from "./memory/maintenance.ts";
 import {
@@ -565,6 +566,8 @@ export function createAppServer(
           }
           if (!done || !reply.trim())
             throw new Error("SMS incomplet. Réessaie.");
+          if (isOutOfRoleReply(reply))
+            throw new Error("SMS hors personnage : non enregistré.");
           if (initiative && /^AUCUN_SMS[.!]?$/i.test(reply.trim())) {
             finishPhoneInitiative(id, reservedMarker!, "skipped");
             tracker.finish("completed");
@@ -816,7 +819,7 @@ export function createAppServer(
             throw new MemoryWorkflowError(400, "Intervention invalide.");
           const actorId = parsePositiveId(String(body.actorId));
           const context = loadConversationContext(id);
-          if (!context.recentMessages.length)
+          if (!context.recentMessages.length && !context.privatePhoneContext)
             throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
           const message = body.message.trim();
           const turn = buildSecondaryTurn(id, actorId, message, {
@@ -838,8 +841,11 @@ export function createAppServer(
           await streamOllamaResponse(
             stream,
             response,
-            (reply) =>
-              saveSecondaryTurn(id, turn, context.persona.id, message, reply),
+            (reply) => {
+              if (isOutOfRoleReply(reply))
+                throw new Error("Réponse hors personnage : non enregistrée.");
+              saveSecondaryTurn(id, turn, context.persona.id, message, reply);
+            },
             true,
             tracker,
           );
@@ -1631,6 +1637,8 @@ export function createAppServer(
             stream,
             response,
             (text) => {
+              if (isOutOfRoleReply(text))
+                throw new Error("Ouverture hors personnage : non enregistrée.");
               saveOpeningMessage(id, context.character.id, text);
             },
             true,
@@ -1715,7 +1723,7 @@ export function createAppServer(
           const context = loadConversationContext(conversationId);
           let nextSequence: number | undefined;
           if (requested) {
-            if (!context.recentMessages.length)
+            if (!context.recentMessages.length && !context.privatePhoneContext)
               throw new MemoryWorkflowError(
                 409,
                 "Commence d’abord l’histoire.",
@@ -1812,6 +1820,8 @@ export function createAppServer(
             stream,
             response,
             (characterResponse, complete) => {
+              if (isOutOfRoleReply(characterResponse))
+                throw new Error("Réponse hors personnage : non enregistrée.");
               if (
                 repeatsRecentReply(
                   characterResponse,

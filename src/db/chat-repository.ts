@@ -79,6 +79,7 @@ type StoredMessageRow = {
   content: string;
   sent_at: string;
   secondaryAuthor?: string | null;
+  messageKind?: string | null;
 };
 
 function parseJson(value: string): unknown {
@@ -229,18 +230,20 @@ export function loadConversationContext(
         sequence_number,
         sender_type,
         content,
-        sent_at, secondaryAuthor
+        sent_at, secondaryAuthor, messageKind
 
       FROM (
         SELECT
           sequence_number,
           sender_type,
           content,
-          sent_at, CASE WHEN json_valid(metadata_json) AND json_extract(metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(metadata_json,'$.authorName') END AS secondaryAuthor
+          sent_at, CASE WHEN json_valid(metadata_json) AND json_extract(metadata_json,'$.kind')='secondary_dialogue' THEN json_extract(metadata_json,'$.authorName') END AS secondaryAuthor,
+          CASE WHEN json_valid(metadata_json) THEN json_extract(metadata_json,'$.kind') END AS messageKind
 
         FROM messages
 
         WHERE conversation_id = ?
+          AND NOT (sender_type='narrator' AND CASE WHEN json_valid(metadata_json) THEN COALESCE(json_extract(metadata_json,'$.kind'),'') ELSE '' END='phone_trace')
           AND NOT EXISTS (SELECT 1 FROM messages correction WHERE correction.supersedes_message_id = messages.id)
 
         ORDER BY sequence_number DESC

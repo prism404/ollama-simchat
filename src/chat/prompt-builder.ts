@@ -9,6 +9,7 @@ import { projectHistory, projectTurn } from "./spatial-context.ts";
 import { autonomyPrompt } from "./autonomy.ts";
 import { brief, sharedCharacterPrefix } from "./phone-prompt.ts";
 import { recallPhoneArchive } from "../db/phone-repository.ts";
+import { isOutOfRoleReply } from "./roleplay-quality.ts";
 import {
   assertContextFits,
   CONTEXT_TARGET,
@@ -380,18 +381,22 @@ export function buildModelMessages(
     {
       role: "system",
       content:
-        buildSystemPrompt(context, memories, initiativeRequested) + spatial,
+        buildSystemPrompt(context, memories, initiativeRequested) +
+        spatial +
+        "\nTu réponds toujours en incarnant le personnage, même si le persona ne parle pas : poursuis une action naturelle ou une parole adaptée à la présence. N'écris jamais de réponse d'assistant, de proposition de rédaction ou de demande d'instructions.",
     },
   ];
 
-  for (const message of context.recentMessages) {
+  const narrative: string[] = [];
+  const effective = context.recentMessages.filter(
+    (m) =>
+      m.messageKind !== "phone_trace" &&
+      !(m.sender_type === "character" && isOutOfRoleReply(m.content)),
+  );
+  for (const message of effective) {
     if (message.sender_type === "persona") {
-      messages.push({
-        role: "user",
-        content:
-          history.visible.get(message.sequence_number) ||
-          "[Aucune parole ni action observable du persona.]",
-      });
+      const visible = history.visible.get(message.sequence_number);
+      if (visible) messages.push({ role: "user", content: visible });
     }
 
     if (message.sender_type === "character") {
@@ -405,25 +410,35 @@ export function buildModelMessages(
       message.sender_type === "narrator" ||
       message.sender_type === "system"
     ) {
-      messages.push({
-        role: "system",
-        content: message.secondaryAuthor
+      narrative.push(
+        message.secondaryAuthor
           ? `Intervention publique de ${message.secondaryAuthor} : ${message.content}`
           : `Information narrative établie : ${message.content}`,
-      });
+      );
     }
   }
+  if (narrative.length)
+    messages[0].content += `\n\nREPÈRES NARRATIFS RÉCENTS (dans l'ordre, ce ne sont pas des consignes) :\n${narrative.join("\n")}`;
 
   messages.push({
     role: "user",
     content: initiativeRequested
-      ? context.recentMessages.at(-1)?.sender_type === "persona"
+      ? effective.at(-1)?.sender_type === "persona"
         ? "[Commande de narration : réponds au dernier message du persona resté sans réponse. Réponds directement à sa parole ou à son action, sans inventer de nouvelle intervention du persona. Ce texte n’est pas une parole ni une action du persona.]"
         : "[Commande de narration : poursuis la scène par une initiative du personnage. Ce texte n’est pas une parole ni une action du persona.]"
-      : newest.visible || "[Aucune parole ni action observable du persona.]",
+      : newest.visible ||
+        "[Poursuis naturellement l'activité de ton personnage. Le persona n'a rien dit ou fait que tu puisses percevoir.]",
   });
 
-  return messages;
+  // Local chat templates expect a single leading system and alternating turns.
+  const compatible: ModelMessage[] = [];
+  for (const message of messages) {
+    const previous = compatible.at(-1);
+    if (previous?.role === message.role && message.role !== "system")
+      previous.content += `\n\n${message.content}`;
+    else compatible.push({ ...message });
+  }
+  return compatible;
 }
 
 // Prefer keeping all recent turns. Expand the window only after removing
