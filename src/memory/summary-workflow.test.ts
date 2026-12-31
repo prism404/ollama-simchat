@@ -565,7 +565,7 @@ test("séparation : départ conservé hors fenêtre, actions privées masquées,
   );
   assert.equal(budget.messages.at(-1)?.content, "**Je reviens bientôt**");
   const reunion = buildModelMessages(ctx, "*Je rejoins Heeju.* Bonjour !");
-  assert.match(reunion[0].content, /a rejoint le personnage/);
+  assert.match(reunion[0].content, /vous êtes ensemble/);
   assert.match(reunion.at(-1)?.content ?? "", /Bonjour !/);
   const other = fixture(0);
   assert.equal(loadConversationContext(other.id).spatialSeed, "unknown");

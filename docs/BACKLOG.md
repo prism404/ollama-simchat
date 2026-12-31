@@ -5,7 +5,7 @@ Le code et les tests décrivent les fonctionnalités livrées. Cette liste ne co
 ## À valider en priorité
 
 - Haute : recette Windows avec moteurs IA réels (latence, budget de contexte, reprise sans doublon, maintien du rôle après les SMS, mémoire au-delà de la fenêtre récente).
-- Haute : recette SMS/dialogue (observations récentes, rappel lexical des archives privées, arrivée observée, rendez-vous unique annulé ou clôturé) ; formulations ambiguës et déplacements libres restent à approfondir.
+- Haute : recette SMS/dialogue (rappel privé, arrivée et rôles respectifs, position d'attente, rendez-vous unique annulé ou clôturé) ; formulations ambiguës et déplacements libres restent à approfondir.
 - Haute : recette visuelle UI, mouvement et thèmes ; vérifier galerie Personnages compacte, accès aux filtres et traces SMS alignées à droite.
 - Moyenne : comparer FTS/fallback et BGE-M3 ; vérifier correction/refus et UTF-8 des nouveaux échanges sans altérer l'historique.
 - Moyenne : synchroniser la version validée avec Figma (limite gratuite).

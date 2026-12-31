@@ -337,14 +337,40 @@ test("retour de SMS vers la scène : arrivée observée, confidentialité, clôt
   const prompt = buildModelMessages(loadConversationContext(story), action);
   assert.equal(prompt.filter((m) => m.role === "system").length, 1);
   assert.doesNotMatch(JSON.stringify(prompt), /Échange SMS privé/);
-  assert.match(prompt[0].content, /a rejoint le personnage/);
+  assert.match(
+    prompt[0].content,
+    /Milo vient d'arriver au ramen shop ; Nora était déjà sur place/,
+  );
+  assert.match(prompt[0].content, /Persona = Nora, Toi = Milo/);
+  assert.doesNotMatch(prompt[0].content, /le persona a rejoint le personnage/);
   assert.match(prompt.at(-1)?.content ?? "", /arriver au ramen shop/);
   assert.doesNotMatch(prompt.at(-1)?.content ?? "", /collègues/);
+  for (const text of [
+    "*Je suis installée au comptoir, devant nos deux bols, lorsque Milo arrive*",
+    "*Je fais signe à Milo lorsqu'il entre*",
+    "*J'attends au comptoir quand Milo arrive*",
+  ]) {
+    const messages = buildModelMessages(loadConversationContext(story), text);
+    assert.match(
+      messages[0].content,
+      /Milo vient d'arriver ; Nora était déjà sur place/,
+    );
+  }
+  const waiting = buildModelMessages(
+    loadConversationContext(story),
+    "*Je suis installée au comptoir, devant nos deux bols, lorsque Milo arrive*",
+  );
+  assert.match(
+    waiting.at(-1)?.content ?? "",
+    /Nora est installée au comptoir, devant nos deux bols/,
+  );
   for (const text of [
     "(Je vois Milo arriver au ramen shop)",
     "**Je vois Milo arriver au ramen shop**",
     "*Je vois Milo arriver demain au ramen shop*",
     "*Je vois Iris arriver au ramen shop*",
+    "*Je suis installée au comptoir quand Milo arrive demain*",
+    '"Je vois Milo arriver au ramen shop"',
   ]) {
     assert.match(
       buildModelMessages(loadConversationContext(story), text)[0].content,
@@ -356,7 +382,7 @@ test("retour de SMS vers la scène : arrivée observée, confidentialité, clôt
   assert.equal(getAutonomy(story).storyTime, "2026-10-12T11:45");
   assert.match(
     buildModelMessages(loadConversationContext(story), "Bonjour")[0].content,
-    /a rejoint le personnage/,
+    /vous êtes ensemble/,
   );
   answer = "Réponse privée";
 });

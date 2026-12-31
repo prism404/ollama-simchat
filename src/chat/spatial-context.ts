@@ -2,6 +2,7 @@ import { parseMessage, visiblePersonaText } from "./message-format.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 export type Presence = "unknown" | "apart" | "together";
+type Arrival = { place: string; waitingPosition: string };
 type Turn = { sender_type: string; content: string; sequence_number: number };
 
 const normalized = (text: string) =>
@@ -22,7 +23,6 @@ function movement(
   if (/\b(?:ne|pas|jamais|si|vais|allais|voudrais|pourrais)\b/u.test(text))
     return null;
   if (sender === "persona") {
-    if (observedArrival(text, character)) return "together";
     if (/^je\s+te\s+(?:rejoins|retrouve)\b/u.test(text)) return "together";
     if (
       /^je\s+(?:rejoins|retrouve|m'approche de|reviens auprès de)\s+/u.test(
@@ -65,7 +65,10 @@ function movement(
 }
 
 /** An explicit observation, never a thought, prediction or SMS. */
-export function observedArrival(text: string, character: string) {
+export function observedArrival(
+  text: string,
+  character: string,
+): Arrival | null {
   if (
     /\b(?:pas|jamais|si|demain|bientôt|plus tard|peut-être)\b/u.test(
       normalized(text),
@@ -74,14 +77,43 @@ export function observedArrival(text: string, character: string) {
     return null;
   const name = normalized(character).split(/\s+/).filter(Boolean);
   if (!name.length) return null;
-  const match = normalized(text).match(
-    /^je (?:vois|aperçois|remarque) (?:alors |enfin )?([\p{L}\p{N}-]+(?: [\p{L}\p{N}-]+)?) (?:arriver|entrer|me rejoindre)(?:\s+([^.!?;]+))?\s*[.!?]?$/u,
+  const sentence = normalized(text).trim();
+  const aliases = [name.join(" "), ...name]
+    .sort((a, b) => b.length - a.length)
+    .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  const direct = sentence.match(
+    new RegExp(
+      `^je (?:vois|aperçois|remarque) (?:alors |enfin )?(?:${aliases}) (?:arriver|entrer|me rejoindre)(?:\\s+([^.!?;]+))?\\s*[.!]?\u0024`,
+      "u",
+    ),
   );
-  if (!match || ![name.join(" "), ...name].includes(match[1])) return null;
-  const place = match[2]?.trim() ?? "";
+  const waiting = sentence.match(
+    new RegExp(
+      `^(j(?:e (?:suis (?:assis|assise|installé|installée)|m'assois|m'installe)|'attends) (?:au|aux|à|chez|dans|devant|sur) [^.!?;]{1,140}?),? (?:lorsque|quand|au moment où) (?:${aliases}) (?:arrive|entre|me rejoint)(?:\\s+([^.!?;]+))?\\s*[.!]?\u0024`,
+      "u",
+    ),
+  );
+  const greeting = sentence.match(
+    new RegExp(
+      `^je fais signe à (?:${aliases}) (?:lorsqu'il|quand il|lorsqu'elle|quand elle) (?:arrive|entre)(?:\\s+([^.!?;]+))?\\s*[.!]?\u0024`,
+      "u",
+    ),
+  );
+  if (!direct && !waiting && !greeting) return null;
+  const place = (direct?.[1] ?? waiting?.[2] ?? greeting?.[1] ?? "").trim();
   if (place && !/^(?:au|aux|à|chez|dans|devant|sur)\s+[^,]+$/u.test(place))
     return null;
-  return { place };
+  const position = waiting?.[1] ?? "";
+  return {
+    place,
+    waitingPosition:
+      /\b(?:parce que|comme|pour que|afin que|sans que|je voulais|je pense)\b/u.test(
+        position,
+      )
+        ? ""
+        : position,
+  };
 }
 
 export function projectTurn(
@@ -90,10 +122,11 @@ export function projectTurn(
   sender: string,
   character: string,
   persona: string,
-) {
+): { state: Presence; visible: string; arrival?: Arrival } {
   if (sender !== "persona" && sender !== "character")
     return { state, visible: content };
   const visible: string[] = [];
+  let latestArrival: Arrival | undefined;
   for (const part of parseMessage(content)) {
     // A long action may contain private intentions before an explicit arrival.
     // Only the observation, not the preceding off-screen clauses, is exposed.
@@ -106,8 +139,17 @@ export function projectTurn(
         : null;
     if (arrival) {
       state = "together";
+      latestArrival = arrival;
       visible.push(
-        `*Le persona voit le personnage arriver${arrival.place ? ` ${arrival.place}` : ""}. Ils sont de nouveau ensemble.*`,
+        `*${persona} voit ${character} arriver${arrival.place ? ` ${arrival.place}` : ""}. ${persona} est déjà sur place ; ${character} vient d'arriver. Ils sont ensemble.${
+          arrival.waitingPosition
+            ? ` ${persona} ${arrival.waitingPosition
+                .replace(/^je suis /, "est ")
+                .replace(/^je m'assois /, "s'assoit ")
+                .replace(/^je m'installe /, "s'installe ")
+                .replace(/^j'attends /, "attend ")}.`
+            : ""
+        }*`,
       );
       continue;
     }
@@ -126,11 +168,15 @@ export function projectTurn(
       )
         visible.push(visiblePersonaText(part.raw, character));
     }
-    if (transition) state = transition;
+    if (transition) {
+      state = transition;
+      latestArrival = undefined;
+    }
   }
   return {
     state,
     visible: sender === "character" ? content : visible.join("").trim(),
+    ...(latestArrival ? { arrival: latestArrival } : {}),
   };
 }
 

@@ -317,7 +317,7 @@ ${context.rollingSummary.content}
 `
     : ""
 }
-Lieu :
+Dernier lieu enregistré (peut avoir changé depuis) :
 ${context.scene.location || "Non renseigné"}
 
 Moment :
@@ -333,7 +333,7 @@ ${context.scene.socialContext ? `Dernier contexte social enregistré (les transi
 
 ${context.secondaryCast?.length ? `PERSONNAGES SECONDAIRES PRÉSENTS (faits connus de toi uniquement)\n${context.secondaryCast.map((a) => `${a.name} : ${a.publicRole}${a.mainKnowledge ? ` ; tu sais : ${a.mainKnowledge}` : ""}`).join("\n")}\nNe parle pas à leur place. Leurs interventions sont des paroles/actions distinctes des tiennes.` : ""}
 
-${context.privatePhoneContext ? `TES SMS PRIVÉS AVEC LE PERSONA (ne les traite pas comme des paroles entendues par les autres ; ne les révèle que volontairement) :\n${context.privatePhoneContext}` : ""}
+${context.privatePhoneContext ? `TES SMS PRIVÉS AVEC ${context.persona.name} (Persona = ${context.persona.name}, Toi = ${context.character.name}). Échanges passés, pas des paroles entendues par les autres :\n${context.privatePhoneContext}` : ""}
 
 ${autonomyPrompt(context.autonomy, initiativeRequested)}
 
@@ -375,7 +375,10 @@ export function buildModelMessages(
     newest.state === "apart"
       ? "\n\nPRÉSENCE ACTUELLE : vous êtes séparés. Le persona n’est ni visible ni audible. Ne lui parle pas à voix haute, ne le suis pas sans transition explicite, ne devine pas ses actions hors champ. Poursuis ta propre activité, tes observations ou tes pensées ; un SMS reçu reste accessible. Les anciens lieux et récapitulatifs ne prouvent pas sa présence actuelle."
       : newest.state === "together"
-        ? "\n\nPRÉSENCE ACTUELLE : le persona a rejoint le personnage ; reprends les interactions directes sans inventer ce qui s’est passé durant la séparation. Une arrivée explicitement observée dans le dernier message prime sur un ancien projet de rendez-vous ou lieu enregistré. Réponds en personnage, pas par un message technique d'information indisponible."
+        ? "\n\nPRÉSENCE ACTUELLE : vous êtes ensemble. Reprends les interactions directes sans inventer ce qui s’est passé durant la séparation." +
+          (newest.arrival
+            ? ` ${context.character.name} vient d'arriver${newest.arrival.place ? ` ${newest.arrival.place}` : ""} ; ${context.persona.name} était déjà sur place. Ne renverse pas les rôles et n'invente pas de retard. Cette arrivée prime sur les anciens lieux ou projets.`
+            : "")
         : "";
   const messages: ModelMessage[] = [
     {
