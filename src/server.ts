@@ -89,7 +89,7 @@ import {
   reviewConflict,
 } from "./memory/conflicts.ts";
 import { embeddingStatus, indexMemories } from "./memory/embeddings.ts";
-import { visiblePersonaText } from "./chat/message-format.ts";
+import { projectHistory, projectTurn } from "./chat/spatial-context.ts";
 import {
   getPhone,
   getPhoneTarget,
@@ -1719,6 +1719,12 @@ export function createAppServer(
             }
           }
           const direction = chooseInitiative(context.autonomy, requested);
+          const spatialHistory = projectHistory(
+            context.recentMessages,
+            context.character.name,
+            context.persona.name,
+            context.spatialSeed,
+          );
 
           let retrieval:
             import("./diagnostics/types.ts").RetrievalStats | undefined;
@@ -1734,11 +1740,17 @@ export function createAppServer(
                   .slice(-2)
                   .map((m) =>
                     m.sender_type === "persona"
-                      ? visiblePersonaText(m.content, context.character.name)
+                      ? (spatialHistory.visible.get(m.sequence_number) ?? "")
                       : m.content,
                   )
                   .join("\n")
-              : visiblePersonaText(userMessage, context.character.name),
+              : projectTurn(
+                  spatialHistory.state,
+                  userMessage,
+                  "persona",
+                  context.character.name,
+                  context.persona.name,
+                ).visible,
             (stats) => {
               retrieval = stats;
             },

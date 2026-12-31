@@ -515,6 +515,7 @@ test("fiche détaillée volumineuse : extraits stables, limites et dernier tour 
   );
   assert.ok(budget.stats.compactProfile);
   assert.ok(budget.stats.compactContinuity);
+  assert.equal(budget.stats.omittedRecentMessages, 0);
   assert.ok(
     budget.stats.estimatedPromptTokens < estimateMessagesTokens(raw) * 0.65,
   );
@@ -535,6 +536,50 @@ test("fiche détaillée volumineuse : extraits stables, limites et dernier tour 
     assert.ok(budget.messages[0].content.includes(value), value);
   assert.equal(budget.messages.at(-1)?.content, "Dernier message exact");
   assert.equal(JSON.stringify(detailed), original);
+});
+
+test("séparation : départ conservé hors fenêtre, actions privées masquées, SMS et retrouvailles accessibles", () => {
+  const { id } = fixture(0);
+  const persona = loadConversationContext(id).persona.id;
+  const insert = db.prepare(
+    "INSERT INTO messages(conversation_id,sequence_number,persona_id,sender_type,content) VALUES(?,?,?, 'persona', ?)",
+  );
+  insert.run(
+    id,
+    1,
+    persona,
+    "*Je pars du bureau pour aller chercher mon ramen sans Heeju*",
+  );
+  for (let i = 2; i <= 15; i++)
+    insert.run(id, i, persona, `*Action hors champ ${i}*`);
+  const ctx = loadConversationContext(id);
+  assert.equal(ctx.spatialSeed, "apart");
+  const budget = buildBudgetedMessages(
+    ctx,
+    "*Il y avait du monde mais je le pris à emporter* **Je reviens bientôt**",
+  );
+  assert.match(budget.messages[0].content, /vous êtes séparés/);
+  assert.doesNotMatch(
+    JSON.stringify(budget.messages),
+    /Action hors champ|pris à emporter/,
+  );
+  assert.equal(budget.messages.at(-1)?.content, "**Je reviens bientôt**");
+  const reunion = buildModelMessages(ctx, "*Je rejoins Heeju.* Bonjour !");
+  assert.match(reunion[0].content, /a rejoint le personnage/);
+  assert.match(reunion.at(-1)?.content ?? "", /Bonjour !/);
+  const other = fixture(0);
+  assert.equal(loadConversationContext(other.id).spatialSeed, "unknown");
+});
+
+test("pensées, paroles ou projets de départ ne changent pas la présence", () => {
+  const { id } = fixture(0);
+  const ctx = loadConversationContext(id);
+  const messages = buildModelMessages(
+    ctx,
+    '(Je pars sans Heeju) "Je quitte le bureau" *Je ne quitte pas le bureau.*',
+  );
+  assert.doesNotMatch(messages[0].content, /PRÉSENCE ACTUELLE/);
+  assert.match(messages.at(-1)?.content ?? "", /Je quitte le bureau/);
 });
 
 test("préfixe permanent identique malgré les changements de scène, mémoire, évolution et initiative", () => {

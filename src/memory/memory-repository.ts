@@ -14,6 +14,7 @@ import {
 
 import { openDatabase } from "../db/connection.ts";
 import { CURRENT_MEMORY_SOURCES_SQL } from "./embeddings.ts";
+import { projectStoredHistory } from "../chat/spatial-context.ts";
 
 export type MemorySourceMessage = {
   id: number;
@@ -147,6 +148,16 @@ export function loadMemoryExtractionContext(
 
     return {
       incremental,
+      visibleSources: rows.length
+        ? projectStoredHistory(
+            db,
+            conversationId,
+            scope.character_name,
+            scope.persona_name,
+            Math.max(0, rows[0].sequence_number - 2),
+            rows.at(-1)!.sequence_number,
+          ).visible
+        : new Map<number, string>(),
       precedingMessages:
         incremental && rows.length
           ? (

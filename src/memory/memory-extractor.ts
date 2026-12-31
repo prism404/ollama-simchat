@@ -207,7 +207,7 @@ function formatMessages(
   return context.messages
     .map(
       (message) =>
-        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}${message.secondaryAuthor ? `; personnage secondaire=${message.secondaryAuthor}` : ""}]\n${message.senderType === "persona" ? visiblePersonaText(message.content, context.character.name) : message.content}`,
+        `[messageId=${message.id}; sequence=${message.sequenceNumber}; sender=${message.senderType}${message.secondaryAuthor ? `; personnage secondaire=${message.secondaryAuthor}` : ""}]\n${message.senderType === "persona" ? (context.visibleSources.get(message.sequenceNumber) ?? visiblePersonaText(message.content, context.character.name)) : message.content}`,
     )
     .join("\n\n");
 }
@@ -386,7 +386,8 @@ ${formatMessages(context)}
         .filter(
           (message) =>
             message.senderType !== "persona" ||
-            visiblePersonaText(message.content, context.character.name),
+            (context.visibleSources.get(message.sequenceNumber) ??
+              visiblePersonaText(message.content, context.character.name)),
         )
         .map((message) => message.id),
     );
@@ -396,7 +397,8 @@ ${formatMessages(context)}
         ...message,
         content:
           message.senderType === "persona"
-            ? visiblePersonaText(message.content, context.character.name)
+            ? (context.visibleSources.get(message.sequenceNumber) ??
+              visiblePersonaText(message.content, context.character.name))
             : message.content,
       })),
     );

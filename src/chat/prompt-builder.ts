@@ -4,7 +4,8 @@ import {
   isSimpleExchange,
 } from "../memory/memory-retrieval.ts";
 import type { ConversationContext } from "../db/chat-repository.ts";
-import { FORMAT_INSTRUCTIONS, visiblePersonaText } from "./message-format.ts";
+import { FORMAT_INSTRUCTIONS } from "./message-format.ts";
+import { projectHistory, projectTurn } from "./spatial-context.ts";
 import { autonomyPrompt } from "./autonomy.ts";
 import {
   assertContextFits,
@@ -116,13 +117,13 @@ function compactPermanentContext(
     ...context,
     story: {
       ...context.story,
-      description: excerpt(context.story.description, 650),
+      description: excerpt(context.story.description, 450),
     },
     persona: {
       ...context.persona,
       description: context.isFlashback
         ? context.persona.description
-        : excerpt(context.persona.description, 900),
+        : excerpt(context.persona.description, 600),
       profile: context.persona.profile
         .split(/\n\n(?=[^\n]+ :\n)/)
         .map((part) =>
@@ -130,7 +131,7 @@ function compactPermanentContext(
             part,
           )
             ? part
-            : excerpt(part, 380),
+            : excerpt(part, 260),
         )
         .join("\n\n"),
     },
@@ -138,11 +139,11 @@ function compactPermanentContext(
       ...context.character,
       core: {
         ...core,
-        identity: compactData(core.identity, 900),
-        appearance: compactData(core.appearance, 450),
+        identity: compactData(core.identity, 600),
+        appearance: compactData(core.appearance, 250),
         biography: context.isFlashback
           ? core.biography
-          : compactData(core.biography, 850),
+          : compactData(core.biography, 550),
         motivations: compactData(core.motivations, 300),
         fears: compactData(core.fears, 300),
         flaws: compactData(core.flaws, 300),
@@ -229,7 +230,7 @@ si sa fiche ne donne aucune consigne plus précise.
 - Réponds en 1 à 3 phrases.
 - Utilise au maximum une indication d'action courte par réponse.
 - Ne découpe pas chaque phrase avec une nouvelle action.
-- Privilégie le dialogue à la description des gestes.
+- Privilégie le dialogue si quelqu’un est présent ; sinon, poursuis une activité autonome. Les traits sont des tendances, pas des réactions obligatoires : varie les émotions et les gestes, même pour un personnage jaloux ou réservé.
 - Réponds d'abord au dernier message, même s'il change de sujet. Ne répète ni les phrases, ni les questions, ni les gestes de tes réponses précédentes ; fais progresser l'échange.
 
 CONTEXTE SOCIAL ET INTIMITÉ
@@ -416,10 +417,30 @@ export function buildModelMessages(
   memories: readonly RelevantMemory[] = [],
   initiativeRequested = false,
 ): ModelMessage[] {
+  const history = projectHistory(
+    context.recentMessages,
+    context.character.name,
+    context.persona.name,
+    context.spatialSeed,
+  );
+  const newest = projectTurn(
+    history.state,
+    initiativeRequested ? "" : newUserMessage,
+    "persona",
+    context.character.name,
+    context.persona.name,
+  );
+  const spatial =
+    newest.state === "apart"
+      ? "\n\nPRÉSENCE ACTUELLE : vous êtes séparés. Le persona n’est ni visible ni audible. Ne lui parle pas à voix haute, ne le suis pas sans transition explicite, ne devine pas ses actions hors champ. Poursuis ta propre activité, tes observations ou tes pensées ; un SMS reçu reste accessible. Les anciens lieux et récapitulatifs ne prouvent pas sa présence actuelle."
+      : newest.state === "together"
+        ? "\n\nPRÉSENCE ACTUELLE : le persona a rejoint le personnage ; reprends les interactions directes sans inventer ce qui s’est passé durant la séparation."
+        : "";
   const messages: ModelMessage[] = [
     {
       role: "system",
-      content: buildSystemPrompt(context, memories, initiativeRequested),
+      content:
+        buildSystemPrompt(context, memories, initiativeRequested) + spatial,
     },
   ];
 
@@ -428,7 +449,7 @@ export function buildModelMessages(
       messages.push({
         role: "user",
         content:
-          visiblePersonaText(message.content, context.character.name) ||
+          history.visible.get(message.sequence_number) ||
           "[Aucune parole ni action observable du persona.]",
       });
     }
@@ -459,8 +480,7 @@ export function buildModelMessages(
       ? context.recentMessages.at(-1)?.sender_type === "persona"
         ? "[Commande de narration : réponds au dernier message du persona resté sans réponse. Réponds directement à sa parole ou à son action, sans inventer de nouvelle intervention du persona. Ce texte n’est pas une parole ni une action du persona.]"
         : "[Commande de narration : poursuis la scène par une initiative du personnage. Ce texte n’est pas une parole ni une action du persona.]"
-      : visiblePersonaText(newUserMessage, context.character.name) ||
-        "[Aucune parole ni action observable du persona.]",
+      : newest.visible || "[Aucune parole ni action observable du persona.]",
   });
 
   return messages;
@@ -478,7 +498,7 @@ export function buildBudgetedMessages(
   const compactProfile =
     estimateTextTokens(
       buildPermanentPrompt({ ...context, dialogueExamples: [] }),
-    ) > 4500;
+    ) > 3200;
   const originalContext = context;
   if (compactProfile) context = compactPermanentContext(context);
   // Select a style example using only permanent data, not the current turn.
@@ -507,6 +527,14 @@ export function buildBudgetedMessages(
     build(
       {
         ...context,
+        spatialSeed: omittedRecentMessages
+          ? projectHistory(
+              context.recentMessages.slice(0, omittedRecentMessages),
+              context.character.name,
+              context.persona.name,
+              context.spatialSeed,
+            ).state
+          : context.spatialSeed,
         dialogueExamples: context.dialogueExamples.slice(0, examples),
         recentMessages: context.recentMessages.slice(omittedRecentMessages),
       },
@@ -516,8 +544,8 @@ export function buildBudgetedMessages(
   let messages = assemble();
   const compactContinuity =
     messages[0]?.role === "system" &&
-    (estimateTextTokens(messages[0].content) > 6500 ||
-      (compactProfile && estimateTextTokens(messages[0].content) > 5000));
+    (estimateTextTokens(messages[0].content) > 5500 ||
+      (compactProfile && estimateTextTokens(messages[0].content) > 4000));
   if (compactContinuity) {
     context = compactEvolvingContext(context);
     messages = assemble();
@@ -528,14 +556,6 @@ export function buildBudgetedMessages(
   }
   while (estimateMessagesTokens(messages) > target && memoryCount > 2) {
     memoryCount--;
-    messages = assemble();
-  }
-  while (
-    (compactProfile || compactContinuity) &&
-    contextLengthFor(messages) > 8192 &&
-    context.recentMessages.length - omittedRecentMessages > 2
-  ) {
-    omittedRecentMessages++;
     messages = assemble();
   }
   while (

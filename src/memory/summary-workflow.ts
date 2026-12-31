@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { visiblePersonaText } from "../chat/message-format.ts";
+import { projectStoredHistory } from "../chat/spatial-context.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../db/connection.ts";
 import { loadConversationContext } from "../db/chat-repository.ts";
@@ -191,6 +192,7 @@ function modelMessages(
   names: { character: string; persona: string },
   base: SummaryRow | null,
   sources: Source[],
+  visible: ReadonlyMap<number, string>,
 ): OllamaMessage[] {
   return [
     {
@@ -212,7 +214,8 @@ function modelMessages(
             ...(secondaryAuthor ? { secondaryAuthor } : {}),
             content:
               sender === "persona"
-                ? visiblePersonaText(content, names.character)
+                ? (visible.get(sequence) ??
+                  visiblePersonaText(content, names.character))
                 : content,
           }),
         ),
@@ -307,6 +310,7 @@ export async function proposeSummary(
     let base: SummaryRow | null;
     let sources: Source[];
     let metadata: SummaryMetadata;
+    let visible: ReadonlyMap<number, string>;
     try {
       db.exec("BEGIN");
       const rows = listRollingRows(db, scope);
@@ -328,12 +332,24 @@ export async function proposeSummary(
           SUMMARY_BATCH_LIMIT,
         ) as Source[];
       if (!sources.length) return getSummaryState(conversationId);
+      visible = projectStoredHistory(
+        db,
+        conversationId,
+        names.character,
+        names.persona,
+        sources[0].sequence,
+        sources.at(-1)!.sequence,
+      ).visible;
       while (
         sources.length > 1 &&
-        estimateMessagesTokens(modelMessages(names, base, sources)) > 5800
+        estimateMessagesTokens(modelMessages(names, base, sources, visible)) >
+          5800
       )
         sources.pop();
-      if (estimateMessagesTokens(modelMessages(names, base, sources)) > 5800)
+      if (
+        estimateMessagesTokens(modelMessages(names, base, sources, visible)) >
+        5800
+      )
         throw new MemoryWorkflowError(
           422,
           "Un ancien message est trop long pour être synthétisé en un seul passage.",
@@ -362,7 +378,7 @@ export async function proposeSummary(
     let content: string;
     try {
       const result = await generate({
-        messages: modelMessages(names, base, sources),
+        messages: modelMessages(names, base, sources, visible),
         jsonSchema: schema,
         model,
         signal,

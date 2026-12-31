@@ -5,6 +5,7 @@ import {
 import { openDatabase } from "./connection.ts";
 import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
+import { projectTurn, type Presence } from "../chat/spatial-context.ts";
 import { mainCastContext } from "./secondary-cast.ts";
 import { phoneContext } from "./phone-repository.ts";
 import {
@@ -312,7 +313,35 @@ export function loadConversationContext(
     const resolved = timeline
       ? resolvePersonality(timeline, time.storyTime, undated, !!flashback)
       : null;
+    let spatialSeed: Presence = "unknown";
+    // Replay only older effective action messages; the recent window is
+    // projected at prompt time, including the newest unsaved turn.
+    if (recentMessages.length) {
+      const older = db
+        .prepare(
+          `SELECT sender_type, content FROM messages
+        WHERE conversation_id = ? AND sequence_number < ?
+        AND sender_type IN ('persona','character') AND instr(content, '*') > 0
+        AND NOT EXISTS (SELECT 1 FROM messages correction WHERE correction.supersedes_message_id = messages.id)
+        ORDER BY sequence_number ASC`,
+        )
+        .iterate(conversationId, recentMessages[0].sequence_number);
+      for (const row of older) {
+        spatialSeed = projectTurn(
+          spatialSeed,
+          String(row.content),
+          String(row.sender_type),
+          flashback
+            ? String(flashback.character_name)
+            : conversation.character_name,
+          flashback
+            ? String(flashback.persona_name)
+            : conversation.persona_name,
+        ).state;
+      }
+    }
     return {
+      spatialSeed,
       isFlashback: !!flashback,
       temporalPersonality: resolved
         ? {
