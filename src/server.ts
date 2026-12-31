@@ -81,7 +81,6 @@ import {
 import {
   loadHybridMemories,
   loadRelevantMemories,
-  formatMemorySection,
 } from "./memory/memory-retrieval.ts";
 import {
   getConflicts,
@@ -98,15 +97,7 @@ import {
   reservePhoneInitiative,
   finishPhoneInitiative,
 } from "./db/phone-repository.ts";
-import {
-  buildPermanentPrompt,
-  type ModelMessage,
-} from "./chat/prompt-builder.ts";
-import {
-  assertContextFits,
-  estimateMessagesTokens,
-  CONTEXT_TARGET,
-} from "./chat/context-budget.ts";
+import { buildPhoneMessages, mainPhoneProfile } from "./chat/phone-prompt.ts";
 import { relevantSecondaryMemories } from "./memory/secondary-learning.ts";
 import { repeatsRecentReply } from "./chat/repetition.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
@@ -388,6 +379,7 @@ export function createAppServer(
         /^\/api\/conversations\/([^/]+)\/phone(?:\/(read|send|initiative))?$/,
       );
       if (phoneRoute) {
+        const startedAt = performance.now();
         let lockedId: number | undefined;
         let tracker: GenerationTracker | undefined;
         let reservedMarker: number | undefined;
@@ -473,12 +465,15 @@ export function createAppServer(
             message = initiative
               ? "Décide si tu as une raison naturelle d’envoyer un SMS maintenant."
               : (body.message as string).trim();
-          if (!ctx.recentMessages.length)
-            throw new MemoryWorkflowError(409, "Commence d’abord l’histoire.");
           let profile: string;
-          if (target.contact.kind === "main")
-            profile = `${buildPermanentPrompt(ctx)}\nPersonnalité à cette époque : ${JSON.stringify(ctx.temporalPersonality?.evolving ?? {})}\nRelation établie : ${ctx.relationship.initialContext}\n${formatMemorySection(loadRelevantMemories(ctx, message, { maxMemories: 3, maxCharacters: 1000 }))}`;
-          else {
+          let memories: ReturnType<typeof loadRelevantMemories> = [];
+          if (target.contact.kind === "main") {
+            profile = mainPhoneProfile(ctx);
+            memories = loadRelevantMemories(ctx, message, {
+              maxMemories: 3,
+              maxCharacters: 1000,
+            });
+          } else {
             const db = openDatabase();
             try {
               const learned = relevantSecondaryMemories(
@@ -492,26 +487,20 @@ export function createAppServer(
               db.close();
             }
           }
-          const system = `${profile}\n\nCANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
-          const messages: ModelMessage[] = [
-            { role: "system", content: system },
-            ...target.history.flatMap((e) => [
-              ...(e.outgoing
-                ? [{ role: "user" as const, content: e.outgoing }]
-                : []),
-              { role: "assistant" as const, content: e.incoming },
-            ]),
-            { role: "user", content: message },
-          ];
-          while (
-            messages.length > 2 &&
-            estimateMessagesTokens(messages) > CONTEXT_TARGET
-          )
-            messages.splice(1, Math.min(2, messages.length - 2));
-          assertContextFits(messages);
+          const instructions = `CANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir, ni familiarité. Respecte les limites et l'autonomie de chacun. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
+          const { messages, stats } = buildPhoneMessages(
+            profile,
+            instructions,
+            target.history,
+            message,
+            memories,
+            target.contact.kind === "main" ? ctx.dialogueExamples.length : 0,
+          );
           tracker = beginGeneration(
-            "chat",
+            "phone",
             typeof body.model === "string" ? body.model : undefined,
+            stats,
+            { startedAt },
           );
           const stream = await streamMessages(
             messages,
@@ -526,8 +515,14 @@ export function createAppServer(
           function line(value: string) {
             if (!value.trim()) return;
             const chunk = JSON.parse(value) as OllamaStreamChunk;
-            if (chunk.error || chunk.done_reason === "length")
-              throw new Error("SMS incomplet.");
+            if (chunk.error)
+              throw new Error(
+                "Le moteur IA a interrompu le SMS. Aucun échange enregistré ; réessaie.",
+              );
+            if (chunk.done_reason === "length")
+              throw new Error(
+                "Le moteur IA a atteint sa limite de génération. Aucun SMS enregistré ; réessaie ou change de modèle.",
+              );
             if (chunk.message?.content) {
               tracker?.text();
               reply += chunk.message.content;

@@ -7,7 +7,7 @@ export type RunningModel = {
 };
 
 export type GenerationKind =
-  "chat" | "opening" | "memory" | "summary" | "initiative";
+  "chat" | "opening" | "memory" | "summary" | "initiative" | "phone";
 export type ContextBudgetStats = {
   estimatedPromptTokens: number;
   permanentPromptTokens?: number;

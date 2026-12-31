@@ -20,6 +20,9 @@ const { createAppServer } = await import("../server.ts");
 const { updateAutonomy } = await import("../db/autonomy-repository.ts");
 const { listConversationMessagePage } = await import("../db/web-repository.ts");
 const { loadMemoryExtractionContext } = await import("./memory-repository.ts");
+const { readDiagnostics } = await import("../diagnostics/store.ts");
+const { estimateMessagesTokens } = await import("../chat/context-budget.ts");
+const { buildPhoneMessages } = await import("../chat/phone-prompt.ts");
 const ch = saveCharacter({ name: "Milo" });
 const id = startStory(ch.id, {
   title: "Présent",
@@ -184,6 +187,83 @@ test("SMS : réponse incomplète et concurrence sans écriture partielle", async
   assert.equal((await first).status, 200);
   delay = 0;
   assert.equal(listConversationMessagePage(id).messages.length, before + 1);
+});
+test("SMS principal : fiche longue, contexte compact, canal privé et dernier SMS intact", async () => {
+  const long = "Description très détaillée. ".repeat(280);
+  const character = saveCharacter({
+    name: "Alex",
+    description: long,
+    appearance: long,
+    personality: "Observateur",
+    tone: "DIRECT",
+    boundaries: "LIMITE INTACTE",
+    examples: [
+      {
+        situation: long.slice(0, 1800),
+        user: "Bonjour",
+        reply: "EXEMPLE_ORAL",
+      },
+    ],
+  });
+  const story = startStory(character.id, {
+    title: "Longue histoire",
+    personaName: "Sam",
+    personaDescription: long,
+    relationship: "Collègues",
+    initialContext: long,
+    scene: "SCENE_PRIVEE",
+  }).conversationId;
+  saveCharacterMessage(story, character.id, "Dialogue public");
+  const key = `main:${character.id}`;
+  const message = "Salut, tu es libre ?";
+  const response = await post(story, "send", { contactKey: key, message });
+  assert.equal(response.status, 200, await response.clone().text());
+  const prompt = JSON.parse(captured);
+  assert.equal(prompt.at(-1).content, message);
+  assert.ok(estimateMessagesTokens(prompt) < 4000);
+  assert.match(captured, /Observateur/);
+  assert.match(captured, /DIRECT/);
+  assert.match(captured, /LIMITE INTACTE/);
+  assert.doesNotMatch(captured, /EXEMPLE_ORAL|SCENE_PRIVEE|Dialogue public/);
+  assert.equal(readDiagnostics().history[0].kind, "phone");
+  assert.ok(readDiagnostics().history[0].contextBudget?.estimatedPromptTokens);
+  assert.equal(loadConversationContext(story).persona.description, long.trim());
+});
+
+test("SMS : premier échange autorisé sans ouverture orale préalable", async () => {
+  const story = startStory(ch.id, {
+    title: "À distance",
+    personaName: "Nora",
+  }).conversationId;
+  const r = await post(story, "send", {
+    contactKey: `main:${ch.id}`,
+    message: "Tu es là ?",
+  });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal((await r.json()).exchanges[0].outgoing, "Tu es là ?");
+});
+
+test("budget SMS : les plus anciens échanges sont retirés par paire, sans couper le dernier SMS", () => {
+  const history = Array.from({ length: 10 }, (_, i) => ({
+    id: i,
+    contactKey: `main:${ch.id}`,
+    outgoing: `Demande ${i} ` + "texte ".repeat(220),
+    incoming: `Réponse ${i} ` + "texte ".repeat(220),
+    narrativeTime: null,
+    isRead: 1,
+  }));
+  const { messages, stats } = buildPhoneMessages(
+    "Profil",
+    "Réponds au SMS",
+    history,
+    "Dernier SMS exact",
+  );
+  assert.ok(stats.omittedRecentMessages! > 0);
+  assert.ok(stats.estimatedPromptTokens <= 4000);
+  assert.equal(messages[1].role, "user");
+  assert.equal(messages.at(-1)?.content, "Dernier SMS exact");
+  assert.match(messages.at(-2)?.content ?? "", /^Réponse 9 /);
+  assert.equal(history.length, 10);
 });
 test("Initiative SMS : horloge, autonomie, silence, confidentialité, délai et idempotence", async () => {
   const story = startStory(ch.id, {

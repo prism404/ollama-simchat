@@ -20,6 +20,7 @@ const gb = (bytes: number | null) =>
       " Gio";
 const kinds = {
   chat: "Dialogue",
+  phone: "SMS",
   opening: "Ouverture",
   initiative: "Initiative",
   memory: "Souvenirs",
