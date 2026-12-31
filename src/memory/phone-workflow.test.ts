@@ -10,7 +10,7 @@ process.env.CHARACTER_CHAT_DB = join(directory, "test.db");
 execFileSync(process.execPath, ["src/db/init.ts"], { env: process.env });
 const { saveCharacter, startStory } =
   await import("../db/character-repository.ts");
-const { saveCharacterMessage, loadConversationContext } =
+const { saveCharacterMessage, savePersonaMessage, loadConversationContext } =
   await import("../db/chat-repository.ts");
 const { saveSecondaryActor, buildSecondaryTurn } =
   await import("../db/secondary-cast.ts");
@@ -27,6 +27,7 @@ const { buildPhoneMessages, sharedCharacterPrefix } =
 const { buildBudgetedMessages } = await import("../chat/prompt-builder.ts");
 const { getAutonomy } = await import("../db/autonomy-repository.ts");
 const { acceptedPhoneMeeting } = await import("../chat/phone-continuity.ts");
+const { savePhoneExchange } = await import("../db/phone-repository.ts");
 const ch = saveCharacter({ name: "Milo" });
 const id = startStory(ch.id, {
   title: "Présent",
@@ -228,7 +229,8 @@ test("SMS principal : fiche longue, contexte compact, canal privé et dernier SM
   assert.match(captured, /Observateur/);
   assert.match(captured, /DIRECT/);
   assert.match(captured, /LIMITE INTACTE/);
-  assert.doesNotMatch(captured, /EXEMPLE_ORAL|SCENE_PRIVEE|Dialogue public/);
+  assert.doesNotMatch(captured, /EXEMPLE_ORAL|SCENE_PRIVEE/);
+  assert.match(captured, /Dialogue public/);
   assert.equal(readDiagnostics().history[0].kind, "phone");
   assert.ok(readDiagnostics().history[0].contextBudget?.estimatedPromptTokens);
   assert.equal(loadConversationContext(story).persona.description, long.trim());
@@ -303,6 +305,125 @@ test("rendez-vous SMS : échéance explicite seulement, aucune arrivée ou accep
     acceptedPhoneMeeting("On se retrouve au café ?", "Tu es sûre ?"),
     null,
   );
+});
+
+test("retour de SMS vers la scène : arrivée observée, confidentialité, clôture au bon lieu", async () => {
+  const story = startStory(ch.id, {
+    title: "Retrouvailles",
+    personaName: "Nora",
+    storyTime: "2026-10-12T11:45",
+  }).conversationId;
+  const key = `main:${ch.id}`;
+  const persona = loadConversationContext(story).persona.id;
+  savePersonaMessage(story, persona, "*Je pars du bureau sans Milo.*");
+  savePersonaMessage(
+    story,
+    persona,
+    "*SECRET_HORS_CHAMP* (SECRET_PENSEE) **[à: Iris] SECRET_AUTRUI**",
+  );
+  answer = "Oui, je te rejoins.";
+  const response = await post(story, "send", {
+    contactKey: key,
+    message: "On se retrouve au shop de ramen ?",
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.match(captured, /vous êtes séparés/);
+  assert.doesNotMatch(
+    captured,
+    /SECRET_HORS_CHAMP|SECRET_PENSEE|SECRET_AUTRUI/,
+  );
+  const action =
+    "*On s'est finalement rejoint au ramen shop, comme je ne voulais pas que les collègues nous voient ensemble. Je vois alors Milo arriver au ramen shop*";
+  const prompt = buildModelMessages(loadConversationContext(story), action);
+  assert.match(prompt[0].content, /a rejoint le personnage/);
+  assert.match(prompt.at(-1)?.content ?? "", /arriver au ramen shop/);
+  assert.doesNotMatch(prompt.at(-1)?.content ?? "", /collègues/);
+  for (const text of [
+    "(Je vois Milo arriver au ramen shop)",
+    "**Je vois Milo arriver au ramen shop**",
+    "*Je vois Milo arriver demain au ramen shop*",
+    "*Je vois Iris arriver au ramen shop*",
+  ]) {
+    assert.match(
+      buildModelMessages(loadConversationContext(story), text)[0].content,
+      /vous êtes séparés/,
+    );
+  }
+  savePersonaMessage(story, persona, action);
+  assert.equal(getAutonomy(story).threads.length, 0);
+  assert.equal(getAutonomy(story).storyTime, "2026-10-12T11:45");
+  assert.match(
+    buildModelMessages(loadConversationContext(story), "Bonjour")[0].content,
+    /a rejoint le personnage/,
+  );
+  answer = "Réponse privée";
+});
+
+test("archives SMS : rappel ancien ciblé dans les deux canaux et isolation", async () => {
+  const story = startStory(ch.id, {
+    title: "Archives",
+    personaName: "Nora",
+  }).conversationId;
+  const key = `main:${ch.id}`;
+  const actor = saveSecondaryActor(story, { name: "Iris", present: true })
+    .actors[0];
+  const otherKey = `secondary:${actor.id}`;
+  savePhoneExchange(
+    story,
+    key,
+    "Mon aquarium est bleu.",
+    "Je m'en souviendrai : AZUR_UNIQUE",
+    null,
+  );
+  savePhoneExchange(
+    story,
+    otherKey,
+    "Aquarium SECRET_AUTRE_CONTACT",
+    "D'accord",
+    null,
+  );
+  savePhoneExchange(
+    id,
+    key,
+    "Aquarium SECRET_AUTRE_HISTOIRE",
+    "D'accord",
+    null,
+  );
+  for (let i = 0; i < 11; i++)
+    savePhoneExchange(story, key, `Message ordinaire ${i}`, "Compris", null);
+  const before = loadConversationContext(story);
+  assert.doesNotMatch(before.privatePhoneContext, /AZUR_UNIQUE/);
+  const prompt = JSON.stringify(
+    buildBudgetedMessages(before, "Tu te souviens de mon aquarium ?").messages,
+  );
+  assert.match(prompt, /AZUR_UNIQUE/);
+  assert.doesNotMatch(prompt, /SECRET_AUTRE_CONTACT|SECRET_AUTRE_HISTOIRE/);
+  const response = await post(story, "send", {
+    contactKey: key,
+    message: "Et mon aquarium ?",
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.match(captured, /AZUR_UNIQUE/);
+  assert.doesNotMatch(captured, /SECRET_AUTRE_CONTACT|SECRET_AUTRE_HISTOIRE/);
+});
+
+test("annulation SMS : accord explicite et rendez-vous unique", async () => {
+  const story = startStory(ch.id, {
+    title: "Annulation",
+    personaName: "Nora",
+  }).conversationId;
+  const key = `main:${ch.id}`;
+  savePhoneExchange(story, key, "On se retrouve au café ?", "Oui.", null);
+  savePhoneExchange(
+    story,
+    key,
+    "J'annule le rendez-vous.",
+    "Tu es sûre ?",
+    null,
+  );
+  assert.equal(getAutonomy(story).threads.length, 1);
+  savePhoneExchange(story, key, "J'annule le rendez-vous.", "D'accord.", null);
+  assert.equal(getAutonomy(story).threads.length, 0);
 });
 
 test("SMS : premier échange autorisé sans ouverture orale préalable", async () => {

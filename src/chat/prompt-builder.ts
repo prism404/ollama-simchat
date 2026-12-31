@@ -8,6 +8,7 @@ import { FORMAT_INSTRUCTIONS } from "./message-format.ts";
 import { projectHistory, projectTurn } from "./spatial-context.ts";
 import { autonomyPrompt } from "./autonomy.ts";
 import { brief, sharedCharacterPrefix } from "./phone-prompt.ts";
+import { recallPhoneArchive } from "../db/phone-repository.ts";
 import {
   assertContextFits,
   CONTEXT_TARGET,
@@ -373,7 +374,7 @@ export function buildModelMessages(
     newest.state === "apart"
       ? "\n\nPRÉSENCE ACTUELLE : vous êtes séparés. Le persona n’est ni visible ni audible. Ne lui parle pas à voix haute, ne le suis pas sans transition explicite, ne devine pas ses actions hors champ. Poursuis ta propre activité, tes observations ou tes pensées ; un SMS reçu reste accessible. Les anciens lieux et récapitulatifs ne prouvent pas sa présence actuelle."
       : newest.state === "together"
-        ? "\n\nPRÉSENCE ACTUELLE : le persona a rejoint le personnage ; reprends les interactions directes sans inventer ce qui s’est passé durant la séparation."
+        ? "\n\nPRÉSENCE ACTUELLE : le persona a rejoint le personnage ; reprends les interactions directes sans inventer ce qui s’est passé durant la séparation. Une arrivée explicitement observée dans le dernier message prime sur un ancien projet de rendez-vous ou lieu enregistré. Réponds en personnage, pas par un message technique d'information indisponible."
         : "";
   const messages: ModelMessage[] = [
     {
@@ -439,6 +440,36 @@ export function buildBudgetedMessages(
       buildPermanentPrompt({ ...context, dialogueExamples: [] }),
     ) > 2600;
   const originalContext = context;
+  const history = projectHistory(
+    context.recentMessages,
+    context.character.name,
+    context.persona.name,
+    context.spatialSeed,
+  );
+  const query = projectTurn(
+    history.state,
+    newUserMessage,
+    "persona",
+    context.character.name,
+    context.persona.name,
+  ).visible;
+  const archived = query
+    ? recallPhoneArchive(
+        context.conversation.id,
+        `main:${context.character.id}`,
+        query,
+      )
+    : "";
+  if (archived)
+    context = {
+      ...context,
+      privatePhoneContext: [
+        context.privatePhoneContext,
+        `Anciens SMS pertinents (archives, pas des faits validés ni des événements actuels) :\n${archived}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    };
   if (compactProfile) context = compactPermanentContext(context);
   // Select a style example using only permanent data, not the current turn.
   // Otherwise crossing the soft budget changes the cached system prefix.

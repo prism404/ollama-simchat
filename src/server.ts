@@ -96,6 +96,7 @@ import {
   savePhoneExchange,
   reservePhoneInitiative,
   finishPhoneInitiative,
+  recallPhoneArchive,
 } from "./db/phone-repository.ts";
 import {
   buildPhoneMessages,
@@ -493,9 +494,18 @@ export function createAppServer(
             }
           }
           const instructions = `CANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir, ni familiarité. Respecte les limites et l'autonomie de chacun. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}. Le SMS ne fait pas avancer l'heure fictive et ne change pas la présence physique. Si tu viens d'accepter un rendez-vous, confirme le projet ou annonce ton départ ; ne prétends pas être déjà arrivé sans transition narrative établie.\n${target.contact.kind === "main" ? mainPhoneContinuity(ctx) : ""}`;
+          const archived = initiative
+            ? ""
+            : recallPhoneArchive(id, contactKey, message, 10);
           const { messages, stats } = buildPhoneMessages(
             profile,
-            instructions,
+            instructions +
+              (target.observed
+                ? `\nDerniers échanges observés (passés, pas une preuve de présence actuelle) :\n${target.observed}`
+                : "") +
+              (archived
+                ? `\nAnciens SMS pertinents (archives, pas des faits validés) :\n${archived}`
+                : ""),
             target.history,
             message,
             memories,

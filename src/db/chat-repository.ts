@@ -7,7 +7,10 @@ import { readAutonomy, toneObject } from "./autonomy-repository.ts";
 import { RECENT_MESSAGE_LIMIT } from "../chat/context-budget.ts";
 import { projectTurn, type Presence } from "../chat/spatial-context.ts";
 import { mainCastContext } from "./secondary-cast.ts";
-import { phoneContext } from "./phone-repository.ts";
+import {
+  phoneContext,
+  completeObservedSmsMeeting,
+} from "./phone-repository.ts";
 import {
   readPersonalityTimeline,
   resolvePersonality,
@@ -583,6 +586,13 @@ function saveMessage({
         JSON.stringify(metadata),
       );
 
+    if (senderType === "persona")
+      completeObservedSmsMeeting(
+        db,
+        conversationId,
+        content,
+        Number(result.lastInsertRowid),
+      );
     db.exec("COMMIT");
 
     return {

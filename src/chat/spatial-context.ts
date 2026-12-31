@@ -22,6 +22,7 @@ function movement(
   if (/\b(?:ne|pas|jamais|si|vais|allais|voudrais|pourrais)\b/u.test(text))
     return null;
   if (sender === "persona") {
+    if (observedArrival(text, character)) return "together";
     if (/^je\s+te\s+(?:rejoins|retrouve)\b/u.test(text)) return "together";
     if (
       /^je\s+(?:rejoins|retrouve|m'approche de|reviens auprès de)\s+/u.test(
@@ -63,6 +64,26 @@ function movement(
   return null;
 }
 
+/** An explicit observation, never a thought, prediction or SMS. */
+export function observedArrival(text: string, character: string) {
+  if (
+    /\b(?:pas|jamais|si|demain|bientôt|plus tard|peut-être)\b/u.test(
+      normalized(text),
+    )
+  )
+    return null;
+  const name = normalized(character).split(/\s+/).filter(Boolean);
+  if (!name.length) return null;
+  const match = normalized(text).match(
+    /^je (?:vois|aperçois|remarque) (?:alors |enfin )?([\p{L}\p{N}-]+(?: [\p{L}\p{N}-]+)?) (?:arriver|entrer|me rejoindre)(?:\s+([^.!?;]+))?\s*[.!?]?$/u,
+  );
+  if (!match || ![name.join(" "), ...name].includes(match[1])) return null;
+  const place = match[2]?.trim() ?? "";
+  if (place && !/^(?:au|aux|à|chez|dans|devant|sur)\s+[^,]+$/u.test(place))
+    return null;
+  return { place };
+}
+
 export function projectTurn(
   state: Presence,
   content: string,
@@ -74,6 +95,22 @@ export function projectTurn(
     return { state, visible: content };
   const visible: string[] = [];
   for (const part of parseMessage(content)) {
+    // A long action may contain private intentions before an explicit arrival.
+    // Only the observation, not the preceding off-screen clauses, is exposed.
+    const arrival =
+      sender === "persona" && part.kind === "action"
+        ? part.text
+            .split(/(?<=[.!?;])\s+/u)
+            .map((s) => observedArrival(s.trim(), character))
+            .find(Boolean)
+        : null;
+    if (arrival) {
+      state = "together";
+      visible.push(
+        `*Le persona voit le personnage arriver${arrival.place ? ` ${arrival.place}` : ""}. Ils sont de nouveau ensemble.*`,
+      );
+      continue;
+    }
     const transition =
       part.kind === "action"
         ? movement(normalized(part.text.trim()), character, persona, sender)

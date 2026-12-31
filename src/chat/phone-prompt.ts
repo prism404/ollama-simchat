@@ -3,6 +3,8 @@ import type { RelevantMemory } from "../memory/memory-types.ts";
 import { formatMemorySection } from "../memory/memory-retrieval.ts";
 import type { PhoneExchange } from "./phone-types.ts";
 import type { ModelMessage } from "./prompt-builder.ts";
+import { projectHistory } from "./spatial-context.ts";
+import { sharedSceneText } from "./message-format.ts";
 import {
   assertContextFits,
   contextLengthFor,
@@ -50,6 +52,25 @@ export function mainPhoneProfile(ctx: ConversationContext) {
 }
 
 export function mainPhoneContinuity(ctx: ConversationContext) {
+  const history = projectHistory(
+    ctx.recentMessages,
+    ctx.character.name,
+    ctx.persona.name,
+    ctx.spatialSeed,
+  );
+  const observed = ctx.recentMessages
+    .filter((m) => m.sender_type === "persona" || m.sender_type === "character")
+    .map((m) => ({
+      sender: m.sender_type,
+      text: sharedSceneText(history.visible.get(m.sequence_number) ?? ""),
+    }))
+    .filter((m) => m.text)
+    .slice(-3)
+    .map(
+      (m) =>
+        `${m.sender === "persona" ? "Persona" : "Toi"} : ${brief(m.text, 180)}`,
+    )
+    .join("\n");
   return [
     `Personnalité évolutive à cette époque : ${brief(ctx.temporalPersonality?.evolving ?? [], 1800)}`,
     `Relation : ${brief(ctx.relationship.label, 750)} — ${brief(ctx.relationship.initialContext, 750)}`,
@@ -57,6 +78,20 @@ export function mainPhoneContinuity(ctx: ConversationContext) {
     ctx.temporalPersonality?.sceneNuances
       ? `Nuances de cette époque : ${brief(ctx.temporalPersonality.sceneNuances, 450)}`
       : "",
+    history.state === "apart"
+      ? "Présence : vous êtes séparés ; tu ne vois pas le persona."
+      : history.state === "together"
+        ? "Dernière présence établie : ensemble."
+        : "Présence actuelle non confirmée.",
+    observed
+      ? `Derniers échanges narratifs connus (passés, pas des SMS ni une preuve de présence actuelle) :\n${observed}`
+      : "",
+    ...ctx.autonomy.threads
+      .slice(0, 2)
+      .map(
+        (t) =>
+          `Engagement ouvert : ${brief(t.title, 100)}${t.due ? ` ; échéance ${t.due}` : ""}. Pas encore réalisé.`,
+      ),
   ]
     .filter(Boolean)
     .join("\n");

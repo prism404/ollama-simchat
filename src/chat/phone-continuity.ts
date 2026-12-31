@@ -77,3 +77,15 @@ export function guardPrematureArrival(
     return "Je te rejoins, je te préviens quand j'arrive.";
   return reply;
 }
+
+export function explicitMeetingCancellation(
+  outgoing: string,
+  incoming: string,
+) {
+  const cancelled =
+    /^(?:j'annule (?:le|notre) rendez-vous|annulons (?:le|notre) rendez-vous)[.! ]*$/u;
+  const agreed = /^(?:oui|ok|d'accord|bien sûr|ça marche)[.! ]*$/u;
+  return (
+    cancelled.test(normalize(outgoing)) && agreed.test(normalize(incoming))
+  );
+}

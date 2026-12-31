@@ -4,7 +4,13 @@ import { MemoryWorkflowError } from "../memory/memory-types.ts";
 
 import type { PhoneContact, PhoneExchange } from "../chat/phone-types.ts";
 import { dueBetween, type AutonomyContext } from "../chat/autonomy.ts";
-import { acceptedPhoneMeeting } from "../chat/phone-continuity.ts";
+import {
+  acceptedPhoneMeeting,
+  explicitMeetingCancellation,
+} from "../chat/phone-continuity.ts";
+import { observedArrival } from "../chat/spatial-context.ts";
+import { parseMessage, sharedSceneText } from "../chat/message-format.ts";
+import { witnessedSql } from "../memory/secondary-learning.ts";
 
 export function readPhoneHistory(
   db: DatabaseSync,
@@ -31,6 +37,111 @@ export function phoneContext(db: DatabaseSync, id: number, key: string) {
       return items;
     }, [])
     .join("\n");
+}
+
+// Recall actual private correspondence, not inferred or validated facts.
+// The indexed conversation/contact scope is applied before searching old text.
+export function archivedPhoneContext(
+  db: DatabaseSync,
+  id: number,
+  key: string,
+  query: string,
+  recentLimit = 6,
+) {
+  const stop = new Set(
+    "avec dans pour comme cette quand comment pourquoi alors encore aussi mais nous vous elles leurs notre votre suis sont était être avoir aller bien plus tout tous elle cela salut bonjour merci vraiment peux veut veux".split(
+      " ",
+    ),
+  );
+  const terms = [
+    ...new Set(
+      (
+        query.toLocaleLowerCase("fr").match(/[\p{L}\p{N}]{4,40}/gu) ?? []
+      ).filter((t) => !stop.has(t)),
+    ),
+  ].slice(0, 5);
+  if (!terms.length) return "";
+  const recent = readPhoneHistory(db, id, key, recentLimit);
+  if (recent.length < recentLimit) return "";
+  const rows = db
+    .prepare(
+      `SELECT outgoing,incoming,narrative_time AS time FROM phone_exchanges WHERE conversation_id=? AND contact_key=? AND id<? AND (${terms.map(() => "instr(lower(outgoing || ' ' || incoming),?)>0").join(" OR ")}) ORDER BY id DESC LIMIT 2`,
+    )
+    .all(id, key, recent[0].id, ...terms);
+  return rows
+    .reverse()
+    .map(
+      (r) =>
+        `${r.time ? `[${r.time}] ` : ""}Persona : ${String(r.outgoing).slice(0, 150)}\nToi : ${String(r.incoming).slice(0, 200)}`,
+    )
+    .join("\n");
+}
+
+export function recallPhoneArchive(
+  id: number,
+  key: string,
+  query: string,
+  recentLimit = 6,
+) {
+  const db = openDatabase();
+  try {
+    return archivedPhoneContext(db, id, key, query, recentLimit);
+  } finally {
+    db.close();
+  }
+}
+
+function activeSmsMeetings(db: DatabaseSync, id: number) {
+  return db
+    .prepare(
+      `SELECT t.id,json_extract(t.trigger_conditions_json,'$.smsMeeting') AS location FROM story_threads t JOIN messages m ON m.id=t.source_message_id WHERE m.conversation_id=? AND t.status IN ('open','announced','in_progress') AND json_valid(t.trigger_conditions_json) AND json_extract(t.trigger_conditions_json,'$.smsMeeting') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM messages c WHERE c.supersedes_message_id=m.id)`,
+    )
+    .all(id);
+}
+
+function meetingPlaceKey(value: string) {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase("fr")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(
+      (word) =>
+        word &&
+        !["au", "aux", "à", "le", "la", "les", "de", "du", "des"].includes(
+          word,
+        ),
+    )
+    .sort()
+    .join(" ");
+}
+
+export function completeObservedSmsMeeting(
+  db: DatabaseSync,
+  id: number,
+  content: string,
+  messageId: number,
+) {
+  const meetings = activeSmsMeetings(db, id);
+  if (!meetings.length) return;
+  const subject = scope(db, id);
+  const name = String(subject.flashbackName ?? subject.name);
+  const places = parseMessage(content)
+    .filter((p) => p.kind === "action")
+    .flatMap((p) => p.text.split(/(?<=[.!?;])\s+/u))
+    .map((s) => observedArrival(s.trim(), name)?.place)
+    .filter(Boolean);
+  const matching = meetings.filter((m) =>
+    places.some(
+      (p) =>
+        p &&
+        meetingPlaceKey(p) &&
+        meetingPlaceKey(p) === meetingPlaceKey(String(m.location)),
+    ),
+  );
+  if (matching.length === 1)
+    db.prepare(
+      "UPDATE story_threads SET status='completed',resolved_message_id=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?",
+    ).run(messageId, matching[0].id!);
 }
 function scope(db: DatabaseSync, id: number, write = false) {
   const row = db
@@ -124,6 +235,25 @@ export function getPhoneTarget(id: number, key: string) {
             )
             .get(id, contact.actorId)
         : null,
+      observed: contact.actorId
+        ? db
+            .prepare(
+              `SELECT sender_type,content,metadata_json FROM messages m WHERE conversation_id=? AND ${witnessedSql} AND (sender_type IN ('persona','character') OR (sender_type='narrator' AND json_valid(metadata_json) AND json_extract(metadata_json,'$.kind')='secondary_dialogue')) ORDER BY sequence_number DESC LIMIT 6`,
+            )
+            .all(id, contact.actorId)
+            .reverse()
+            .map((r) => ({
+              sender: r.sender_type,
+              text: sharedSceneText(String(r.content)),
+            }))
+            .filter((r) => r.text)
+            .slice(-3)
+            .map(
+              (r) =>
+                `${r.sender === "persona" ? "Persona" : r.sender === "character" ? "Personnage principal" : "Intervention secondaire"} : ${r.text.slice(0, 180)}`,
+            )
+            .join("\n")
+        : "",
     };
   } finally {
     db.close();
@@ -158,6 +288,16 @@ export function savePhoneExchange(
       contact.kind === "main"
         ? acceptedPhoneMeeting(outgoing, incoming, time ?? "")
         : null;
+    if (
+      contact.kind === "main" &&
+      explicitMeetingCancellation(outgoing, incoming)
+    ) {
+      const meetings = activeSmsMeetings(db, id);
+      if (meetings.length === 1)
+        db.prepare(
+          "UPDATE story_threads SET status='cancelled',resolved_message_id=?,resolved_at=CURRENT_TIMESTAMP WHERE id=?",
+        ).run(trace.lastInsertRowid, meetings[0].id!);
+    }
     if (meeting) {
       const story = db
         .prepare("SELECT story_id FROM conversations WHERE id=?")

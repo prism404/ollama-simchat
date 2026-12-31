@@ -4,7 +4,7 @@
 - `npm run db:check` : intégrité SQLite et clés étrangères ; utiliser une base temporaire pour les tests qui écrivent.
 - Tests ciblés : `node --test src/memory/<fichier>.test.ts` ou `npm run test:launcher` selon la tâche.
 - UI : vérifier les interactions réelles si possible, les thèmes, responsive, clavier, focus, mouvement réduit, génération lente et reprise. Préciser si moteur simulé ou réel ; ne jamais utiliser les données privées.
-- Dernière référence : 147 tests, format, typecheck et build ; moteur simulé : préfixe commun, budget dialogue, rendez-vous SMS et heure explicite, garde contre arrivée prématurée, séparation et isolation. Avatar du contact principal réutilisé côté React ; rendu et performances réelles Windows à confirmer.
+- Dernière référence : 150 tests, format, typecheck et build ; moteur simulé : continuité SMS/dialogue, rappel lexical d'anciens échanges isolés, arrivée observée sans révéler les intentions privées, clôture au lieu correspondant et annulation explicite. Performances et qualité IA réelles Windows à confirmer.
 
 Les validations historiques restent dans Git. Ne conserver ici que les contrôles utiles et la dernière référence ; les détails des résultats nouveaux sont dans les commits ou la réponse de livraison.
 
