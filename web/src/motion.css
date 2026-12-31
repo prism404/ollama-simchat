@@ -147,7 +147,8 @@
   pointer-events: none;
   opacity: 0;
   background: #91a52d;
-  clip-path: polygon(55% 0, 100% 0, 45% 100%, 0 100%);
+  width: calc(var(--sidebar-nav-slant) + 4px);
+  clip-path: polygon(var(--sidebar-nav-slant) 0, 100% 0, 4px 100%, 0 100%);
 }
 .sidebar .nav-item.active {
   animation: motion-selection var(--motion-editorial) var(--motion-ease) both;

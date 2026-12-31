@@ -4,6 +4,7 @@
   background: var(--canvas);
 }
 .sidebar {
+  --sidebar-nav-slant: 8px;
   background:
     linear-gradient(
       145deg,
@@ -31,9 +32,9 @@
   align-items: center;
   gap: 8px;
   font-size: 25px;
-  font-weight: 950;
+  font-weight: 700;
   font-style: italic;
-  letter-spacing: -0.07em;
+  letter-spacing: -0.025em;
   color: white;
   white-space: nowrap;
   margin: 0;
@@ -67,7 +68,12 @@
   background: var(--citrus);
   color: var(--ink);
   border-color: transparent;
-  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  clip-path: polygon(
+    var(--sidebar-nav-slant) 0,
+    100% 0,
+    calc(100% - var(--sidebar-nav-slant)) 100%,
+    0 100%
+  );
   font-weight: 850;
   font-style: italic;
 }
@@ -91,7 +97,9 @@
 .sidebar .person-link:focus-visible {
   outline: 2px solid var(--citrus);
   outline-offset: -3px;
-  clip-path: none;
+}
+.sidebar .nav-item.active:focus-visible {
+  outline-color: var(--ink);
 }
 .sidebar .count {
   background: var(--citrus);

@@ -125,7 +125,6 @@ export function useSidebarIndicator(
       Object.assign(indicator.style, {
         left: `${left}px`,
         top: `${top}px`,
-        width: "5px",
         height: `${rect.height}px`,
         opacity: "1",
       });

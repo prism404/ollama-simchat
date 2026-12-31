@@ -2,7 +2,7 @@
 
 ## Identité
 
-Monochrome & Citrus : graphite #191919, citron #D7EF45, fond clair #F4F4F4, blanc, gris et lavande #E6DDFA pour le passé. Logo Fragments. Personnel, immersif, inspiré de Persona 5 Royal (énergie graphique), visual novel (portrait) et chatbot IA (lecture), sans reproduction d'assets. Thème sombre par défaut, clair disponible.
+Monochrome & Citrus : graphite #191919, citron #D7EF45, fond clair #F4F4F4, blanc, gris et lavande #E6DDFA pour le passé. Logo Fragments, wordmark italique de graisse 700 avec espacement modéré. Personnel, immersif, inspiré de Persona 5 Royal (énergie graphique), visual novel (portrait) et chatbot IA (lecture), sans reproduction d'assets. Thème sombre par défaut, clair disponible.
 
 Source des valeurs : `web/src/tokens.css` ; CSS existant (`graphic-theme.css`, `interface.css`, `motion.css`, etc.). Inter/Segoe UI/Arial ; corps narratif 15–16 px, interligne 1,65–1,75 ; grille 4–32 px. Accents obliques réservés aux actions et repères. Texte graphite sur Citrus/lavande ; contraste et focus visibles dans les deux thèmes.
 
@@ -17,6 +17,6 @@ Source des valeurs : `web/src/tokens.css` ; CSS existant (`graphic-theme.css`, `
 
 ## Mouvement et recette
 
-CSS + Motion + GSAP existants. Révélations obliques, cartes échelonnées, survols internes sans déplacement des zones de clic ; pas de flash blanc, pas de Three.js. Animation des nouveaux messages une seule fois, jamais par token ni au rechargement. Intensités Cinématique/Minimal/Désactivé ; respect du mouvement réduit sauf dérogation locale explicite, Désactivé prioritaire. Motion Lab pour les essais.
+CSS + Motion + GSAP existants. Révélations obliques, cartes échelonnées, survols internes sans déplacement des zones de clic, repère de navigation aligné sur la découpe oblique ; pas de flash blanc, pas de Three.js. Animation des nouveaux messages une seule fois, jamais par token ni au rechargement. Intensités Cinématique/Minimal/Désactivé ; respect du mouvement réduit sauf dérogation locale explicite, Désactivé prioritaire. Motion Lab pour les essais.
 
 Contrôler clavier, focus, contrastes, responsive (1440/1280/390 px selon portée), navigation pendant streaming, brouillons, erreurs et absence de débordements. Utiliser des données fictives.
