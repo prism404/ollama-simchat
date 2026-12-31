@@ -1997,7 +1997,7 @@ function App() {
                 {displayedMessages.map((m) => (
                   <article
                     key={m.id}
-                    className={`message ${m.senderType}`}
+                    className={`message ${m.senderType}${m.phoneContactKey ? " phone-trace-message" : ""}`}
                     data-live-message={
                       m.id < 0
                         ? `${m.senderType === "persona" ? "outgoing" : "reply"}-${m.id}`

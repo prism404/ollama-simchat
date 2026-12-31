@@ -229,6 +229,13 @@
   padding: 12px;
   box-shadow: 0 8px 24px #0005;
 }
+.chat-view .message.phone-trace-message {
+  margin-inline: auto 0;
+}
+.phone-trace-message .sender {
+  justify-content: flex-end;
+  text-align: right;
+}
 .phone-trace {
   display: inline-flex;
   align-items: center;

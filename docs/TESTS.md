@@ -7,3 +7,5 @@
 - Dernière référence : 147 tests, format, typecheck et build ; moteur simulé : préfixe commun, budget dialogue, rendez-vous SMS et heure explicite, garde contre arrivée prématurée, séparation et isolation. Avatar du contact principal réutilisé côté React ; rendu et performances réelles Windows à confirmer.
 
 Les validations historiques restent dans Git. Ne conserver ici que les contrôles utiles et la dernière référence ; les détails des résultats nouveaux sont dans les commits ou la réponse de livraison.
+
+- Traces SMS à droite : `npm run verify` (147 tests) ; contrôle CSS dans Chromium sur contenu fictif, 1440 et 390 px, thèmes clair et sombre, narration ordinaire toujours centrée.
