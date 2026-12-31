@@ -436,7 +436,9 @@ export function Characters({
     </label>
   );
   return (
-    <section className="character-panel">
+    <section
+      className={`character-panel${mode === "list" ? " character-directory" : ""}`}
+    >
       {error && (
         <div className="error" role="alert">
           {error}
@@ -447,39 +449,46 @@ export function Characters({
           {headerActions
             ? createPortal(directoryActions, headerActions)
             : directoryActions}
-          <div className="casting-toolbar">
-            <input
-              type="search"
-              aria-label="Rechercher dans le casting"
-              placeholder="Rechercher un personnage…"
-              value={directoryQuery}
-              onChange={(e) => setDirectoryQuery(e.target.value)}
-            />
-            <select
-              aria-label="Trier les personnages"
-              value={directorySort}
-              onChange={(e) => setDirectorySort(e.target.value)}
-            >
-              <option value="recent">Récents</option>
-              <option value="name">Nom A–Z</option>
-            </select>
-            <div className="casting-switch" aria-label="Mode d’affichage">
-              <button
-                type="button"
-                aria-pressed={directoryMode === "casting"}
-                onClick={() => setDirectoryMode("casting")}
-              >
-                Casting
-              </button>
-              <button
-                type="button"
-                aria-pressed={directoryMode === "collection"}
-                onClick={() => setDirectoryMode("collection")}
-              >
-                Collection
-              </button>
-            </div>
-          </div>
+          {(characters.length > 1 ||
+            directoryQuery ||
+            directoryMode === "collection") && (
+            <details className="casting-tools">
+              <summary>Recherche et affichage</summary>
+              <div className="casting-toolbar">
+                <input
+                  type="search"
+                  aria-label="Rechercher dans le casting"
+                  placeholder="Rechercher un personnage…"
+                  value={directoryQuery}
+                  onChange={(e) => setDirectoryQuery(e.target.value)}
+                />
+                <select
+                  aria-label="Trier les personnages"
+                  value={directorySort}
+                  onChange={(e) => setDirectorySort(e.target.value)}
+                >
+                  <option value="recent">Récents</option>
+                  <option value="name">Nom A–Z</option>
+                </select>
+                <div className="casting-switch" aria-label="Mode d’affichage">
+                  <button
+                    type="button"
+                    aria-pressed={directoryMode === "casting"}
+                    onClick={() => setDirectoryMode("casting")}
+                  >
+                    Casting
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={directoryMode === "collection"}
+                    onClick={() => setDirectoryMode("collection")}
+                  >
+                    Collection
+                  </button>
+                </div>
+              </div>
+            </details>
+          )}
           {directoryMode === "casting" && featured && (
             <CastingHero
               name={featured.name}

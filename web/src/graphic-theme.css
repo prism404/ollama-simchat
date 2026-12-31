@@ -500,6 +500,46 @@
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
+.workspace-view > .character-directory {
+  max-width: none;
+  padding-top: 0;
+}
+.character-directory .casting-hero {
+  grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
+  min-height: 210px;
+  margin-bottom: 12px;
+}
+.character-directory .casting-portrait {
+  min-height: 210px;
+}
+.character-directory .casting-copy {
+  padding: 16px 24px 16px 12px;
+}
+.character-directory .casting-copy h2 {
+  font-size: clamp(26px, 3vw, 40px);
+  margin-bottom: 6px;
+}
+.character-directory .casting-copy p {
+  -webkit-line-clamp: 2;
+  margin-bottom: 8px;
+}
+.character-directory .casting-context {
+  padding-top: 6px;
+  margin-bottom: 8px;
+}
+.casting-tools {
+  margin-bottom: 10px;
+}
+.casting-tools summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 4px 0;
+}
+.casting-tools .casting-toolbar {
+  margin: 8px 0 0;
+}
 .casting-toolbar input {
   flex: 1 1 180px;
   min-width: 0;
@@ -934,6 +974,16 @@
   }
   .casting-copy h2 {
     font-size: 31px;
+  }
+  .character-directory .casting-hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .character-directory .casting-portrait {
+    min-height: 160px;
+  }
+  .character-directory .casting-copy {
+    padding: 12px 15px;
   }
   .editorial-grid,
   .editorial-grid.collection-grid {
