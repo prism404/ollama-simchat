@@ -97,7 +97,12 @@ import {
   reservePhoneInitiative,
   finishPhoneInitiative,
 } from "./db/phone-repository.ts";
-import { buildPhoneMessages, mainPhoneProfile } from "./chat/phone-prompt.ts";
+import {
+  buildPhoneMessages,
+  mainPhoneProfile,
+  mainPhoneContinuity,
+} from "./chat/phone-prompt.ts";
+import { guardPrematureArrival } from "./chat/phone-continuity.ts";
 import { relevantSecondaryMemories } from "./memory/secondary-learning.ts";
 import { repeatsRecentReply } from "./chat/repetition.ts";
 import { proposeMemories } from "./memory/memory-extractor.ts";
@@ -487,7 +492,7 @@ export function createAppServer(
               db.close();
             }
           }
-          const instructions = `CANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir, ni familiarité. Respecte les limites et l'autonomie de chacun. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}.`;
+          const instructions = `CANAL SMS PRIVÉ : ${initiative ? `Après un saut temporel confirmé, tu peux prendre l'initiative d'écrire à ${ctx.persona.name}. Si aucune raison naturelle ne le justifie, réponds exactement AUCUN_SMS. Ne répète pas un SMS précédent. Engagements ouverts dont l'échéance vient d'être atteinte (pas nécessairement réalisés) : ${JSON.stringify(commitments)}.` : `Réponds uniquement au SMS de ${ctx.persona.name}.`} En français naturel, 1 à 3 phrases courtes, texte du SMS uniquement, sans action, pensée, guillemets ni autre personnage. Tu peux être ailleurs ; tu ne vois pas la scène du persona à distance. N'invente ni situation, ni souvenir, ni familiarité. Respecte les limites et l'autonomie de chacun. Date fictive : ${ctx.autonomy.storyTime || "non précisée"}. Le SMS ne fait pas avancer l'heure fictive et ne change pas la présence physique. Si tu viens d'accepter un rendez-vous, confirme le projet ou annonce ton départ ; ne prétends pas être déjà arrivé sans transition narrative établie.\n${target.contact.kind === "main" ? mainPhoneContinuity(ctx) : ""}`;
           const { messages, stats } = buildPhoneMessages(
             profile,
             instructions,
@@ -560,7 +565,12 @@ export function createAppServer(
             id,
             contactKey,
             initiative ? "" : message,
-            reply.trim(),
+            guardPrematureArrival(
+              reply.trim(),
+              target.history,
+              ctx.autonomy.storyTime,
+              message,
+            ),
             ctx.autonomy.storyTime || null,
             reservedMarker,
           );

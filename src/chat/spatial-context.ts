@@ -48,6 +48,13 @@ function movement(
   } else if (
     sender === "character" &&
     mentions(text.split(/\s+/).slice(0, 3).join(" "), character) &&
+    /^(?:[\p{L}\p{N}-]+\s+){1,2}(?:rejoint|retrouve)\s+/u.test(text) &&
+    mentions(text, persona)
+  ) {
+    return "together";
+  } else if (
+    sender === "character" &&
+    mentions(text.split(/\s+/).slice(0, 3).join(" "), character) &&
     /\b(?:quitte|sort de|part de|part du)\b/u.test(text) &&
     /\bsans\b/u.test(text) &&
     mentions(text.split(/\bsans\b/u).at(-1) ?? "", persona)

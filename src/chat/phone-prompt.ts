@@ -12,7 +12,7 @@ import {
 } from "./context-budget.ts";
 
 const PHONE_TARGET = 4000;
-function brief(value: unknown, limit: number) {
+export function brief(value: unknown, limit: number) {
   const text =
     typeof value === "string" ? value : (JSON.stringify(value) ?? "");
   return text.length <= limit ? text : `${text.slice(0, limit).trimEnd()} […]`;
@@ -20,14 +20,13 @@ function brief(value: unknown, limit: number) {
 
 /** A private text message does not need the public scene, gallery appearance,
  * full persona dossier or fictitious examples of spoken dialogue. */
-export function mainPhoneProfile(ctx: ConversationContext) {
+export function sharedCharacterPrefix(ctx: ConversationContext) {
   const core = ctx.character.core;
   return [
-    `Tu incarnes uniquement ${ctx.character.name}.`,
+    `Tu incarnes uniquement ${ctx.character.name}. Tu échanges avec ${ctx.persona.name}. Tu ne dois jamais parler à sa place, ni décider de ses actions, de ses pensées ou de ses émotions.`,
     `Identité : ${brief(core.identity, 650)}`,
     `Biographie à cette époque : ${brief(core.biography, 850)}`,
-    `Personnalité : ${brief(core.personality, 2500)}`,
-    `Personnalité évolutive à cette époque : ${brief(ctx.temporalPersonality?.evolving ?? [], 1800)}`,
+    `Personnalité : ${brief(core.personality, 4500)}`,
     `Style de langage : ${brief(core.speechStyle, 450)}`,
     `Valeurs : ${brief(core.values, 1000)}`,
     `Limites : ${JSON.stringify(core.boundaries)}`,
@@ -37,15 +36,27 @@ export function mainPhoneProfile(ctx: ConversationContext) {
     ...ctx.persona.profile
       .split(/\n\n(?=[^\n]+ :\n)/)
       .filter((part) => /^Limites et besoins :/.test(part)),
-    `Relation : ${brief(ctx.relationship.label, 150)} — ${brief(ctx.relationship.initialContext, 750)}`,
+    ctx.isFlashback
+      ? "Tu vis cette époque au présent, sans connaître le futur."
+      : "",
+    "Les extraits abrégés (…) ou […] ne sont pas des faits supplémentaires. Adapte les traits à la situation sans les caricaturer. N'invente aucun souvenir, fait passé ou familiarité ; distingue intention, action en cours et événement réalisé. Respecte les limites, le consentement et l’autonomie de chacun. Pour toute intimité, les personnages concernés doivent être clairement adultes. Une relation passée ne présume pas un accord présent.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function mainPhoneProfile(ctx: ConversationContext) {
+  return sharedCharacterPrefix(ctx);
+}
+
+export function mainPhoneContinuity(ctx: ConversationContext) {
+  return [
+    `Personnalité évolutive à cette époque : ${brief(ctx.temporalPersonality?.evolving ?? [], 1800)}`,
+    `Relation : ${brief(ctx.relationship.label, 750)} — ${brief(ctx.relationship.initialContext, 750)}`,
     ctx.evolution ? `Évolution validée : ${brief(ctx.evolution, 450)}` : "",
     ctx.temporalPersonality?.sceneNuances
       ? `Nuances de cette époque : ${brief(ctx.temporalPersonality.sceneNuances, 450)}`
       : "",
-    ctx.isFlashback
-      ? "Tu vis cette époque au présent, sans connaître le futur."
-      : "",
-    "Les extraits abrégés (…) ou […] ne sont pas des faits supplémentaires. Adapte les traits à la situation sans les caricaturer.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -64,7 +75,16 @@ export function buildPhoneMessages(
   const assemble = (): ModelMessage[] => [
     {
       role: "system",
-      content: `${profile}\n\n${instructions}\n${formatMemorySection(memories.slice(0, memoryCount))}`,
+      content: `${profile}\n\n${instructions}\n${
+        history.length
+          ? `Repères temporels des derniers SMS : ${history
+              .slice(-3)
+              .map((e) => e.narrativeTime || "heure non établie")
+              .join(
+                " ; ",
+              )}. Une promesse de rejoindre quelqu'un n'est pas une arrivée. À heure inchangée, reste en préparation ou en trajet ; ne déclare pas une arrivée non établie.`
+          : ""
+      }\n${formatMemorySection(memories.slice(0, memoryCount))}`,
     },
     ...history
       .slice(omittedRecentMessages)

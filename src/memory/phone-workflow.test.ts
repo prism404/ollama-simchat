@@ -22,7 +22,11 @@ const { listConversationMessagePage } = await import("../db/web-repository.ts");
 const { loadMemoryExtractionContext } = await import("./memory-repository.ts");
 const { readDiagnostics } = await import("../diagnostics/store.ts");
 const { estimateMessagesTokens } = await import("../chat/context-budget.ts");
-const { buildPhoneMessages } = await import("../chat/phone-prompt.ts");
+const { buildPhoneMessages, sharedCharacterPrefix } =
+  await import("../chat/phone-prompt.ts");
+const { buildBudgetedMessages } = await import("../chat/prompt-builder.ts");
+const { getAutonomy } = await import("../db/autonomy-repository.ts");
+const { acceptedPhoneMeeting } = await import("../chat/phone-continuity.ts");
 const ch = saveCharacter({ name: "Milo" });
 const id = startStory(ch.id, {
   title: "Présent",
@@ -228,6 +232,77 @@ test("SMS principal : fiche longue, contexte compact, canal privé et dernier SM
   assert.equal(readDiagnostics().history[0].kind, "phone");
   assert.ok(readDiagnostics().history[0].contextBudget?.estimatedPromptTokens);
   assert.equal(loadConversationContext(story).persona.description, long.trim());
+  const ctx = loadConversationContext(story);
+  const prefix = sharedCharacterPrefix(ctx);
+  assert.ok(prompt[0].content.startsWith(prefix + "\n\n"));
+  const dialogue = buildBudgetedMessages(ctx, "Bonjour");
+  assert.ok(dialogue.messages[0].content.startsWith(prefix + "\n\n"));
+  assert.ok(dialogue.stats.estimatedPromptTokens < 6000);
+});
+
+test("SMS rendez-vous : engagement privé, arrivée prématurée corrigée, horloge stable et agenda isolé", async () => {
+  const story = startStory(ch.id, {
+    title: "Rendez-vous",
+    personaName: "Nora",
+    storyTime: "2026-10-12T11:45",
+  }).conversationId;
+  const key = `main:${ch.id}`;
+  const send = async (message: string) => {
+    const r = await post(story, "send", { contactKey: key, message });
+    assert.equal(r.status, 200, await r.clone().text());
+    return r.json();
+  };
+  answer = "Oui, je te rejoins.";
+  await send("On se retrouve au café ?");
+  assert.equal(getAutonomy(story).threads.length, 1);
+  assert.equal(getAutonomy(story).threads[0].status, "announced");
+  assert.equal(getAutonomy(story).threads[0].due, null);
+  answer = "Bien sûr, j'y suis.";
+  const next = await send("OK, je t'attends !");
+  assert.equal(
+    next.exchanges.at(-1).incoming,
+    "Je te rejoins, je te préviens quand j'arrive.",
+  );
+  assert.equal(getAutonomy(story).storyTime, "2026-10-12T11:45");
+  assert.equal(getAutonomy(story).threads.length, 1);
+  assert.match(
+    buildModelMessages(loadConversationContext(story), "Salut")[0].content,
+    /Rendez-vous au café/,
+  );
+  assert.doesNotMatch(
+    buildModelMessages(loadConversationContext(id), "Salut")[0].content,
+    /Rendez-vous au café/,
+  );
+  answer = "Réponse privée";
+});
+
+test("rendez-vous SMS : échéance explicite seulement, aucune arrivée ou acceptation supposée", () => {
+  assert.equal(
+    acceptedPhoneMeeting(
+      "On se retrouve au café ?",
+      "Oui, j'arrive dans 10 minutes.",
+      "2026-10-12T11:45",
+    )?.due,
+    "2026-10-12T11:55",
+  );
+  assert.equal(
+    acceptedPhoneMeeting(
+      "On se retrouve au café ?",
+      "Oui, j'arrive dans 10 minutes.",
+    )?.due,
+    null,
+  );
+  assert.equal(
+    acceptedPhoneMeeting(
+      "On se retrouve au café ?",
+      "Oui, mais pas maintenant.",
+    ),
+    null,
+  );
+  assert.equal(
+    acceptedPhoneMeeting("On se retrouve au café ?", "Tu es sûre ?"),
+    null,
+  );
 });
 
 test("SMS : premier échange autorisé sans ouverture orale préalable", async () => {

@@ -4,6 +4,7 @@ import { MemoryWorkflowError } from "../memory/memory-types.ts";
 
 import type { PhoneContact, PhoneExchange } from "../chat/phone-types.ts";
 import { dueBetween, type AutonomyContext } from "../chat/autonomy.ts";
+import { acceptedPhoneMeeting } from "../chat/phone-continuity.ts";
 
 export function readPhoneHistory(
   db: DatabaseSync,
@@ -22,7 +23,7 @@ export function phoneContext(db: DatabaseSync, id: number, key: string) {
   return readPhoneHistory(db, id, key, 6)
     .map(
       (e) =>
-        `${e.outgoing ? `Persona : ${e.outgoing}\n` : ""}Toi : ${e.incoming}`,
+        `${e.narrativeTime ? `[${e.narrativeTime}]\n` : ""}${e.outgoing ? `Persona : ${e.outgoing}\n` : ""}Toi : ${e.incoming}`,
     )
     .reverse()
     .reduce<string[]>((items, entry) => {
@@ -153,6 +154,47 @@ export function savePhoneExchange(
         "INSERT INTO phone_exchanges(conversation_id,contact_key,trace_message_id,outgoing,incoming,narrative_time) VALUES(?,?,?,?,?,?)",
       )
       .run(id, key, trace.lastInsertRowid, outgoing, incoming, time);
+    const meeting =
+      contact.kind === "main"
+        ? acceptedPhoneMeeting(outgoing, incoming, time ?? "")
+        : null;
+    if (meeting) {
+      const story = db
+        .prepare("SELECT story_id FROM conversations WHERE id=?")
+        .get(id)!;
+      const characterId = Number(key.slice(5));
+      const existing = db
+        .prepare(
+          `SELECT id FROM story_threads WHERE story_id=? AND initiated_by_type='character' AND initiated_by_id=? AND status IN ('open','announced','in_progress') AND json_valid(trigger_conditions_json) AND json_extract(trigger_conditions_json,'$.smsMeeting')=?`,
+        )
+        .get(
+          story.story_id!,
+          characterId,
+          meeting.location.toLocaleLowerCase("fr"),
+        );
+      const count = Number(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM story_threads WHERE story_id=? AND initiated_by_type='character' AND initiated_by_id=? AND status IN ('open','announced','in_progress')",
+          )
+          .get(story.story_id!, characterId)?.n,
+      );
+      if (!existing && count < 30)
+        db.prepare(
+          `INSERT INTO story_threads(story_id,title,description,thread_type,status,initiated_by_type,initiated_by_id,source_message_id,importance,trigger_conditions_json,due_story_datetime) VALUES(?,?,?,'plan','announced','character',?,?,4,?,?)`,
+        ).run(
+          story.story_id!,
+          `Rendez-vous ${meeting.location}`,
+          meeting.description,
+          characterId,
+          trace.lastInsertRowid,
+          JSON.stringify({
+            smsMeeting: meeting.location.toLocaleLowerCase("fr"),
+            location: meeting.location,
+          }),
+          meeting.due,
+        );
+    }
     if (
       markerId !== undefined &&
       db

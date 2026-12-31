@@ -2471,6 +2471,15 @@ function App() {
           blocked={locked || dialogueInFlight.current}
           readOnly={current?.status !== "active"}
           storyTime={current?.storyTime}
+          mainAvatar={
+            activeCharacter
+              ? {
+                  key: `main:${activeCharacter.id}`,
+                  src: activeCharacter.avatarUrl,
+                  crop: activeCharacter.avatarCrop,
+                }
+              : undefined
+          }
           onBusy={setPhoneBusy}
           onUnread={(count) => {
             if (currentSelection.current === selected) setPhoneUnread(count);

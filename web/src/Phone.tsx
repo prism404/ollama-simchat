@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, post } from "./api";
-import { Avatar } from "./Avatar";
+import { Avatar, type AvatarCrop } from "./Avatar";
 import type { PhoneContact, PhoneExchange } from "../../src/chat/phone-types";
 
 type Contact = PhoneContact & { unread: number; last: PhoneExchange | null };
@@ -34,6 +34,7 @@ export function Phone({
   blocked,
   readOnly,
   storyTime,
+  mainAvatar,
   onSaved,
   onBusy,
   onUnread,
@@ -53,6 +54,7 @@ export function Phone({
   blocked: boolean;
   readOnly: boolean;
   storyTime?: string | null;
+  mainAvatar?: { key: string; src?: string | null; crop?: AvatarCrop };
   onSaved: () => void;
   onBusy: (busy: boolean) => void;
   onUnread: (count: number) => void;
@@ -236,7 +238,16 @@ export function Phone({
               </button>
             )}
             {selected && (
-              <Avatar name={selected.name} className="phone-avatar" />
+              <Avatar
+                name={selected.name}
+                src={
+                  selected.key === mainAvatar?.key ? mainAvatar.src : undefined
+                }
+                crop={
+                  selected.key === mainAvatar?.key ? mainAvatar.crop : undefined
+                }
+                className="phone-avatar"
+              />
             )}
             <div>
               <h2>{contact ? (selected?.name ?? "Contact") : "Messages"}</h2>
@@ -275,7 +286,16 @@ export function Phone({
                     key={c.key}
                     onClick={() => setContact(c.key)}
                   >
-                    <Avatar name={c.name} className="phone-avatar" />
+                    <Avatar
+                      name={c.name}
+                      src={
+                        c.key === mainAvatar?.key ? mainAvatar.src : undefined
+                      }
+                      crop={
+                        c.key === mainAvatar?.key ? mainAvatar.crop : undefined
+                      }
+                      className="phone-avatar"
+                    />
                     <span className="phone-contact-text">
                       <strong>{c.name}</strong>
                       <small>
