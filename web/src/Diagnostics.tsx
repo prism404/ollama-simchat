@@ -31,6 +31,7 @@ const statuses = {
   incomplete: "Incomplète",
   failed: "Échouée",
 };
+const historyPageSize = 10;
 
 function allocation(model: RunningModel | null) {
   const gpu = model?.gpuPercent;
@@ -164,12 +165,17 @@ export function Diagnostics({
   motionSettings: ReturnType<typeof useMotionSettings>;
 }) {
   const [report, setReport] = useState<DiagnosticsReport | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState("");
   const notify = useToast();
   const [refresh, setRefresh] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
+  const historyCount = report?.history.length ?? 0;
+  const pageCount = Math.max(1, Math.ceil(historyCount / historyPageSize));
+  const currentPage = Math.min(historyPage, pageCount);
+  const pageStart = (currentPage - 1) * historyPageSize;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -182,6 +188,12 @@ export function Diagnostics({
         const next = await fetchReport(controller.signal);
         if (!controller.signal.aborted) {
           setReport(next);
+          setHistoryPage((page) =>
+            Math.min(
+              page,
+              Math.max(1, Math.ceil(next.history.length / historyPageSize)),
+            ),
+          );
           setError("");
         }
       } catch {
@@ -377,7 +389,7 @@ export function Diagnostics({
           )}
           {report.history.length > 0 && (
             <section className="diagnostic-card">
-              <h2>Historique ({report.history.length})</h2>
+              <h2>Historique ({historyCount})</h2>
               <div className="diagnostic-table-wrap">
                 <table className="diagnostic-table">
                   <thead>
@@ -399,23 +411,54 @@ export function Diagnostics({
                     </tr>
                   </thead>
                   <tbody>
-                    {report.history.map((item, index) => (
-                      <tr key={`${item.at}-${index}`}>
-                        <td>{new Date(item.at).toLocaleString("fr-FR")}</td>
-                        <td>{kinds[item.kind]}</td>
-                        <td>{item.model}</td>
-                        <td>{statuses[item.status]}</td>
-                        <td>{seconds(item.firstTextMs)}</td>
-                        <td>{seconds(item.wallTimeMs)}</td>
-                        <td>{seconds(item.promptMs)}</td>
-                        <td>{seconds(item.generationMs)}</td>
-                        <td>{count(item.promptTokens)}</td>
-                        <td>{count(item.tokensPerSecond)}</td>
-                      </tr>
-                    ))}
+                    {report.history
+                      .slice(pageStart, pageStart + historyPageSize)
+                      .map((item, index) => (
+                        <tr key={`${item.at}-${index}`}>
+                          <td>{new Date(item.at).toLocaleString("fr-FR")}</td>
+                          <td>{kinds[item.kind]}</td>
+                          <td>{item.model}</td>
+                          <td>{statuses[item.status]}</td>
+                          <td>{seconds(item.firstTextMs)}</td>
+                          <td>{seconds(item.wallTimeMs)}</td>
+                          <td>{seconds(item.promptMs)}</td>
+                          <td>{seconds(item.generationMs)}</td>
+                          <td>{count(item.promptTokens)}</td>
+                          <td>{count(item.tokensPerSecond)}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
+              <nav
+                className="diagnostic-pagination"
+                aria-label="Pagination de l’historique"
+              >
+                <span className="muted" aria-live="polite">
+                  {pageStart + 1}–
+                  {Math.min(pageStart + historyPageSize, historyCount)} sur{" "}
+                  {historyCount}
+                </span>
+                <div>
+                  <button
+                    className="secondary"
+                    disabled={currentPage === 1}
+                    onClick={() => setHistoryPage(currentPage - 1)}
+                  >
+                    ← Précédent
+                  </button>
+                  <span className="muted">
+                    Page {currentPage} / {pageCount}
+                  </span>
+                  <button
+                    className="secondary"
+                    disabled={currentPage === pageCount}
+                    onClick={() => setHistoryPage(currentPage + 1)}
+                  >
+                    Suivant →
+                  </button>
+                </div>
+              </nav>
             </section>
           )}
           <p className="muted">

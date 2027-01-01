@@ -647,6 +647,25 @@ function App() {
   }, [immersive]);
   const [draft, setDraft] = useState("");
   const messageInput = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = messageInput.current;
+    if (!input || tab !== "chat") return;
+    function resize() {
+      if (!input) return;
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    }
+    resize();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = input.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === input.clientWidth) return;
+      width = input.clientWidth;
+      resize();
+    });
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, [draft, tab, selected, immersive]);
   function insertFormat(open: string, close: string) {
     const input = messageInput.current;
     if (!input) return;
@@ -2232,7 +2251,7 @@ function App() {
                     : "Le personnage prépare l’ouverture de la scène…"
                 }
                 value={draft}
-                rows={2}
+                rows={3}
                 disabled={
                   loading ||
                   historyReady !== historyKey ||

@@ -1728,6 +1728,23 @@ blockquote {
 .diagnostic-table tbody tr:nth-child(even) {
   background: #f8faf7;
 }
+.diagnostic-pagination,
+.diagnostic-pagination > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.diagnostic-pagination {
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.diagnostic-pagination button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
 
 :root[data-theme="dark"]
   :is(

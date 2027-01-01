@@ -803,7 +803,9 @@
   align-items: center;
   min-height: 52px;
   padding: 11px 12px 8px;
-  margin-top: -3px;
+  position: relative;
+  z-index: 1;
+  margin-top: -8px;
   width: 100%;
   background: #c9d4a0;
   color: var(--ink);
@@ -1444,7 +1446,11 @@
   max-width: min(250px, 100%);
 }
 .chat-view .composer textarea {
-  min-height: 48px;
+  min-height: min(84px, 22dvh);
+  max-height: 35dvh;
+  resize: none;
+  overflow-y: auto;
+  line-height: 1.55;
   margin: 2px 0;
 }
 .chat-view .composer-bottom {

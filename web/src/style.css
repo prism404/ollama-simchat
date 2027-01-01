@@ -1015,6 +1015,17 @@ main {
   width: 100%;
   height: 100%;
 }
+.avatar-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    #303034 0 46%,
+    #232326 46% 80%,
+    #303034 80%
+  );
+}
 .chat-list-avatar {
   width: 120px;
   height: 120px;

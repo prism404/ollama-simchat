@@ -4,6 +4,8 @@ Le code et les tests décrivent les fonctionnalités livrées. Cette liste ne co
 
 ## À valider en priorité
 
+- Moyenne : atelier de revue interactif des écrans actuels, à partir de fixtures fictives, indépendant de la base réelle.
+
 - Haute : recette Windows avec moteurs IA réels (latence, budget de contexte, reprise sans doublon, maintien du rôle après les SMS, mémoire au-delà de la fenêtre récente).
 - Haute : recette SMS/dialogue (rappel privé, arrivée et rôles respectifs, position d'attente, rendez-vous unique annulé ou clôturé) ; formulations ambiguës et déplacements libres restent à approfondir.
 - Haute : recette visuelle UI, mouvement et thèmes ; vérifier galerie Personnages compacte, accès aux filtres et traces SMS alignées à droite.
